@@ -101,6 +101,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function saveSettings() {
     chrome.storage.sync.set({
+      activity: chessToggle.checked ? 'chess' : videoToggle.checked ? 'video' : 'off',
       chessEnabled: chessToggle.checked,
       videoEnabled: videoToggle.checked
     }, () => {

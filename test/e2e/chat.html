@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- A mock chat page. The tests serve it as the host of each adapter. -->
+<html><head><meta charset="utf-8"><title>Mock chat</title>
+<style>
+  /* Rules a chat page might have, to prove the card is isolated from them. */
+  button { background: hotpink !important; font-size: 30px !important; }
+  body { margin: 0; font: 16px/1.6 system-ui, sans-serif; background: #fff; color: #222; }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 16px 160px; }
+  .you { background: #f1f1f1; border-radius: 16px; padding: 10px 16px; margin: 0 0 24px auto; width: fit-content; }
+  form { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); width: 720px; display: flex; gap: 8px; }
+  textarea { flex: 1; height: 56px; border-radius: 16px; border: 1px solid #ccc; padding: 12px; font: inherit; }
+  form button { background: #222 !important; color: #fff; border: 0; border-radius: 16px; padding: 0 18px; font-size: 14px !important; }
+</style></head>
+<body><main><p class="you">Explain how photosynthesis works, step by step.</p><div id="answer"></div></main>
+<form><textarea id="box"></textarea><button type="button" id="send" data-testid="send-button">Send</button></form>
+<script>
+  // The page's own shortcuts: typing anywhere goes to the message box.
+  window.keysSeen = [];
+  window.addEventListener('keydown', (e) => window.keysSeen.push(e.key), true);
+  const TEXT = 'Photosynthesis turns light, water and carbon dioxide into sugar and oxygen. In the thylakoid membranes, chlorophyll absorbs light and splits water, which releases oxygen and charges ATP and NADPH. In the stroma, the Calvin cycle spends that energy to fix carbon dioxide into sugar. '.repeat(6).split(' ');
+  let timer;
+  window.startReply = (busyHtml) => {
+    document.getElementById('busy')?.remove();
+    const busy = document.createElement('div');
+    busy.id = 'busy';
+    busy.innerHTML = busyHtml || '<button data-testid="stop-button" data-stop-generating hidden></button>';
+    document.body.append(busy);
+    let i = 0;
+    clearInterval(timer);
+    timer = setInterval(() => { answer.append((TEXT[i++ % TEXT.length]) + ' '); }, 40);
+  };
+  window.endReply = () => { clearInterval(timer); document.getElementById('busy')?.remove(); };
+  send.onclick = () => { if (!window.dead) window.startReply(); };
+</script></body></html>

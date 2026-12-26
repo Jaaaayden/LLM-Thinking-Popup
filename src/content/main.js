@@ -5,16 +5,14 @@
   let settings = await BT.settings.load();
   BT.settings.onChange((next) => { settings = next; });
 
+  const card = new BT.Card({ onReady: () => settings.onReady });
   const detector = new BT.Detector(adapter, {
     delayMs: () => settings.startDelay * 1000,
     onStart() {
-      if (settings.sitesOff.includes(adapter.id)) return;
-      if (settings.activity === 'chess' || settings.activity === 'video') {
-        window.overlayManager.show(settings.activity);
-      }
-      if (settings.activity === 'video') window.overlayManager.stats.updateStreak();
+      if (settings.activity === 'off' || settings.sitesOff.includes(adapter.id)) return;
+      card.show();
     },
-    onReady: () => window.overlayManager.hide()
+    onReady: () => card.ready()
   });
   detector.init();
 })(globalThis.BrainTease);

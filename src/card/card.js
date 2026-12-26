@@ -1,0 +1,83 @@
+// Runs one activity at a time inside the card's iframe.
+(async function (BT) {
+  const RESUME_KEY = 'resume'; // { [activity id]: saved state }
+  const root = document.getElementById('root');
+  const tabs = document.getElementById('tabs');
+  const settings = await BT.settings.load();
+
+  // Straight to the content script of this tab: the page cannot listen in.
+  const port = await new Promise((resolve) => {
+    chrome.tabs.getCurrent((tab) => {
+      resolve(chrome.tabs.connect(tab.id, { frameId: 0, name: `card:${location.hash.slice(1)}` }));
+    });
+  });
+  const send = (message) => { try { port.postMessage(message); } catch { /* card is closing */ } };
+
+  let resume = (await chrome.storage.local.get([RESUME_KEY]))[RESUME_KEY] || {};
+  let current = null; // what mount returned
+  let currentId = null;
+  let mounts = 0;
+
+  const ctx = {
+    settings,
+    sounds: new BT.Sounds(settings.sound),
+    answerReady: false,
+    touched: () => send({ type: 'touched' }),
+    stage: (url) => send({ type: 'stage', url }),
+    save(state) {
+      resume = { ...resume, [currentId]: state };
+      chrome.storage.local.set({ [RESUME_KEY]: resume });
+    },
+    finished() {
+      BT.stats.update((s) => BT.stats.touchDay(s, new Date()));
+      send({ type: 'break' });
+    }
+  };
+
+  async function open(id) {
+    const activity = BT.activities.find((a) => a.id === id) || BT.activities[0];
+    const mount = ++mounts;
+    current?.unmount();
+    current = null;
+    currentId = activity.id;
+    ctx.stage(null);
+    root.replaceChildren();
+    root.className = activity.id;
+    for (const tab of tabs.children) tab.setAttribute('aria-selected', String(tab.dataset.id === activity.id));
+    const mounted = await activity.mount(root, ctx, resume[activity.id] || null);
+    // Another tab was picked while this one loaded.
+    if (mount !== mounts) mounted.unmount(); else current = mounted;
+  }
+
+  for (const { id, label } of BT.activities) {
+    tabs.append(BT.el('button', {
+      role: 'tab',
+      'data-id': id,
+      onclick() {
+        BT.settings.save({ activity: id });
+        open(id);
+      }
+    }, label));
+  }
+
+  addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    ctx.touched();
+    if (current?.onKey?.(e)) return e.preventDefault();
+    if (e.key === 'Escape') send({ type: 'close' });
+  });
+  addEventListener('pointerdown', () => ctx.touched());
+
+  port.onMessage.addListener(({ type }) => {
+    if (type === 'ready' || type === 'waiting') {
+      ctx.answerReady = type === 'ready';
+      if (type === 'ready') current?.onReady?.();
+    }
+    if (type === 'closing') {
+      current?.unmount();
+      current = null;
+    }
+  });
+
+  await open(settings.activity);
+})(globalThis.BrainTease);

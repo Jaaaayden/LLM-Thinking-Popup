@@ -27,10 +27,10 @@ test('the manifest matches exactly the adapter hosts', () => {
 
 test('every file the manifest names exists', () => {
   const named = [
-    ...files, ...(manifest.content_scripts[0].css || []), manifest.background.service_worker,
+    ...files, ...(manifest.content_scripts[0].css || []), manifest.background?.service_worker,
     manifest.action.default_popup, manifest.action.default_icon, ...Object.values(manifest.icons),
     ...manifest.web_accessible_resources.flatMap((r) => r.resources).filter((r) => !r.includes('*'))
-  ];
+  ].filter(Boolean);
   for (const file of named) assert.ok(fs.existsSync(path.join(load.ROOT, file)), file);
 });
 

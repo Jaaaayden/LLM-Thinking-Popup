@@ -6,12 +6,6 @@
   "permissions": [
     "storage"
   ],
-  "host_permissions": [
-    "https://lichess.org/*"
-  ],
-  "background": {
-    "service_worker": "src/background/background.js"
-  },
   "action": {
     "default_popup": "popup/popup.html",
     "default_title": "BrainTease",
@@ -33,10 +27,6 @@
         "https://www.perplexity.ai/*"
       ],
       "js": [
-        "lib/jquery.min.js",
-        "lib/chess.min.js",
-        "lib/chessboard.min.js",
-        "src/shared/stats.js",
         "src/shared/settings.js",
         "src/adapters/registry.js",
         "src/adapters/chatgpt.js",
@@ -46,17 +36,9 @@
         "src/adapters/perplexity.js",
         "src/content/wait-tracker.js",
         "src/content/detector.js",
-        "src/content/overlay/styles.js",
-        "src/content/overlay/sounds.js",
-        "src/content/overlay/puzzle-service.js",
-        "src/content/overlay/stats-service.js",
-        "src/content/overlay/chess-mode.js",
-        "src/content/overlay/video-mode.js",
-        "src/content/renderer.js",
+        "src/content/card-rect.js",
+        "src/content/card.js",
         "src/content/main.js"
-      ],
-      "css": [
-        "lib/chessboard.min.css"
       ],
       "run_at": "document_idle"
     }
@@ -64,8 +46,7 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "assets/*",
-        "lib/*"
+        "src/card/card.html"
       ],
       "matches": [
         "https://chatgpt.com/*",
