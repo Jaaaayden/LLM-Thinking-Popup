@@ -19,10 +19,14 @@ async function open({ url = 'https://chatgpt.com/', puzzles = [], sync = {}, loc
   const clock = createClock(now);
   const dom = new JSDOM('<!doctype html><body></body>', { url, runScripts: 'outside-only' });
   const { window } = dom;
-  const store = { local: { ...local }, sync: { chessEnabled: true, videoEnabled: false, ...sync } };
+  const store = { local: { ...local }, sync: { chessEnabled: true, videoEnabled: false, startDelay: 0, ...sync } };
+  const listeners = [];
   const area = (name) => ({
     get: async (keys) => Object.fromEntries(keys.filter((k) => k in store[name]).map((k) => [k, store[name][k]])),
-    set: async (values) => { Object.assign(store[name], structuredClone(values)); },
+    set: async (values) => {
+      Object.assign(store[name], structuredClone(values));
+      listeners.forEach((fn) => fn({}, name));
+    },
     remove: async (keys) => { for (const k of keys) delete store[name][k]; }
   });
   const RealDate = window.Date;
@@ -38,7 +42,7 @@ async function open({ url = 'https://chatgpt.com/', puzzles = [], sync = {}, loc
     MutationObserver: class { observe() {} disconnect() {} },
     structuredClone,
     chrome: {
-      storage: { local: area('local'), sync: area('sync') },
+      storage: { local: area('local'), sync: area('sync'), onChanged: { addListener: (fn) => listeners.push(fn) } },
       runtime: {
         getURL: (p) => p,
         sendMessage: async () => {
@@ -59,11 +63,13 @@ async function open({ url = 'https://chatgpt.com/', puzzles = [], sync = {}, loc
     window.__get = (name) => eval(name);`);
   window.__fens = puzzles.filter((p) => p && p.fen).map((p) => p.fen);
 
+  await clock.tick(0); // the scripts read their settings first
+
   const $ = (id) => window.document.getElementById(id);
   return {
     window, clock, store, $,
     overlay: window.overlayManager,
-    detector: window.brainTeaseDetector,
+    settings: (values) => window.chrome.storage.sync.set(values),
     mode: () => window.overlayManager.activeMode,
     busy(on) {
       const old = window.document.querySelector('[data-testid="stop-button"]');
@@ -188,8 +194,7 @@ async function solveDaily(t) {
   await t.clock.tick(1000);
 }
 async function watchVideo(t) {
-  t.store.sync.chessEnabled = false;
-  t.store.sync.videoEnabled = true;
+  await t.settings({ chessEnabled: false, videoEnabled: true });
   t.busy(true);
   await t.clock.tick(3000);
   t.busy(false);
@@ -259,7 +264,7 @@ test('the promotion key does not reach the chat box', async () => {
 });
 
 test('an unknown site is not treated as ChatGPT', async () => {
-  const t = await open({ url: 'https://claude.ai/', puzzles: [{ ...TWO_MATES }] });
+  const t = await open({ url: 'https://example.com/', puzzles: [{ ...TWO_MATES }] });
   t.busy(true);
   await t.clock.tick(2000);
   assert.strictEqual(t.$('braintease-overlay'), null);
