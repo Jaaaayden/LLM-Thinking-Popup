@@ -1,161 +1,101 @@
-document.addEventListener('DOMContentLoaded', () => {
-  const chessToggle = document.getElementById('chessToggle');
-  const videoToggle = document.getElementById('videoToggle');
-  const puzzleStatus = document.getElementById('puzzleStatus');
-  const resetPuzzleBtn = document.getElementById('resetPuzzleBtn');
-  const resetStatsBtn = document.getElementById('resetStatsBtn');
-  const difficultySlider = document.getElementById('difficultySlider');
-  const difficultyLabelEl = document.getElementById('difficultyLabel');
+(async function (BT) {
+  const { el } = BT;
+  const $ = (id) => document.getElementById(id);
+  const settings = await BT.settings.load();
 
-  const DIFFICULTY_LEVELS = ['easiest', 'easier', 'normal', 'harder', 'hardest'];
-  const DIFFICULTY_LABELS = ['Easiest', 'Easier', 'Normal', 'Harder', 'Hardest'];
-  const DIFFICULTY_COLORS = ['#4CAF50', '#8bc34a', '#ffc107', '#ff9800', '#ff6b6b'];
-
-  // Validate elements exist
-  if (!chessToggle || !videoToggle) {
-    console.error('Toggle elements not found!');
-    return;
+  // Every control with data-setting reads and writes that setting.
+  function set(name, value) {
+    settings[name] = value;
+    BT.settings.save({ [name]: value });
+    draw();
   }
-
-  // Load difficulty setting
-  chrome.storage.sync.get(['puzzleDifficulty'], (data) => {
-    const idx = DIFFICULTY_LEVELS.indexOf(data.puzzleDifficulty || 'normal');
-    const safeIdx = idx >= 0 ? idx : 2;
-    difficultySlider.value = safeIdx;
-    updateDifficultyLabel(safeIdx);
-  });
-
-  difficultySlider.addEventListener('input', () => {
-    const idx = parseInt(difficultySlider.value, 10);
-    updateDifficultyLabel(idx);
-    chrome.storage.sync.set({ puzzleDifficulty: DIFFICULTY_LEVELS[idx] });
-  });
-
-  function updateDifficultyLabel(idx) {
-    difficultyLabelEl.textContent = DIFFICULTY_LABELS[idx];
-    difficultyLabelEl.style.color = DIFFICULTY_COLORS[idx];
+  for (const control of document.querySelectorAll('[data-setting]')) {
+    const name = control.dataset.setting;
+    if (control.type === 'checkbox') control.checked = settings[name]; else control.value = settings[name];
+    control.oninput = () => set(name,
+      control.type === 'checkbox' ? control.checked : control.type === 'range' ? Number(control.value) : control.value);
   }
-
-  // 1. Load Settings with a Default Fallback
-  chrome.storage.sync.get(['chessEnabled', 'videoEnabled'], (data) => {
-    if (chrome.runtime.lastError) {
-      console.error('Storage error:', chrome.runtime.lastError);
-      return;
-    }
-
-    // Logic: If BOTH are undefined (first run), default Chess to TRUE.
-    if (data.chessEnabled === undefined && data.videoEnabled === undefined) {
-      chessToggle.checked = true;
-      videoToggle.checked = false;
-      // Save this default state immediately so it persists
-      saveSettings();
-    } else {
-      // Otherwise, load what the user saved
-      chessToggle.checked = data.chessEnabled || false;
-      videoToggle.checked = data.videoEnabled || false;
-    }
-  });
-
-  // 2. Load Puzzle Status
-  updatePuzzleStatus();
-
-  // 3. Load Statistics
-  loadStatistics();
-
-  // 4. Mutual Exclusivity Listeners
-  chessToggle.addEventListener('change', () => {
-    if (chessToggle.checked) {
-      videoToggle.checked = false; // Turn off video if chess is on
-    }
-    saveSettings();
-  });
-
-  videoToggle.addEventListener('change', () => {
-    if (videoToggle.checked) {
-      chessToggle.checked = false; // Turn off chess if video is on
-    }
-    saveSettings();
-  });
-
-  // 5. Reset Puzzle Button
-  resetPuzzleBtn.addEventListener('click', async () => {
-    await chrome.storage.local.remove(['solvedPuzzleId', 'solvedPuzzleDate']);
-    updatePuzzleStatus();
-    // Visual feedback
-    resetPuzzleBtn.textContent = 'Reset!';
-    setTimeout(() => {
-      resetPuzzleBtn.textContent = 'Reset Daily Progress';
-    }, 1000);
-  });
-
-  // 6. Reset Stats Button
-  resetStatsBtn.addEventListener('click', async () => {
-    await BrainTease.stats.reset();
-    loadStatistics();
-    // Visual feedback
-    resetStatsBtn.textContent = 'Reset!';
-    setTimeout(() => {
-      resetStatsBtn.textContent = 'Reset All Stats';
-    }, 1000);
-  });
-
-  function saveSettings() {
-    chrome.storage.sync.set({
-      activity: chessToggle.checked ? 'chess' : videoToggle.checked ? 'video' : 'off',
-      chessEnabled: chessToggle.checked,
-      videoEnabled: videoToggle.checked
-    }, () => {
-      if (chrome.runtime.lastError) {
-        console.error('Failed to save settings:', chrome.runtime.lastError);
-      } else {
-        console.log('Settings saved:', {
-          chess: chessToggle.checked,
-          video: videoToggle.checked
-        });
-      }
-    });
+  function draw() {
+    for (const part of document.querySelectorAll('[data-for]')) part.hidden = part.dataset.for !== settings.activity;
+    for (const part of document.querySelectorAll('[data-not-for]')) part.hidden = part.dataset.notFor === settings.activity;
+    $('delayText').textContent = `${settings.startDelay} s`;
   }
+  draw();
 
-  async function updatePuzzleStatus() {
-    try {
-      // Fetch today's daily puzzle
-      const response = await fetch('https://lichess.org/api/puzzle/daily');
-      if (!response.ok) throw new Error('Failed to fetch');
-      
-      const data = await response.json();
-      const todayPuzzleId = data.puzzle.id;
-      
-      // Check storage
-      const stored = await chrome.storage.local.get(['solvedPuzzleId']);
+  $('sites').append(...BT.adapters.map(({ id, name }) => el('label', {}, el('input', {
+    type: 'checkbox',
+    checked: !settings.sitesOff.includes(id),
+    onchange: (e) => set('sitesOff', e.target.checked ? settings.sitesOff.filter((s) => s !== id) : [...settings.sitesOff, id])
+  }), name)));
 
-      if (stored.solvedPuzzleId === todayPuzzleId) {
-        puzzleStatus.textContent = "✓ You've solved today's puzzle!";
-        puzzleStatus.className = 'status-text solved';
-      } else {
-        puzzleStatus.textContent = "○ Daily puzzle waiting for you";
-        puzzleStatus.className = 'status-text pending';
-      }
-    } catch (error) {
-      puzzleStatus.textContent = "Unable to check status";
-      puzzleStatus.className = 'status-text error';
-    }
+  const cards = (await BT.decks.all()).flatMap((d) => BT.parseNotes(d.text)).length;
+  $('cardCount').textContent = cards === 1 ? '1 card' : cards ? `${cards} cards` : 'For example “Capital of Peru :: Lima”';
+  $('notes').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('src/notes/notes.html') });
+
+  $('videos').value = await BT.videos.loadText();
+  $('videos').oninput = () => {
+    BT.videos.saveText($('videos').value);
+    drawVideos();
+  };
+  function drawVideos() {
+    const { links, bad } = BT.videos.parseLinks($('videos').value);
+    $('videoNote').className = bad.length ? 'bad' : 'soft';
+    $('videoNote').textContent = bad.length ? `Not a public YouTube link: ${bad[0].slice(0, 60)}`
+      : links.length ? `${links.length} ${links.length === 1 ? 'link' : 'links'}` : 'Empty: plays three sample videos.';
   }
+  drawVideos();
 
-  async function loadStatistics() {
-    const stats = await BrainTease.stats.load();
-
-    document.getElementById('streakValue').textContent = BrainTease.stats.currentStreak(stats, new Date());
-    document.getElementById('mostPuzzlesValue').textContent = stats.best;
-    document.getElementById('avgTimeValue').textContent = formatTime(BrainTease.stats.average(stats));
-    document.getElementById('totalPuzzlesValue').textContent = stats.solved;
+  async function drawStats() {
+    const stats = await BT.stats.load();
+    $('streak').textContent = BT.stats.currentStreak(stats, new Date());
+    $('solved').textContent = stats.solved;
+    $('average').textContent = stats.solved ? BT.seconds(BT.stats.average(stats)) : '–';
+    $('best').textContent = stats.best;
   }
+  drawStats();
+  $('reset').onclick = async () => {
+    if ($('reset').textContent === 'Reset stats') { $('reset').textContent = 'Press again to reset'; return; }
+    await BT.stats.reset();
+    $('reset').textContent = 'Reset stats';
+    drawStats();
+  };
 
-  function formatTime(ms) {
-    if (ms === 0) return '-';
-    const seconds = Math.round(ms / 1000);
-    if (seconds < 60) return `${seconds}s`;
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
-    return `${minutes}m ${remainingSeconds}s`;
+  // Asks the content script of the tab under the popup.
+  async function ask(message) {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    try { return { answer: await chrome.tabs.sendMessage(tab.id, message) }; } catch { return null; }
   }
-});
+  const NOT_HERE = `Works on ${BT.adapters.map((a) => a.name).join(', ')}. If this is one of them, reload the tab.`;
+
+  $('open').onclick = async () => {
+    const reached = await ask({ type: 'open' });
+    if (reached) return window.close();
+    $('openNote').textContent = NOT_HERE;
+    $('openNote').hidden = false;
+  };
+
+  // Shows how many elements each selector matches now, next to the last check.
+  const LAST = 'lastCheck';
+  $('check').onclick = async () => {
+    const site = (await ask({ type: 'check' }))?.answer;
+    $('result').hidden = false;
+    if (!site) return $('result').replaceChildren(el('p', { class: 'bad' }, NOT_HERE));
+    const last = (await chrome.storage.local.get([LAST]))[LAST];
+    const before = last?.id === site.id ? last.counts : null;
+    const counts = Object.fromEntries([...site.busy, ...site.send].map((s) => [s.selector, s.count]));
+    await chrome.storage.local.set({ [LAST]: { id: site.id, counts } });
+
+    const cell = (count) => el('td', { class: count ? 'good' : count === null ? 'bad' : 'none' },
+      count === undefined ? '–' : count === null ? 'error' : String(count));
+    const table = (title, list) => el('table', {},
+      el('tr', {}, el('th', {}, title), el('th', {}, before ? 'last check' : ''), el('th', {}, 'now')),
+      ...list.map((s) => el('tr', {}, el('td', { title: s.seen ? `Seen live ${s.seen}` : 'Not seen on the live site yet' }, s.selector),
+        before ? cell(before[s.selector]) : el('td'), cell(s.count))));
+    const busy = site.busy.some((s) => s.count);
+    $('result').replaceChildren(
+      el('p', {}, el('b', {}, `${site.name}: ${busy ? 'looks busy' : 'looks idle'}`)),
+      table('Answer streaming', site.busy),
+      table('Send button', site.send),
+      el('p', { class: 'soft' }, `Check while an answer streams (some should match), then when idle (all 0). To fix one: src/adapters/${site.id}.js`));
+  };
+})(globalThis.BrainTease);

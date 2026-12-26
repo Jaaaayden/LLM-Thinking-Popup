@@ -1,83 +1,107 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BrainTease Settings</title>
+  <meta charset="utf-8">
+  <title>BrainTease</title>
+  <link rel="stylesheet" href="../src/shared/page.css">
   <link rel="stylesheet" href="popup.css">
-<base target="_blank">
 </head>
 <body>
-  <h2>BrainTease</h2>
-  <p class="subtitle">Choose your distraction</p>
+  <header>
+    <h1>BrainTease</h1>
+    <button id="open" title="Try it on this tab without waiting for a reply">Open now</button>
+  </header>
+  <p id="openNote" class="bad" hidden></p>
 
-  <div class="setting-row">
-    <span class="setting-label">♟️ Chess Puzzle</span>
-    <label class="switch">
-      <input type="checkbox" id="chessToggle">
-      <span class="slider"></span>
+  <section>
+    <label class="field">While waiting, show
+      <select data-setting="activity">
+        <option value="chess">Chess puzzles</option>
+        <option value="cards">My flashcards</option>
+        <option value="sudoku">Mini sudoku</option>
+        <option value="video">My videos</option>
+        <option value="feed">Feed window</option>
+        <option value="off">Nothing</option>
+      </select>
     </label>
-  </div>
 
-  <div class="setting-row">
-    <span class="setting-label">🎬 Shorts</span>
-    <label class="switch">
-      <input type="checkbox" id="videoToggle">
-      <span class="slider"></span>
+    <div data-for="chess">
+      <label class="field">Difficulty
+        <select data-setting="puzzleDifficulty">
+          <option value="easiest">Easiest, below 1000</option>
+          <option value="easier">Easier, 1000–1300</option>
+          <option value="normal">Normal, 1300–1600</option>
+          <option value="harder">Harder, 1600–1900</option>
+          <option value="hardest">Hardest, above 1900</option>
+        </select>
+      </label>
+      <label class="field">Daily puzzle from Lichess <input type="checkbox" data-setting="daily"></label>
+    </div>
+    <div data-for="cards">
+      <div class="field"><span id="cardCount" class="soft"></span> <button id="notes">Edit notes</button></div>
+    </div>
+    <div data-for="video">
+      <textarea id="videos" rows="3" spellcheck="false" aria-label="YouTube links, one per line"
+        placeholder="One link per line, e.g. youtube.com/playlist?list=..."></textarea>
+      <p id="videoNote" class="soft"></p>
+    </div>
+    <div data-for="feed">
+      <label class="field">Site
+        <select data-setting="feedSite">
+          <option value="youtube">YouTube Shorts</option>
+          <option value="instagram">Instagram Reels</option>
+        </select>
+      </label>
+      <label class="field">When the answer is ready
+        <select data-setting="feedOnReady">
+          <option value="minimize">Minimise it</option>
+          <option value="leave">Leave it open</option>
+        </select>
+      </label>
+      <p class="soft">Opens the real site in a small window, with your own feed.</p>
+    </div>
+  </section>
+
+  <section>
+    <label class="field">Start after <output id="delayText"></output>
+      <input type="range" min="0" max="15" data-setting="startDelay">
     </label>
-  </div>
+    <label class="field" data-not-for="feed">When the answer is ready
+      <select data-setting="onReady">
+        <option value="stay">Show a badge</option>
+        <option value="close">Close after this one</option>
+      </select>
+    </label>
+    <div id="sites" class="sites" role="group" aria-label="Sites"></div>
+  </section>
 
-  <div class="divider"></div>
+  <section>
+    <dl>
+      <div><dd id="streak"></dd><dt>day streak</dt></div>
+      <div><dd id="solved"></dd><dt>puzzles solved</dt></div>
+      <div><dd id="average"></dd><dt>average</dt></div>
+      <div><dd id="best"></dd><dt>best sitting</dt></div>
+    </dl>
+    <button id="reset" class="link">Reset stats</button>
+  </section>
 
-  <div class="difficulty-section">
-    <p class="difficulty-label">Puzzle Difficulty</p>
-    <div class="difficulty-bar-wrapper">
-      <input type="range" id="difficultySlider" min="0" max="4" step="1" value="2">
-      <div class="difficulty-ticks">
-        <span>Easiest</span>
-        <span>Easier</span>
-        <span>Normal</span>
-        <span>Harder</span>
-        <span>Hardest</span>
-      </div>
-    </div>
-    <p id="difficultyLabel" class="difficulty-value">Normal</p>
-  </div>
+  <section>
+    <div class="field"><span>Not showing up? </span><button id="check">Check this site</button></div>
+    <div id="result" hidden></div>
+  </section>
 
-  <div class="divider"></div>
-
-  <div class="puzzle-status-section">
-    <p class="status-label">Daily Puzzle Status</p>
-    <p id="puzzleStatus" class="status-text">Loading...</p>
-    <button id="resetPuzzleBtn" class="reset-btn">Reset Daily Progress</button>
-  </div>
-
-  <div class="divider"></div>
-
-  <div class="stats-section">
-    <p class="stats-label">📊 Your Statistics</p>
-    <div class="stats-grid">
-      <div class="stat-box">
-        <div class="stat-number" id="streakValue">-</div>
-        <div class="stat-desc">Day Streak</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-number" id="mostPuzzlesValue">-</div>
-        <div class="stat-desc">Best Session</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-number" id="avgTimeValue">-</div>
-        <div class="stat-desc">Avg Time</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-number" id="totalPuzzlesValue">-</div>
-        <div class="stat-desc">Total Solved</div>
-      </div>
-    </div>
-    <button id="resetStatsBtn" class="reset-btn stats-reset">Reset All Stats</button>
-  </div>
-
+  <script src="../src/shared/dom.js"></script>
+  <script src="../src/shared/settings.js"></script>
   <script src="../src/shared/stats.js"></script>
+  <script src="../src/adapters/registry.js"></script>
+  <script src="../src/adapters/chatgpt.js"></script>
+  <script src="../src/adapters/gemini.js"></script>
+  <script src="../src/adapters/claude.js"></script>
+  <script src="../src/adapters/grok.js"></script>
+  <script src="../src/adapters/perplexity.js"></script>
+  <script src="../src/activities/cards/parse.js"></script>
+  <script src="../src/activities/cards/store.js"></script>
+  <script src="../src/activities/video/links.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

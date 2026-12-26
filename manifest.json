@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "BrainTease",
-  "version": "1.1",
-  "description": "A Chrome extension which has you solve puzzles or watch reels while waiting for LLM responses.",
+  "version": "1.2",
+  "description": "Chess puzzles, your own flashcards, sudoku or videos in a corner card while ChatGPT, Claude, Gemini, Grok or Perplexity answers.",
   "permissions": [
     "storage"
   ],

@@ -36,7 +36,6 @@
     current = null;
     ctx.stage(null);
     root.replaceChildren();
-    root.className = activity.id;
     for (const tab of tabs.children) tab.setAttribute('aria-selected', String(tab.dataset.id === activity.id));
     // Bound to this activity: one that is replaced may still save on its way out.
     const own = Object.assign(Object.create(ctx), {

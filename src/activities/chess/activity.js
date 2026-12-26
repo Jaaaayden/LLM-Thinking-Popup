@@ -21,7 +21,7 @@
     const skip = el('button', { onclick: () => load(true) }, 'Skip');
     const next = el('button', { class: 'primary', hidden: true, onclick: () => load() }, 'Next puzzle');
     const sound = el('button', { onclick: toggleSound });
-    const score = el('span', { class: 'soft' });
+    const score = el('div', { class: 'soft score' });
     root.append(
       el('div', { class: 'row spread' }, title, time), space, status,
       el('div', { class: 'row' }, hint, skip, next, el('span', { style: 'flex:1' }), sound), score
@@ -47,8 +47,7 @@
 
     function tick() {
       if (clock) time.textContent = seconds(clock.read());
-      const average = session.solved ? ` · average ${seconds(session.timeMs / session.solved)}` : '';
-      score.textContent = `${session.solved} solved now${average}`;
+      if (session.solved) score.textContent = `${session.solved} solved now · average ${seconds(session.timeMs / session.solved)}`;
     }
 
     const save = () => ctx.save(puzzle && !puzzle.solved

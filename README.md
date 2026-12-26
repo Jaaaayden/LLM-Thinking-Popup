@@ -1,21 +1,48 @@
-# curr issues
+# BrainTease
 
-2/8/26 - lichess embed iframes being funky with strict browser settings so to have moves actually work within the embed i'll probably need to use chessboard.js
+A corner card with something to do while an AI chat answers. Works on ChatGPT, Claude, Gemini, Grok and Perplexity.
+[Chrome Web Store](https://chromewebstore.google.com/detail/braintease/kbemolfghfobhaggbdaafkfoajfnfonk)
 
-2/9/26 - chessboard.js/chess.min.js/jquery.min.js integration successful! just needed to convert UCI notation from lichess API to PGN :D
+- **Chess**: 3,880 Lichess puzzles that work offline, plus the daily one
+- **Cards**: flashcards from your own notes, such as `Capital of Peru :: Lima`
+- **Sudoku**: 4x4 grids made on the spot
+- **Video**: your own YouTube links and playlists
+- **Feed window**: opens YouTube Shorts or Instagram Reels, signed in as you, in a small window (off by default)
 
-3/22/26 - fix up some ui & promotions
+## Try it
 
-3/24/26 - promotions work now! 
+1. Open `chrome://extensions`, turn on Developer mode, press **Load unpacked** and pick this folder.
+2. Reload any chat tab that was already open.
+3. Ask something that takes more than 3 seconds, or press **Open now** in the popup.
 
-3/25/26 - average time is broken (although i still don't know why)
+## When a site stops working
 
-anyways thanks to the wonderful people below for making such an easy-to-use standalone board!
+Press **Check this site** in the popup once while an answer streams and once when idle. A selector that never matches,
+or still matches when idle, is one line in `src/adapters/<site>.js`. A selector with `seen: null` has not been checked on
+the live site.
 
-https://github.com/serbanghita/jQuery-Chess
+## Work on it
 
-https://github.com/oakmac/chessboardjs
+```
+npm install
+npm test             # unit tests
+npm run test:e2e     # loads the extension in Chromium on a mock chat page, with no network
+npm run pack         # dist/braintease holds only what ships
+```
 
-# actual extension
+The end-to-end tests need Playwright's full Chromium: `npx playwright-core install chromium`.
 
-https://chromewebstore.google.com/detail/braintease/kbemolfghfobhaggbdaafkfoajfnfonk 
+| Folder | What it does |
+|---|---|
+| `src/adapters` | how to tell that each site is writing a reply |
+| `src/content` | watches the chat page and owns the card's frame |
+| `src/card` | the page inside the card |
+| `src/activities` | one folder per activity; `registry.js` describes the interface |
+| `data/puzzles.json` | made by `tools/build-puzzles.mjs` |
+
+## Credits
+
+- Puzzles: [Lichess puzzle database](https://database.lichess.org/#puzzles), CC0
+- Chess rules: [chess.js](https://github.com/jhlywa/chess.js), BSD 2-Clause (`lib/chess.LICENSE.txt`)
+- Versions before 1.2 used [chessboard.js](https://github.com/oakmac/chessboardjs) and
+  [jQuery-Chess](https://github.com/serbanghita/jQuery-Chess)

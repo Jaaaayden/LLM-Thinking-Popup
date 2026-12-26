@@ -51,11 +51,12 @@ button:disabled { opacity: .45; cursor: default; }
 
 .topic { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .flashcard {
-  flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; border: 1px solid var(--line);
+  flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; justify-content: safe center;
+  border: 1px solid var(--line);
   border-radius: 8px; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere;
 }
-.front { margin: auto 0; text-align: center; font-size: 17px; font-weight: 600; }
-.back { margin: 14px 0 auto; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; }
+.front { text-align: center; font-size: 17px; font-weight: 600; }
+.back { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; }
 .back[hidden] { display: none; }
 code { font: 12.5px ui-monospace, Consolas, monospace; background: var(--button); border-radius: 4px; padding: 1px 4px; }
 .actions button, .pad button { flex: 1; padding: 9px 0; }
@@ -67,3 +68,4 @@ code { font: 12.5px ui-monospace, Consolas, monospace; background: var(--button)
 .sudoku .given { color: var(--text); font-weight: 700; background: var(--button); }
 .sudoku .at { box-shadow: inset 0 0 0 3px #2f7de1; }
 .sudoku .clash { color: var(--bad); }
+.score:empty { display: none; }

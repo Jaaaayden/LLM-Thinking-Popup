@@ -27,7 +27,8 @@
     .close:hover { background: #0001; }
     .close:focus-visible { outline: 2px solid #2f7de1; }
     iframe { border: 0; width: 100%; flex: 1; min-height: 0; display: block; color-scheme: light dark; }
-    .stage { flex: 3; background: #000; }
+    .stage { background: #000; }
+    .stage:not([hidden]) + .app { flex: none; height: 84px; }
     .stage[hidden] { display: none; }
     :host(.moving) iframe { pointer-events: none; }
     .grip { position: absolute; width: 18px; height: 18px; touch-action: none; }
