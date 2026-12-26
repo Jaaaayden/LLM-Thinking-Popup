@@ -7,6 +7,7 @@ class OverlayManager {
     this.host = null;
     this.currentType = null;
     this.activeMode = null;
+    this.removeTimer = null;
 
     this.styles = new OverlayStyles();
     this.sounds = new SoundPlayer();
@@ -16,8 +17,11 @@ class OverlayManager {
 
   show(type) {
     if (this.host) {
-      if (this.currentType === type) return;
+      if (this.activeMode && this.currentType === type) return;
       this.hide();
+      // The old overlay may still be fading out. Take it away now, so that its
+      // timer cannot remove the new one.
+      this.removeHost();
     }
 
     this.currentType = type;
@@ -64,15 +68,18 @@ class OverlayManager {
 
     if (this.host) {
       this.host.classList.remove('visible');
-      setTimeout(() => {
-        if (this.host) {
-          this.host.remove();
-          this.host = null;
-          this.currentType = null;
-          this.styles.remove();
-        }
-      }, 300);
+      clearTimeout(this.removeTimer);
+      this.removeTimer = setTimeout(() => this.removeHost(), 300);
     }
+  }
+
+  removeHost() {
+    clearTimeout(this.removeTimer);
+    if (!this.host) return;
+    this.host.remove();
+    this.host = null;
+    this.currentType = null;
+    this.styles.remove();
   }
 }
 

@@ -35,6 +35,7 @@
         "lib/jquery.min.js",
         "lib/chess.min.js",
         "lib/chessboard.min.js",
+        "src/shared/stats.js",
         "src/content/detector.js",
         "src/content/overlay/styles.js",
         "src/content/overlay/sounds.js",

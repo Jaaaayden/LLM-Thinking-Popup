@@ -4,7 +4,7 @@ const SITE_CONFIG = {
     thinkingSelector: '.result-thinking, [data-testid="thinking-indicator"]'
   },
   gemini: { 
-    stopSelector: 'mat-icon[fonticon="stop"], mat-icon[data-mat-icon-name="stop"], .stop-button, button[aria-label*="stop" i]',
+    stopSelector: 'mat-icon[fonticon="stop"], mat-icon[data-mat-icon-name="stop"], .stop-button, button[aria-label="Stop response" i]',
     thinkingSelector: '.loading-dots, .generating-text, [data-loading="true"], .response-loading'
   }
 };
@@ -12,14 +12,14 @@ const SITE_CONFIG = {
 class StateDetector {
   constructor() {
     this.isThinking = false;
-    this.site = window.location.hostname.includes('google') ? 'gemini' : 'chatgpt';
+    this.site = { 'chatgpt.com': 'chatgpt', 'gemini.google.com': 'gemini' }[window.location.hostname] || null;
     this.observer = null;
     this.checkInterval = null;
     this.lastOverlayTime = 0;
-    this.videoWatchedToday = false;
   }
 
   init() {
+    if (!this.site) return;
     console.log("Initializing detector for:", this.site);
 
     // Use both MutationObserver and polling for reliability
@@ -86,40 +86,11 @@ class StateDetector {
         } else if (playVideo) {
           window.overlayManager.show('video');
           // Track video streak
-          this.trackVideoStreak();
+          window.overlayManager.stats.updateStreak();
         }
       }
     } catch (error) {
       console.error("Error in onThinkingStart:", error);
-    }
-  }
-
-  async trackVideoStreak() {
-    if (this.videoWatchedToday) return;
-    
-    const today = new Date().toISOString().split('T')[0];
-    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-    
-    const stats = await chrome.storage.local.get(['streak', 'lastActiveDate', 'lastVideoDate']);
-    let streak = stats.streak || 0;
-    const lastVideoDate = stats.lastVideoDate;
-    
-    // Only update streak if we haven't already today
-    if (lastVideoDate !== today) {
-      if (lastVideoDate === yesterday) {
-        streak++;
-      } else if (stats.lastActiveDate !== today) {
-        // No activity yesterday, start new streak
-        streak = 1;
-      }
-      
-      await chrome.storage.local.set({
-        streak: streak,
-        lastVideoDate: today,
-        lastActiveDate: today
-      });
-      
-      this.videoWatchedToday = true;
     }
   }
 

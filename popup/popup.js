@@ -90,14 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 6. Reset Stats Button
   resetStatsBtn.addEventListener('click', async () => {
-    await chrome.storage.local.remove([
-      'streak',
-      'lastActiveDate',
-      'mostPuzzlesInSession',
-      'totalPuzzlesSolved',
-      'totalTimeSpent',
-      'avgTimePerPuzzle'
-    ]);
+    await BrainTease.stats.reset();
     loadStatistics();
     // Visual feedback
     resetStatsBtn.textContent = 'Reset!';
@@ -130,12 +123,11 @@ document.addEventListener('DOMContentLoaded', () => {
       
       const data = await response.json();
       const todayPuzzleId = data.puzzle.id;
-      const today = new Date().toISOString().split('T')[0];
       
       // Check storage
-      const stored = await chrome.storage.local.get(['solvedPuzzleId', 'solvedPuzzleDate']);
-      
-      if (stored.solvedPuzzleId === todayPuzzleId && stored.solvedPuzzleDate === today) {
+      const stored = await chrome.storage.local.get(['solvedPuzzleId']);
+
+      if (stored.solvedPuzzleId === todayPuzzleId) {
         puzzleStatus.textContent = "✓ You've solved today's puzzle!";
         puzzleStatus.className = 'status-text solved';
       } else {
@@ -149,17 +141,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function loadStatistics() {
-    const stats = await chrome.storage.local.get([
-      'streak',
-      'mostPuzzlesInSession',
-      'avgTimePerPuzzle',
-      'totalPuzzlesSolved'
-    ]);
+    const stats = await BrainTease.stats.load();
 
-    document.getElementById('streakValue').textContent = stats.streak || 0;
-    document.getElementById('mostPuzzlesValue').textContent = stats.mostPuzzlesInSession || 0;
-    document.getElementById('avgTimeValue').textContent = formatTime(stats.avgTimePerPuzzle || 0);
-    document.getElementById('totalPuzzlesValue').textContent = stats.totalPuzzlesSolved || 0;
+    document.getElementById('streakValue').textContent = BrainTease.stats.currentStreak(stats, new Date());
+    document.getElementById('mostPuzzlesValue').textContent = stats.best;
+    document.getElementById('avgTimeValue').textContent = formatTime(BrainTease.stats.average(stats));
+    document.getElementById('totalPuzzlesValue').textContent = stats.solved;
   }
 
   function formatTime(ms) {

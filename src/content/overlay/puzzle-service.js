@@ -31,15 +31,7 @@ class PuzzleService {
       if (initial) queue.push(initial);
     }
 
-    if (queue.length === 0) {
-      queue.push({
-        id: 'fallback',
-        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
-        solution: [],
-        isDaily: false
-      });
-    }
-
+    // Empty when Lichess cannot be reached: the caller offers a retry.
     return queue;
   }
 
@@ -69,7 +61,7 @@ class PuzzleService {
   async isDailySolvedToday() {
     try {
       const stored = await chrome.storage.local.get(['solvedPuzzleId', 'solvedPuzzleDate']);
-      const today = new Date().toISOString().split('T')[0];
+      const today = BrainTease.stats.dayKey(new Date());
       if (stored.solvedPuzzleDate === today && stored.solvedPuzzleId) {
         return true;
       }
@@ -81,7 +73,7 @@ class PuzzleService {
 
   async markDailySolved(puzzleId) {
     if (!puzzleId) return;
-    const today = new Date().toISOString().split('T')[0];
+    const today = BrainTease.stats.dayKey(new Date());
     await chrome.storage.local.set({
       solvedPuzzleId: puzzleId,
       solvedPuzzleDate: today

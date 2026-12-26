@@ -10,11 +10,9 @@ class ChessMode {
     this.puzzleSolution = [];
     this.currentMoveIndex = 0;
     this.isPlayerTurn = false;
-    this.isTrainingMode = false; // if lichess api breaks it'll display empty board
     this.currentPuzzleId = null;
 
     this.sessionPuzzles = [];
-    this.sessionStartTime = null;
     this.puzzleStartTime = null;
     this.currentPuzzleIndex = 0;
     this.puzzleQueue = [];
@@ -25,19 +23,17 @@ class ChessMode {
     this.promotionKeyListener = null;
     this.sidebar = null;
     this.onCloseRequested = null;
+    this.closed = false;
+    this.clockTimer = null;
   }
 
   async render() {
-    this.sessionStartTime = Date.now();
     this.sessionPuzzles = [];
     this.currentPuzzleIndex = 0;
     this.puzzleQueue = [];
     this.hintsUsed.clear();
     this.solvedPuzzleIds.clear();
     this.skippedPuzzleIds.clear();
-
-    // Pre-load puzzle queue
-    this.puzzleQueue = await this.puzzles.loadInitialQueue();
 
     const mainLayout = document.createElement('div');
     mainLayout.className = 'bt-main-layout';
@@ -65,7 +61,8 @@ class ChessMode {
 
     const audioBtn = document.createElement('button');
     audioBtn.className = 'bt-audio-btn';
-    audioBtn.innerHTML = '🔊 Sound';
+    audioBtn.innerHTML = this.sounds.enabled ? '🔊 Sound' : '🔇 Sound';
+    audioBtn.classList.toggle('muted', !this.sounds.enabled);
     audioBtn.onclick = () => {
       const next = !this.sounds.enabled;
       this.sounds.setEnabled(next);
@@ -128,12 +125,36 @@ class ChessMode {
     statsDiv.id = 'bt-session-stats';
     container.appendChild(statsDiv);
 
+    // Loaded after the frame is up, so that Close works while Lichess is slow.
+    await this.loadFirstPuzzle();
+  }
+
+  async loadFirstPuzzle() {
+    this.showStatus('Loading puzzle...', '');
+    const queue = await this.puzzles.loadInitialQueue();
+    if (this.closed) return;
+    this.puzzleQueue = queue;
+    if (queue.length === 0) {
+      this.showRetry(() => this.loadFirstPuzzle());
+      return;
+    }
     this.updateSidebar();
     this.renderCurrentPuzzle();
   }
 
-  async cleanup() {
-    await this.stats.saveSession(this.sessionPuzzles, this.sessionStartTime);
+  showRetry(retry) {
+    this.showStatus('Could not reach Lichess. ', 'error');
+    const btn = document.createElement('button');
+    btn.id = 'bt-retry-btn';
+    btn.className = 'bt-hint-btn';
+    btn.textContent = 'Try again';
+    btn.onclick = retry;
+    document.getElementById('bt-puzzle-status')?.appendChild(btn);
+  }
+
+  cleanup() {
+    this.closed = true;
+    clearInterval(this.clockTimer);
     this.hidePromotionPrompt();
     this.pendingPromotion = null;
     if (this.board) {
@@ -145,7 +166,6 @@ class ChessMode {
     this.puzzleSolution = [];
     this.currentMoveIndex = 0;
     this.isPlayerTurn = false;
-    this.isTrainingMode = false;
   }
 
   async loadMorePuzzles(count = 1) {
@@ -207,6 +227,8 @@ class ChessMode {
     if (!puzzle) return;
 
     this.puzzleStartTime = Date.now();
+    clearInterval(this.clockTimer);
+    this.clockTimer = setInterval(() => this.updateSessionStats(), 1000);
     this.currentPuzzleId = puzzle.id;
     this.puzzleSolution = puzzle.solution || [];
     this.currentMoveIndex = 0;
@@ -363,7 +385,10 @@ class ChessMode {
     const expectedMove = this.puzzleSolution[this.currentMoveIndex];
     const playedMove = source + target + promotionChar;
 
-    if (playedMove === expectedMove) {
+    // Any checkmate wins, as on Lichess, even if it is not the stored one.
+    const isMate = this.game.in_checkmate();
+
+    if (isMate || playedMove === expectedMove) {
       this.sounds.playMove(move, false);
       if (this.game.in_check()) {
         setTimeout(() => this.sounds.playCheck(), 100);
@@ -371,8 +396,9 @@ class ChessMode {
       this.clearHintHighlights();
       this.currentMoveIndex++;
       this.showStatus('Good move!', 'success');
-      if (this.currentMoveIndex >= this.puzzleSolution.length) {
-        setTimeout(() => this.onPuzzleSolved(), 300);
+      if (isMate || this.currentMoveIndex >= this.puzzleSolution.length) {
+        this.isPlayerTurn = false;
+        this.finishPuzzle();
         return;
       }
       this.isPlayerTurn = false;
@@ -403,20 +429,24 @@ class ChessMode {
     }
     this.promotionKeyListener = (e) => {
       const key = e.key.toLowerCase();
+      if (!['q', 'r', 'b', 'k', 'n', 'escape'].includes(key)) return;
+      // Keep the choice out of the chat box.
+      e.preventDefault();
+      e.stopImmediatePropagation();
       if (key === 'q') this.completePromotion('q');
       else if (key === 'r') this.completePromotion('r');
       else if (key === 'b') this.completePromotion('b');
-      else if (key === 'k') this.completePromotion('n');
+      else if (key === 'k' || key === 'n') this.completePromotion('n');
       else if (key === 'escape') this.cancelPromotion();
     };
-    document.addEventListener('keydown', this.promotionKeyListener);
+    window.addEventListener('keydown', this.promotionKeyListener, true);
   }
 
   hidePromotionPrompt() {
     const prompt = document.getElementById('bt-promotion-prompt');
     if (prompt) prompt.remove();
     if (this.promotionKeyListener) {
-      document.removeEventListener('keydown', this.promotionKeyListener);
+      window.removeEventListener('keydown', this.promotionKeyListener, true);
       this.promotionKeyListener = null;
     }
   }
@@ -446,7 +476,7 @@ class ChessMode {
   }
 
   makeOpponentMove() {
-    if (this.currentMoveIndex >= this.puzzleSolution.length) return;
+    if (this.closed || this.currentMoveIndex >= this.puzzleSolution.length) return;
     const opponentMove = this.puzzleSolution[this.currentMoveIndex];
     const from = opponentMove.substring(0, 2);
     const to = opponentMove.substring(2, 4);
@@ -465,8 +495,21 @@ class ChessMode {
     this.isPlayerTurn = true;
 
     if (this.currentMoveIndex >= this.puzzleSolution.length) {
-      setTimeout(() => this.onPuzzleSolved(), 300);
+      this.finishPuzzle();
     }
+  }
+
+  // Stops the clock and blocks Skip at once, before the short pause that lets
+  // the last move be seen.
+  finishPuzzle() {
+    const solveTime = Date.now() - this.puzzleStartTime;
+    clearInterval(this.clockTimer);
+    const skipBtn = document.getElementById('bt-skip-btn');
+    if (skipBtn) skipBtn.disabled = true;
+    this.solvedPuzzleIds.add(this.currentPuzzleId);
+    this.sessionPuzzles.push(solveTime);
+    this.stats.recordSolve(solveTime, this.sessionPuzzles.length).catch(console.error);
+    setTimeout(() => this.onPuzzleSolved(), 300);
   }
 
   showStatus(message, type) {
@@ -526,15 +569,7 @@ class ChessMode {
     this.sounds.play('success');
     this.showStatus('Puzzle solved! Great job!', 'success');
 
-    // Record puzzle completion by ID (for correct sidebar tracking)
     const puzzle = this.puzzleQueue[this.currentPuzzleIndex];
-    if (puzzle && puzzle.id) {
-      this.solvedPuzzleIds.add(puzzle.id);
-    }
-
-    // Record solve time for stats
-    const solveTime = Date.now() - this.puzzleStartTime;
-    this.sessionPuzzles.push(solveTime);
 
     // Update sidebar
     this.updateSidebar();
@@ -546,17 +581,25 @@ class ChessMode {
       await this.stats.updateStreak();
     }
 
-    // Fetch the next puzzle and advance to it once loaded
     this.showStatus('Solved! Loading more...', 'success');
-    this.loadMorePuzzles(1).then(addedCount => {
-      if (addedCount > 0) {
-        this.goToPuzzle(this.currentPuzzleIndex + 1);
-      }
-    }).catch(console.error);
+    await this.advance();
+  }
+
+  // Fetches one puzzle and moves on to it, or offers a retry.
+  async advance() {
+    const addedCount = await this.loadMorePuzzles(1);
+    if (this.closed) return;
+    if (addedCount > 0) {
+      this.goToPuzzle(this.currentPuzzleIndex + 1);
+    } else {
+      this.showRetry(() => this.advance());
+    }
   }
 
   async onSkipPuzzle() {
     const skipBtn = document.getElementById('bt-skip-btn');
+    const puzzle = this.puzzleQueue[this.currentPuzzleIndex];
+    if (!puzzle || this.solvedPuzzleIds.has(puzzle.id)) return;
     if (skipBtn) {
       skipBtn.disabled = true;
       // Show countdown to avoid rate limiting
@@ -575,16 +618,11 @@ class ChessMode {
       if (skipBtn) skipBtn.innerHTML = '⏭ Skip';
     }
 
-    const puzzle = this.puzzleQueue[this.currentPuzzleIndex];
-    if (puzzle) this.skippedPuzzleIds.add(puzzle.id);
+    // Solved while the countdown ran: that solve has already moved us on.
+    if (this.closed || this.solvedPuzzleIds.has(puzzle.id)) return;
+    this.skippedPuzzleIds.add(puzzle.id);
     this.updateSidebar();
-
-    const addedCount = await this.loadMorePuzzles(1);
-    if (addedCount > 0) {
-      this.goToPuzzle(this.currentPuzzleIndex + 1);
-    } else if (skipBtn) {
-      skipBtn.disabled = false;
-    }
+    await this.advance();
   }
 }
 
