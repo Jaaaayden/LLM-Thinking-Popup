@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>BrainTease notes</title>
+  <link rel="icon" href="../../assets/icon.png">
+  <link rel="stylesheet" href="../shared/page.css">
+  <link rel="stylesheet" href="notes.css">
+</head>
+<body>
+  <aside>
+    <h1>Your notes</h1>
+    <div id="list"></div>
+    <button id="add">New note</button>
+    <button id="import">Import files</button>
+    <input id="files" type="file" accept=".md,.markdown,.txt" multiple hidden>
+    <p class="soft">Kept on this computer only.</p>
+  </aside>
+  <main>
+    <div class="bar">
+      <input id="name" type="text" aria-label="Name" placeholder="Name, e.g. Calculus">
+      <button id="remove">Delete</button>
+    </div>
+    <textarea id="text" aria-label="Notes" spellcheck="false" placeholder="Capital of Peru :: Lima
+
+# Calculus
+- **Derivative**: the slope of a curve at a point
+
+## Chain rule
+Differentiate the outside, then multiply by the derivative of the inside."></textarea>
+  </main>
+  <section>
+    <h2 id="count"></h2>
+    <ul class="soft rules">
+      <li>question :: answer</li>
+      <li>**term**: meaning</li>
+      <li>## heading, then text</li>
+    </ul>
+    <div id="cards"></div>
+  </section>
+  <script src="../shared/dom.js"></script>
+  <script src="../activities/cards/parse.js"></script>
+  <script src="../activities/cards/store.js"></script>
+  <script src="notes.js"></script>
+</body>
+</html>

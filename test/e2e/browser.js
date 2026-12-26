@@ -1,5 +1,7 @@
 // Starts Chromium with the unpacked extension. No request leaves the machine:
 // chat hosts get the mock page, Lichess a saved reply, everything else fails.
+// Routing alone is not enough for that. It misses the first load of a window
+// the extension opens, so the browser also cannot resolve any host name.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -24,7 +26,8 @@ async function start({ lichess = DAILY, colorScheme = 'light', csp } = {}) {
     headless: true,
     viewport: { width: 1280, height: 800 },
     colorScheme,
-    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`]
+    args: ['--host-resolver-rules=MAP * ~NOTFOUND', '--disable-component-update', '--disable-background-networking',
+      `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`]
   });
   const requests = [];
   const state = { lichess };

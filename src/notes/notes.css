@@ -1,0 +1,17 @@
+body { display: grid; grid-template-columns: 200px 1fr 320px; height: 100vh; font-size: 14px; }
+aside, section { padding: 20px 16px; overflow: auto; }
+aside { border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+section { border-left: 1px solid var(--line); }
+h1, h2 { font-size: 16px; margin: 0 0 6px; }
+main { display: flex; flex-direction: column; gap: 10px; padding: 16px; min-width: 0; }
+main textarea { flex: 1; resize: none; font: 14px/1.6 ui-monospace, Consolas, monospace; }
+.bar { display: flex; gap: 8px; }
+#list { display: flex; flex-direction: column; gap: 2px; }
+#list button { text-align: left; background: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#list button:hover { background: var(--button); }
+#list [aria-current=true] { background: var(--button); font-weight: 600; }
+.rules { margin: 0 0 14px; padding: 0; list-style: none; font: 12.5px/1.7 ui-monospace, Consolas, monospace; }
+.item { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; overflow-wrap: anywhere; }
+.item small { display: block; }
+.item p { margin: 2px 0 0; white-space: pre-wrap; max-height: 4.4em; overflow: hidden; }
+@media (max-width: 820px) { body { grid-template-columns: 150px 1fr; } section { display: none; } }

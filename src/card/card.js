@@ -15,7 +15,6 @@
 
   let resume = (await chrome.storage.local.get([RESUME_KEY]))[RESUME_KEY] || {};
   let current = null; // what mount returned
-  let currentId = null;
   let mounts = 0;
 
   const ctx = {
@@ -24,10 +23,6 @@
     answerReady: false,
     touched: () => send({ type: 'touched' }),
     stage: (url) => send({ type: 'stage', url }),
-    save(state) {
-      resume = { ...resume, [currentId]: state };
-      chrome.storage.local.set({ [RESUME_KEY]: resume });
-    },
     finished() {
       BT.stats.update((s) => BT.stats.touchDay(s, new Date()));
       send({ type: 'break' });
@@ -39,12 +34,18 @@
     const mount = ++mounts;
     current?.unmount();
     current = null;
-    currentId = activity.id;
     ctx.stage(null);
     root.replaceChildren();
     root.className = activity.id;
     for (const tab of tabs.children) tab.setAttribute('aria-selected', String(tab.dataset.id === activity.id));
-    const mounted = await activity.mount(root, ctx, resume[activity.id] || null);
+    // Bound to this activity: one that is replaced may still save on its way out.
+    const own = Object.assign(Object.create(ctx), {
+      save(state) {
+        resume = { ...resume, [activity.id]: state };
+        chrome.storage.local.set({ [RESUME_KEY]: resume });
+      }
+    });
+    const mounted = await activity.mount(root, own, resume[activity.id] || null);
     // Another tab was picked while this one loaded.
     if (mount !== mounts) mounted.unmount(); else current = mounted;
   }

@@ -1,0 +1,30 @@
+/* Colours and controls shared by the popup and the notes page. */
+:root {
+  color-scheme: light dark;
+  --bg: #fff; --text: #1f2328; --soft: #656d76; --line: #0000001a; --button: #f1f2f4; --hover: #e4e6e9;
+  --good: #1f7a3d; --bad: #c0342b; --accent: #1f7a3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #202225; --text: #e8e8ea; --soft: #a0a4ab; --line: #ffffff1f; --button: #303338; --hover: #3c4046;
+    --good: #6cc486; --bad: #ff8a80; --accent: #2f8f50;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 system-ui, sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, select { border: 0; border-radius: 7px; padding: 6px 12px; background: var(--button); cursor: pointer; }
+select { padding-right: 6px; }
+option { background: var(--bg); }
+button:hover, select:hover { background: var(--hover); }
+button.primary { background: var(--accent); color: #fff; font-weight: 600; }
+button.link { background: none; padding: 0; color: var(--soft); text-decoration: underline; }
+textarea, input[type=text] {
+  width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; background: var(--bg); resize: vertical;
+}
+input[type=checkbox], input[type=range] { accent-color: var(--accent); }
+:focus-visible { outline: 2px solid #2f7de1; outline-offset: 1px; }
+[hidden] { display: none !important; }
+.soft { color: var(--soft); }
+.good { color: var(--good); }
+.bad { color: var(--bad); }
