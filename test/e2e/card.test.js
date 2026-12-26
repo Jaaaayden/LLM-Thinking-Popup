@@ -2,6 +2,11 @@ const { test, before, after, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert');
 const { start, DAILY } = require('./browser');
 
+// Puts a known puzzle first, as if fetched today.
+const setPuzzle = ({ puzzle }) => t.inExtension((p) => chrome.storage.local.set({
+  daily: { day: BrainTease.stats.dayKey(new Date()), puzzle: { ...p, moves: p.solution, lead: false, daily: true } }
+}), puzzle);
+
 let t;
 let page;
 before(async () => { t = await start(); });
@@ -13,6 +18,7 @@ beforeEach(async () => {
     await chrome.storage.sync.clear();
     await chrome.storage.sync.set({ startDelay: 0 });
   });
+  await setPuzzle(DAILY);
   page = await t.openChat();
 });
 afterEach(() => page.close());
@@ -83,7 +89,7 @@ test('a wrong move is taken back', async () => {
 });
 
 test('the keyboard plays a move, and no key reaches the page', async () => {
-  t.state.lichess = { puzzle: { id: 'p', fen: '8/P5k1/8/8/8/8/6K1/8 w - - 0 1', solution: ['a7a8q'] } };
+  await setPuzzle({ puzzle: { id: 'p', fen: '8/P5k1/8/8/8/8/6K1/8 w - - 0 1', solution: ['a7a8q'] } });
   await send();
   const card = await t.card(page);
   await page.evaluate(() => { window.keysSeen = []; });
@@ -163,7 +169,7 @@ test('Close and Esc close, and the card stays away for that reply', async () => 
 test('an unfinished puzzle is back at the next wait, with its time', async () => {
   // Smothered mate: 1.Qg8+ Rxg8 2.Nf7#
   const puzzle = { id: 'two', rating: 1200, fen: '3r3k/6pp/7N/8/2Q5/8/6PP/6K1 w - - 0 1', solution: ['c4g8', 'd8g8', 'h6f7'] };
-  t.state.lichess = { puzzle };
+  await setPuzzle({ puzzle });
   await send();
   let card = await t.card(page);
   await t.click(card, 'c4', 'g8');
@@ -172,7 +178,7 @@ test('an unfinished puzzle is back at the next wait, with its time', async () =>
   await page.locator('#braintease-card .close').click();
   await endReply();
   await page.waitForTimeout(1000);
-  t.state.lichess = DAILY;
+  await setPuzzle(DAILY);
   await send();
   card = await t.card(page);
   assert.match(await status(card), /Where you left off/);
@@ -205,14 +211,30 @@ test('moves, resizes and remembers', async () => {
   assert.deepStrictEqual(await box(), sized);
 });
 
-test('Lichess down: a way to try again', async () => {
+test('works with no network, and does not repeat a skipped puzzle', async () => {
   t.state.lichess = null;
+  await t.stored('x'); // the panel is up
+  await t.inExtension(() => chrome.storage.local.remove(['daily']));
   await send();
   const card = await t.card(page);
-  await card.getByText('did not answer').waitFor();
-  t.state.lichess = DAILY;
-  await card.getByText('Try again').click();
-  await card.locator('[data-square=a1]').waitFor();
+  await card.getByText(/find the best move/).waitFor();
+  await card.getByText('Skip').click();
+  await card.getByText(/find the best move/).waitFor();
+  await page.waitForTimeout(200);
+  const { normal } = await t.stored('seenPuzzles');
+  assert.strictEqual(new Set(normal).size, 2);
+});
+
+test('the daily puzzle is fetched on the side and comes next', async () => {
+  await t.inExtension(() => chrome.storage.local.remove(['daily']));
+  await send();
+  const card = await t.card(page);
+  await card.getByText(/^Puzzle · rated/).waitFor();
+  await page.waitForTimeout(300);
+  await card.getByText('Skip').click();
+  await card.getByText('Daily puzzle · rated 1400').waitFor();
+  await card.getByText('Skip').click();
+  await card.getByText(/^Puzzle · rated/).waitFor();
 });
 
 test('the video plays in a frame that sends YouTube a referrer', async () => {

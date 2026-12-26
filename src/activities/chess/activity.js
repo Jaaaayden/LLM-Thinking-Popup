@@ -12,7 +12,6 @@
     let gone = false;
     const timers = new Set();
     const session = { solved: 0, timeMs: 0 };
-    let skipDaily = false;
 
     const title = el('span', { class: 'soft' });
     const time = el('span', { class: 'soft', title: 'Time on this puzzle' });
@@ -58,19 +57,11 @@
     async function load(skipped = false) {
       for (const id of timers) clearTimeout(id);
       timers.clear();
-      // A skipped daily puzzle waits until tomorrow's.
-      if (skipped && puzzle?.data.daily) skipDaily = true;
       skip.disabled = hint.disabled = true;
       next.hidden = true;
-      say('Loading puzzle...');
-      const data = await BT.puzzles.next({ ...ctx.settings, daily: ctx.settings.daily && !skipDaily });
-      if (gone) return;
-      if (data) return start(data);
-      puzzle = clock = null;
-      board = null;
-      space.replaceChildren(el('div', { class: 'empty' },
-        el('p', {}, 'No puzzle: Lichess did not answer.'), el('button', { class: 'primary', onclick: () => load() }, 'Try again')));
-      say('');
+      if (skipped && puzzle) await BT.puzzles.done(puzzle.data);
+      const data = await BT.puzzles.next(ctx.settings);
+      if (!gone) start(data);
     }
 
     function start(data, played = 0, elapsed = 0) {
@@ -149,14 +140,14 @@
       session.solved++;
       session.timeMs += ms;
       BT.stats.update((s) => BT.stats.addSolve(s, ms, session.solved));
-      BT.puzzles.done(puzzle.data);
+      const saved = BT.puzzles.done(puzzle.data);
       tick();
       ctx.sounds.play('success');
       say(`Solved in ${seconds(ms)}!`, 'good');
       skip.hidden = hint.hidden = true;
       next.hidden = false;
       // With the answer ready, stop here instead of pulling the user on.
-      if (!ctx.answerReady) later(load, NEXT_MS);
+      if (!ctx.answerReady) later(() => saved.then(() => load()), NEXT_MS);
       ctx.finished();
     }
 
