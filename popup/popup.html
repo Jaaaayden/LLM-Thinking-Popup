@@ -28,6 +28,7 @@
     <div data-for="chess">
       <label class="field">Difficulty
         <select data-setting="puzzleDifficulty">
+          <option value="auto">Match my level</option>
           <option value="easiest">Easiest, below 1000</option>
           <option value="easier">Easier, 1000–1300</option>
           <option value="normal">Normal, 1300–1600</option>
@@ -35,12 +36,16 @@
           <option value="hardest">Hardest, above 1900</option>
         </select>
       </label>
+      <div id="level" class="field"></div>
+      <div id="account"></div>
       <label class="field">Daily puzzle from Lichess <input type="checkbox" data-setting="daily"></label>
     </div>
     <div data-for="cards">
       <div class="field"><span id="cardCount" class="soft"></span> <button id="notes">Edit notes</button></div>
     </div>
     <div data-for="video">
+      <div id="videoTopics" class="chips" role="group" aria-label="Video topics"></div>
+      <p id="videoCount" class="soft"></p>
       <textarea id="videos" rows="3" spellcheck="false" aria-label="YouTube links, one per line"
         placeholder="One link per line, e.g. youtube.com/playlist?list=..."></textarea>
       <p id="videoNote" class="soft"></p>
@@ -52,13 +57,25 @@
           <option value="instagram">Instagram Reels</option>
         </select>
       </label>
+      <label class="field">Open a topic instead of my feed
+        <select data-setting="feedMix">
+          <option value="never">Never</option>
+          <option value="sometimes">1 time in 3</option>
+          <option value="always">Always</option>
+        </select>
+      </label>
+      <div id="feedTopics">
+        <div class="chips" role="group" aria-label="Feed topics"></div>
+        <input type="text" id="feedOwn" aria-label="More topics" placeholder="More, e.g. jazz, street photography">
+        <p class="soft">Topics left out are never opened.</p>
+      </div>
       <label class="field">When the answer is ready
         <select data-setting="feedOnReady">
           <option value="minimize">Minimise it</option>
           <option value="leave">Leave it open</option>
         </select>
       </label>
-      <p class="soft">Opens the real site in a small window, with your own feed.</p>
+      <p class="soft">Opens the real site in a small window, signed in as you.</p>
     </div>
   </section>
 
@@ -101,7 +118,12 @@
   <script src="../src/adapters/perplexity.js"></script>
   <script src="../src/activities/cards/parse.js"></script>
   <script src="../src/activities/cards/store.js"></script>
+  <script src="../src/shared/topics.js"></script>
+  <script src="../src/activities/chess/level.js"></script>
+  <script src="../src/activities/chess/accounts.js"></script>
   <script src="../src/activities/video/links.js"></script>
+  <script src="../src/activities/video/pick.js"></script>
   <script src="popup.js"></script>
+  <script src="activities.js"></script>
 </body>
 </html>

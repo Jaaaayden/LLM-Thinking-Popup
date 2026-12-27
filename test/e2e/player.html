@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Speaks the messages of YouTube's embedded player, as read from its script
+     on 2026-12-27. Deaf for the first 400 ms, like the real one while it loads. -->
+<title>Mock video</title>
+<body style="background:#345;color:#fff;font:20px system-ui;display:grid;place-items:center;height:100vh;margin:0">Mock video
+<script>
+  const dead = DEAD;
+  let page = null; // { source, origin, id } once it said hello
+  const wanted = new Set();
+  let state = -1;
+  window.commands = [];
+  const send = (event, info) => page?.source.postMessage(JSON.stringify({ event, info, channel: 'widget', id: page.id }), page.origin);
+  window.go = (next) => {
+    state = next;
+    if (wanted.has('onStateChange')) send('onStateChange', state);
+    send('infoDelivery', { playerState: state });
+  };
+  setTimeout(() => addEventListener('message', ({ data, source, origin }) => {
+    const message = JSON.parse(data);
+    if (message.event === 'listening' && !page) {
+      page = { source, origin, id: message.id };
+      send('initialDelivery', { playerState: state });
+      send('onReady');
+      if (!dead) setTimeout(() => go(1), 100);
+    }
+    if (message.event === 'command') {
+      window.commands.push(message.func);
+      if (message.func === 'addEventListener') {
+        wanted.add(message.args[0]);
+        if (dead && message.args[0] === 'onError') send('onError', 150);
+      }
+      if (message.func === 'pauseVideo') go(2);
+      if (message.func === 'playVideo') go(1);
+    }
+  }), 400);
+</script>

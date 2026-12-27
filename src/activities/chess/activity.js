@@ -16,7 +16,7 @@
 
     const title = el('span', { class: 'soft' });
     const time = el('span', { class: 'soft', title: 'Time on this puzzle' });
-    const level = el('span', { class: 'level', title: 'Your puzzle level' });
+    const level = el('span', { class: 'level' });
     const space = el('div', { class: 'board-space' });
     const status = el('div', { class: 'status', role: 'status' });
     const hint = el('button', { onclick: showHint, title: 'Shows the piece, then its target' }, 'Hint');
@@ -56,7 +56,11 @@
       ? { data: puzzle.data, played: puzzle.played, elapsed: clock.read(), slipped } : null);
 
     function showLevel(now, change = 0) {
-      level.textContent = `Level ${Math.round(now.rating)}${change ? ` ${change > 0 ? '+' : '−'}${Math.abs(change)}` : ''}`;
+      // The first few move it by hundreds, which would look like a verdict.
+      const about = !BT.level.settled(now);
+      level.textContent = `Level ${about ? '~' : ''}${Math.round(now.rating)}`
+        + (change && !about ? ` ${change > 0 ? '+' : '−'}${Math.abs(change)}` : '');
+      level.title = about ? 'Still finding your puzzle level' : 'Your puzzle level';
       level.classList.toggle('good', change > 0);
       if (change && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         level.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });

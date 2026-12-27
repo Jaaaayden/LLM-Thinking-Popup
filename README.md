@@ -3,17 +3,27 @@
 A corner card with something to do while an AI chat answers. Works on ChatGPT, Claude, Gemini, Grok and Perplexity.
 [Chrome Web Store](https://chromewebstore.google.com/detail/braintease/kbemolfghfobhaggbdaafkfoajfnfonk)
 
-- **Chess**: 3,880 Lichess puzzles that work offline, plus the daily one
+- **Chess**: 11,430 Lichess puzzles that follow your level and work offline, plus the daily one
 - **Cards**: flashcards from your own notes, such as `Capital of Peru :: Lima`
 - **Sudoku**: 4x4 grids made on the spot
-- **Video**: your own YouTube links and playlists
-- **Feed window**: opens YouTube Shorts or Instagram Reels, signed in as you, in a small window (off by default)
+- **Video**: 377 short videos on 12 topics, such as space or cooking, and your own YouTube links
+- **Feed window**: opens YouTube Shorts or Instagram Reels, signed in as you, in a small window (off by default),
+  or now and then a topic from outside your bubble
 
 ## Try it
 
 1. Open `chrome://extensions`, turn on Developer mode, press **Load unpacked** and pick this folder.
 2. Reload any chat tab that was already open.
 3. Ask something that takes more than 3 seconds, or press **Open now** in the popup.
+
+## How the chess level works
+
+- It starts from your Chess.com or Lichess rating if you link one, for example a Chess.com rapid 1500 starts near 2000.
+  That is an estimate: the sites use different scales. Only the username is sent, when you link and at most once a day.
+- Then your own results decide. A mistake or a hint counts as a miss, puzzles are chosen so that about 3 in 4 come out,
+  and a missed one comes back after a day. In simulations nine in ten linked players settle within 27 puzzles, and
+  unlinked ones within 65 (`node tools/simulate-level.mjs`).
+- Pick a fixed difficulty in the popup to switch the matching off.
 
 ## When a site stops working
 
@@ -39,10 +49,15 @@ The end-to-end tests need Playwright's full Chromium: `npx playwright-core insta
 | `src/card` | the page inside the card |
 | `src/activities` | one folder per activity; `registry.js` describes the interface |
 | `data/puzzles.json` | made by `tools/build-puzzles.mjs` |
+| `data/videos.json` | made by `tools/build-videos.mjs`; `--check` drops videos that are gone |
 
 ## Credits
 
 - Puzzles: [Lichess puzzle database](https://database.lichess.org/#puzzles), CC0
+- Starting levels: [chessanalysis.co](https://chessanalysis.co/research/puzzle-rating-vs-game-rating-rapid-correlation)
+  and [ChessGoals](https://chessgoals.com/rating-comparison/), through the public
+  [Chess.com](https://support.chess.com/en/articles/9650547-published-data-api) and [Lichess](https://lichess.org/api) APIs.
+  Not affiliated with Chess.com or Lichess
 - Chess rules: [chess.js](https://github.com/jhlywa/chess.js), BSD 2-Clause (`lib/chess.LICENSE.txt`)
 - Versions before 1.2 used [chessboard.js](https://github.com/oakmac/chessboardjs) and
   [jQuery-Chess](https://github.com/serbanghita/jQuery-Chess)

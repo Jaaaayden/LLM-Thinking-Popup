@@ -1,5 +1,6 @@
 // Starts Chromium with the unpacked extension. No request leaves the machine:
-// chat hosts get the mock page, Lichess a saved reply, everything else fails.
+// chat hosts get the mock page, Lichess and Chess.com a saved reply, YouTube a
+// mock player, everything else fails.
 // Routing alone is not enough for that. It misses the first load of a window
 // the extension opens, so the browser also cannot resolve any host name.
 const fs = require('node:fs');
@@ -10,6 +11,7 @@ const { chromium } = require('playwright-core');
 
 const EXT = process.env.BT_ROOT || path.join(__dirname, '..', '..');
 const CHAT = fs.readFileSync(path.join(__dirname, 'chat.html'), 'utf8');
+const PLAYER = fs.readFileSync(path.join(__dirname, 'player.html'), 'utf8');
 const DAILY = { game: { pgn: '' }, puzzle: { id: 'daily', rating: 1400, fen: '6k1/5ppp/8/8/8/8/5PPP/RR4K1 w - - 0 1', solution: ['a1a8'] } };
 
 // Chrome names an unpacked extension after a hash of its path.
@@ -30,7 +32,8 @@ async function start({ lichess = DAILY, colorScheme = 'light', csp } = {}) {
       `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`]
   });
   const requests = [];
-  const state = { lichess };
+  // accounts: { [address]: { status, json } }; dead: ids of removed videos
+  const state = { lichess, accounts: {}, dead: [] };
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url());
     if (url.protocol === 'chrome-extension:') return route.continue();
@@ -40,11 +43,14 @@ async function start({ lichess = DAILY, colorScheme = 'light', csp } = {}) {
         contentType: 'text/html; charset=utf-8', body: CHAT, headers: csp ? { 'content-security-policy': csp } : {}
       });
     }
-    if (url.hostname === 'lichess.org' && state.lichess) {
+    const account = state.accounts[url.href];
+    if (account) return route.fulfill({ status: account.status, json: account.json, headers: { 'access-control-allow-origin': '*' } });
+    if (url.href === 'https://lichess.org/api/puzzle/daily' && state.lichess) {
       return route.fulfill({ json: state.lichess, headers: { 'access-control-allow-origin': '*' } });
     }
     if (url.hostname === 'www.youtube.com') {
-      return route.fulfill({ contentType: 'text/html', body: '<body style="background:#345;color:#fff;font:20px system-ui;display:grid;place-items:center;height:100vh;margin:0">Mock video</body>' });
+      const dead = state.dead.includes(url.pathname.split('/').pop());
+      return route.fulfill({ contentType: 'text/html', body: PLAYER.replace('DEAD', String(dead)) });
     }
     return route.abort();
   });

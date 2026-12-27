@@ -41,7 +41,7 @@
     const { links, bad } = BT.videos.parseLinks($('videos').value);
     $('videoNote').className = bad.length ? 'bad' : 'soft';
     $('videoNote').textContent = bad.length ? `Not a public YouTube link: ${bad[0].slice(0, 60)}`
-      : links.length ? `${links.length} ${links.length === 1 ? 'link' : 'links'}` : 'Empty: plays three sample videos.';
+      : links.length ? `${links.length} ${links.length === 1 ? 'link' : 'links'}` : 'Your own links, played as “My links”.';
   }
   drawVideos();
 

@@ -10,6 +10,21 @@ output { margin-right: auto; font-weight: 600; }
 input[type=checkbox] { width: 16px; height: 16px; }
 .sites { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-top: 8px; }
 .sites label { display: flex; align-items: center; gap: 5px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0; }
+.chips button { padding: 4px 11px; border-radius: 99px; font-size: 12px; transition: transform .2s cubic-bezier(.3, 1.6, .5, 1); }
+.chips button:active { transform: scale(.94); }
+.chips button[aria-pressed=true] { background: var(--accent); color: #fff; }
+#level b { font-size: 18px; font-weight: 650; margin-right: 6px; }
+#account { background: var(--button); border-radius: 10px; padding: 8px 10px; margin: 4px 0; }
+#account form { display: flex; gap: 6px; padding-top: 6px; }
+#account form button, #account form select { background: var(--bg); }
+#account form button:hover, #account form select:hover { background: var(--hover); }
+#account form input { min-width: 0; padding: 6px 9px; }
+.ratings { display: flex; gap: 18px; padding: 6px 0 2px; }
+.ratings div { display: flex; flex-direction: column; }
+.ratings b { font-size: 15px; }
+.ratings span { font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { .chips button { transition: none; } }
 dl { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; margin: 2px 0 6px; }
 dl div { display: flex; flex-direction: column; }
 dd { margin: 0; font-size: 18px; font-weight: 650; }
