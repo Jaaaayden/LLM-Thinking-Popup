@@ -6,18 +6,25 @@
     id: 'grok',
     name: 'Grok',
     host: 'grok.com',
+    chat: /^\/c\/([^/]+)/,
     busy: [
+      // voyager, captured live by its author 2026-11-16
+      { selector: '[data-testid="composer-stop"]', seen: null },
+      // agent-tincan
+      { selector: '[data-streaming="true"]', seen: null },
       // PreMiD, llm-wait-injector, agent-tincan; English only
-      { selector: 'button[aria-label="Stop model response" i]', seen: null },
-      // OneClickPrompts, noted 2026-12
-      { selector: 'button[data-testid="composer-stop"]', seen: null },
-      // agent-tincan
-      { selector: '[data-streaming="true"]', seen: null }
+      { selector: 'button[aria-label="Stop model response" i]', seen: null }
     ],
-    // Only used to notice a sent prompt that no busy selector reacts to.
-    send: [
+    ask: [],
+    reply: [
+      // voyager
+      { selector: '[data-testid="assistant-message"]', seen: null },
       // agent-tincan
-      { selector: 'button[type="submit"][aria-label="Submit" i]', seen: null }
+      { selector: 'div[id^="response-"].items-start', seen: null }
+    ],
+    send: [
+      // voyager
+      { selector: 'button[data-testid="chat-submit"]', seen: null }
     ]
   });
 })(globalThis.BrainTease);

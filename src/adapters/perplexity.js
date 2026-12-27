@@ -6,19 +6,25 @@
     id: 'perplexity',
     name: 'Perplexity',
     host: 'www.perplexity.ai',
+    chat: /^\/(?:search|thread)\/(?!new(?:\/|$))([^/]+)/,
     busy: [
-      // yab, seen live 2026-10-15; English only
-      { selector: 'button[aria-label^="Stop response" i]', seen: null },
-      // yab, agent-tincan
+      // yab, agent-tincan, Prompt-Navigator
       { selector: 'button[data-testid="stop-generating-response-button"]', seen: null },
-      // yab; English only
+      // yab, seen live by its author 2026-10-15; English only
+      { selector: 'button[aria-label^="Stop response" i]', seen: null },
+      // yab, chatgpt-gemini-timeline; English only
       { selector: 'button[aria-label="Stop" i]', seen: null }
     ],
-    // Only used to notice a sent prompt that no busy selector reacts to.
+    ask: [],
+    reply: [
+      // agent-tincan
+      { selector: '[id^="markdown-content-"]', seen: null },
+      // Prompt-Navigator
+      { selector: '.prose', seen: null }
+    ],
     send: [
       // agent-tincan, checked live by its author
       { selector: 'button[aria-label="Submit" i]', seen: null },
-      // agent-tincan
       { selector: 'button[data-testid="submit-button"]', seen: null }
     ]
   });

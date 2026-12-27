@@ -6,30 +6,24 @@
     id: 'gemini',
     name: 'Gemini',
     host: 'gemini.google.com',
+    chat: /^\/(?:u\/\d+\/)?(?:app|gem\/[^/]+)\/([^/]+)/,
     busy: [
+      // ttokttok-pet and chatgpt-gemini-timeline, 2026-10
+      { selector: '.send-button.stop', seen: null },
+      // BrainTease 1.1, Ophel
+      { selector: 'button mat-icon[fonticon="stop"]', seen: null },
       // owner's own fix; English only
-      { selector: 'button[aria-label="Stop response" i]', seen: null },
-      // BrainTease 1.1
-      { selector: 'mat-icon[fonticon="stop"]', seen: null },
-      // BrainTease 1.1
-      { selector: 'mat-icon[data-mat-icon-name="stop"]', seen: null },
-      // BrainTease 1.1
-      { selector: '.stop-button', seen: null },
-      // BrainTease 1.1
-      { selector: '.loading-dots', seen: null },
-      // BrainTease 1.1
-      { selector: '.generating-text', seen: null },
-      // BrainTease 1.1; the most general one, suspect it first if a card never ends
-      { selector: '[data-loading="true"]', seen: null },
-      // BrainTease 1.1
-      { selector: '.response-loading', seen: null }
+      { selector: 'button[aria-label="Stop response" i]', seen: null }
     ],
-    // Only used to notice a sent prompt that no busy selector reacts to.
+    ask: [],
+    reply: [
+      // agent-tincan
+      { selector: 'message-content', seen: null },
+      { selector: 'model-response', seen: null }
+    ],
     send: [
       // agent-tincan
-      { selector: 'button.send-button', seen: null },
-      // agent-tincan
-      { selector: 'button[aria-label^="Send" i]', seen: null }
+      { selector: 'button.send-button:not(.stop)', seen: null }
     ]
   });
 })(globalThis.BrainTease);

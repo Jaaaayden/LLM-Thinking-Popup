@@ -2,10 +2,11 @@
 // src/content/question-rule.js was written.
 //   ask   true: the AI cannot go on without the user. false: it has finished,
 //         also when it closes with an optional offer.
-//   held  true for the 12 examples the rule was not tuned on. They were picked
-//         by tools/split-examples.mjs (hash of the text), 6 of each label.
+//   held  true for the 12 examples the rule was not tuned on, 6 of each label,
+//         picked by a hash of their text before the rule existed.
 // Text is written the way src/content/reply-text.js reads a page: one line per
-// paragraph, heading or table row, "- " or "1. " before list items.
+// paragraph, heading or table row, "- " or "1. " before list items and "> "
+// before quotes and code.
 const LONG = 'Photosynthesis turns light, water and carbon dioxide into sugar and oxygen. In the thylakoid membranes, chlorophyll absorbs light and splits water, which releases oxygen and charges ATP and NADPH. In the stroma, the Calvin cycle spends that energy to fix carbon dioxide into sugar. ';
 
 module.exports = [
@@ -66,5 +67,9 @@ module.exports = [
   { ask: false, text: 'You\'re welcome! Good luck with the exam.' },
   { ask: false, text: 'I saved the file as report.docx. Do you want a PDF version too?' },
   { ask: false, text: 'The answer is x = 5.\n3x + 7 = 22, so 3x = 15, so x = 5.\nReady for the next one?' },
-  { ask: false, held: true, text: 'Pick a strong password: at least 14 characters, not used anywhere else. A password manager can make one for you.' }
+  { ask: false, held: true, text: 'Pick a strong password: at least 14 characters, not used anywhere else. A password manager can make one for you.' },
+  // Added after the first scores: a question the AI wrote for somebody else.
+  { ask: false, text: 'Here\'s a text you can send:\nHey, are you free on Friday?' },
+  { ask: false, text: 'You could write:\n> Would you be open to a call this week, and which day suits you?' },
+  { ask: true, text: 'Quick question:\nIs this for a class or for work?' }
 ];

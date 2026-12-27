@@ -8,7 +8,13 @@
 </head>
 <body>
   <nav id="tabs" role="tablist" aria-label="Activity"></nav>
-  <main id="root"></main>
+  <div id="space">
+    <main id="root"></main>
+    <div id="paused" hidden>
+      <p><b>Paused.</b> Your place is kept.</p>
+      <button id="carryOn">Carry on anyway</button>
+    </div>
+  </div>
   <script src="../../lib/chess.min.js"></script>
   <script src="../shared/stats.js"></script>
   <script src="../shared/settings.js"></script>

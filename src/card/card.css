@@ -9,7 +9,14 @@ button:disabled { opacity: .45; cursor: default; }
 #tabs button:hover { background: var(--button); }
 #tabs button[aria-selected=true] { background: var(--button); color: var(--text); font-weight: 600; }
 
-#root { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 10px; }
+#space { flex: 1; min-height: 0; display: flex; position: relative; }
+#root { flex: 1; min-width: 0; transition: opacity .25s; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 10px; }
+#root[inert] { opacity: .25; }
+#paused { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+#paused p { margin: 0; font-size: 14px; }
+/* In the full view, or a very wide card, the activity stays in the middle. */
+@media (min-width: 760px) { #tabs, #space { width: 720px; margin-inline: auto; } #tabs { padding-top: 14px; } }
+@media (prefers-reduced-motion: reduce) { #root, .piece { transition: none; } }
 .row { display: flex; align-items: center; gap: 8px; flex: none; }
 .spread { justify-content: space-between; }
 .status { min-height: 20px; font-weight: 600; flex: none; }

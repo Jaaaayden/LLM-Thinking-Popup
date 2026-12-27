@@ -37,9 +37,13 @@
         "src/adapters/claude.js",
         "src/adapters/grok.js",
         "src/adapters/perplexity.js",
+        "src/content/question-rule.js",
+        "src/content/reply-text.js",
+        "src/content/guess.js",
         "src/content/wait-tracker.js",
         "src/content/detector.js",
         "src/content/card-rect.js",
+        "src/content/finish.js",
         "src/content/card.js",
         "src/content/main.js"
       ],

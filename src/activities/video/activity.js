@@ -13,11 +13,21 @@
       ctx.stage(BT.videos.embedUrl(links[at]));
       count.textContent = `${at + 1} of ${links.length}${own.length ? '' : ' · add your own in settings'}`;
       ctx.save({ at });
+      ctx.started();
     }
     play();
     BT.stats.update((s) => BT.stats.touchDay(s, new Date()));
-    return { unmount: () => ctx.stage(null) };
+    return {
+      onPlayer(state) {
+        if (state !== 'ended') return;
+        ctx.finished();
+        if (ctx.answerReady) return;
+        at = (at + 1) % links.length;
+        play();
+      },
+      unmount: () => ctx.stage(null)
+    };
   }
 
-  BT.activities.push({ id: 'video', label: 'Video', mount });
+  BT.activities.push({ id: 'video', label: 'Video', unit: 'video', mount });
 })(globalThis.BrainTease);
