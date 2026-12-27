@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const load = require('./helpers/load');
-const data = require('./helpers/storage')();
+const data = require('./helpers/chrome')();
 
 const { accounts, level } = load('src/activities/chess/level.js', 'src/activities/chess/accounts.js');
 // Real replies for public players, saved on 2026-12-27.
