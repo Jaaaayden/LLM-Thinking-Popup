@@ -10,7 +10,8 @@ const { createHash } = require('node:crypto');
 const { chromium } = require('playwright-core');
 
 const EXT = process.env.BT_ROOT || path.join(__dirname, '..', '..');
-const CHAT = fs.readFileSync(path.join(__dirname, 'chat.html'), 'utf8');
+const SITES = fs.readFileSync(path.join(__dirname, '..', 'sites.js'), 'utf8');
+const CHAT = fs.readFileSync(path.join(__dirname, 'chat.html'), 'utf8').replace('/*SITES*/', () => SITES);
 const PLAYER = fs.readFileSync(path.join(__dirname, 'player.html'), 'utf8');
 const DAILY = { game: { pgn: '' }, puzzle: { id: 'daily', rating: 1400, fen: '6k1/5ppp/8/8/8/8/5PPP/RR4K1 w - - 0 1', solution: ['a1a8'] } };
 
@@ -22,12 +23,13 @@ function extensionId(dir) {
   return [...hash].map((c) => 'abcdefghijklmnop'[parseInt(c, 16)]).join('');
 }
 
-async function start({ lichess = DAILY, colorScheme = 'light', csp } = {}) {
+async function start({ lichess = DAILY, colorScheme = 'light', csp, reducedMotion } = {}) {
   const context = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'braintease-')), {
     channel: 'chromium',
     headless: true,
     viewport: { width: 1280, height: 800 },
     colorScheme,
+    ...(reducedMotion && { reducedMotion }),
     args: ['--host-resolver-rules=MAP * ~NOTFOUND', '--disable-component-update', '--disable-background-networking',
       `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`]
   });
@@ -65,6 +67,27 @@ async function start({ lichess = DAILY, colorScheme = 'light', csp } = {}) {
     return page;
   }
 
+  // Types a prompt and presses Enter, as a user does.
+  async function send(page, text = 'Explain how photosynthesis works, step by step.') {
+    await page.locator('.box').fill(text);
+    await page.locator('.box').press('Enter');
+  }
+  const header = async (page) => {
+    const at = page.locator('#braintease-card');
+    return `${await at.locator('.title').textContent()}|${await at.locator('.note').textContent()}`;
+  };
+  // Waits until the header reads like this, e.g. 'Answer ready|Closing'.
+  async function says(page, text, timeout = 5000) {
+    const until = Date.now() + timeout;
+    for (;;) {
+      const now = await header(page).catch(() => 'no card');
+      if (now === text) return;
+      if (Date.now() > until) throw new Error(`The card says "${now}", not "${text}"`);
+      await page.waitForTimeout(50);
+    }
+  }
+  const closed = (page, timeout = 5000) => page.locator('#braintease-card').waitFor({ state: 'detached', timeout });
+
   // The card's iframe, once it is there and has mounted an activity.
   async function card(page) {
     await page.locator('#braintease-card.open').waitFor();
@@ -92,7 +115,7 @@ async function start({ lichess = DAILY, colorScheme = 'light', csp } = {}) {
   const stored = (key) => inExtension(async (k) => (await chrome.storage.local.get([k]))[k], key);
   const store = (values) => inExtension((v) => chrome.storage.local.set(v), values);
 
-  return { context, requests, state, openChat, card, click, inExtension, settings, stored, store, close: () => context.close() };
+  return { context, requests, state, openChat, send, says, closed, card, click, inExtension, settings, stored, store, close: () => context.close() };
 }
 
 module.exports = { start, DAILY };

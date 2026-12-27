@@ -1,23 +1,30 @@
-// Claude. UNVERIFIED: nobody has checked these selectors on the live site for us.
-// The comment above each one says which public project uses it.
-// To fix one, edit its line. Once seen working, set seen: 'YYYY-MM-DD'.
+// Claude. Lines with a date were seen working on the live site that day (Max
+// plan). The others come from the public projects named above them.
+// To fix a line, edit it. Once seen working, set seen: 'YYYY-MM-DD'.
 (function (BT) {
   BT.adapters.push({
     id: 'claude',
     name: 'Claude',
     host: 'claude.ai',
+    chat: /^\/chat\/([^/]+)/,
+    // Both show from 0.8 s after Send, also while a tool runs.
     busy: [
-      // chatwait, yab, agent-tincan
-      { selector: '[data-is-streaming="true"]', seen: null },
-      // CodeWebChat, chatgpt-gemini-timeline
-      { selector: 'button[data-testid="chat-input-stop"]', seen: null },
-      // yab, agent-tincan; English only
-      { selector: 'button[aria-label^="Stop response" i]', seen: null }
+      { selector: '[data-testid="assistant-message"][data-is-streaming="true"]', seen: '2026-12-27' },
+      { selector: '[data-testid="chat-input-stop"]', seen: '2026-12-27' }
     ],
-    // Only used to notice a sent prompt that no busy selector reacts to.
+    // NOT seen live. If they miss, the text of the reply still decides, and at
+    // worst the card says "Answer ready" and the puzzle is kept.
+    ask: [
+      // The question card with choices: RTLY, claude-desktop-rtl, claude-rethought
+      { selector: '[data-ask-user-input-banner]', seen: null },
+      // "Allow this tool?": claude-rethought
+      { selector: '[data-approval-prompt]', seen: null }
+    ],
+    reply: [
+      { selector: '[data-testid="assistant-message"]', seen: '2026-12-27' }
+    ],
     send: [
-      // agent-tincan
-      { selector: 'button[aria-label^="Send" i]', seen: null }
+      { selector: '[data-testid="chat-input-send"]', seen: '2026-12-27' }
     ]
   });
 })(globalThis.BrainTease);

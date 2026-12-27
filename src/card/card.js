@@ -21,12 +21,13 @@
     settings,
     sounds: new BT.Sounds(settings.sound),
     answerReady: false,
+    paused: false,
     touched: () => send({ type: 'touched' }),
     started: () => send({ type: 'started' }),
     stage: (url) => send({ type: 'stage', url }),
     finished() {
       BT.stats.update((s) => BT.stats.touchDay(s, new Date()));
-      send({ type: 'break' });
+      send({ type: 'finished' });
     }
   };
 
@@ -36,6 +37,7 @@
     current?.unmount();
     current = null;
     ctx.stage(null);
+    send({ type: 'opened', unit: activity.unit });
     root.replaceChildren();
     for (const tab of tabs.children) tab.setAttribute('aria-selected', String(tab.dataset.id === activity.id));
     // Bound to this activity: one that is replaced may still save on its way out.
@@ -47,8 +49,22 @@
     });
     const mounted = await activity.mount(root, own, resume[activity.id] || null);
     // Another tab was picked while this one loaded.
-    if (mount !== mounts) mounted.unmount(); else current = mounted;
+    if (mount !== mounts) return mounted.unmount();
+    current = mounted;
+    if (ctx.paused) current.onPause?.();
   }
+
+  // The AI waits for the user: the activity keeps its place and takes no input.
+  function pause(on) {
+    if (ctx.paused === on) return;
+    ctx.paused = root.inert = on;
+    document.getElementById('paused').hidden = !on;
+    if (on) current?.onPause?.(); else current?.onResume?.();
+  }
+  document.getElementById('carryOn').onclick = () => {
+    pause(false);
+    send({ type: 'carryOn' });
+  };
 
   for (const { id, label } of BT.activities) {
     tabs.append(BT.el('button', {
@@ -63,16 +79,26 @@
 
   addEventListener('keydown', (e) => {
     if (e.isComposing) return;
-    ctx.touched();
-    if (current?.onKey?.(e)) return e.preventDefault();
+    if (!ctx.paused) {
+      if (e.key !== 'Escape') ctx.touched();
+      if (current?.onKey?.(e)) return e.preventDefault();
+    }
     if (e.key === 'Escape') send({ type: 'close' });
   });
-  addEventListener('pointerdown', () => ctx.touched());
+  root.addEventListener('pointerdown', () => ctx.touched());
+  let noticed = 0;
+  addEventListener('pointermove', (e) => {
+    if (e.timeStamp - noticed < 400) return;
+    noticed = e.timeStamp;
+    send({ type: 'noticed' });
+  });
 
-  port.onMessage.addListener(({ type, state }) => {
-    if (type === 'ready' || type === 'waiting') {
-      ctx.answerReady = type === 'ready';
-      if (type === 'ready') current?.onReady?.();
+  port.onMessage.addListener(({ type, over, asking, state }) => {
+    if (type === 'wait') {
+      const ready = over && !ctx.answerReady;
+      ctx.answerReady = over;
+      pause(asking);
+      if (ready) current?.onReady?.();
     }
     if (type === 'player') current?.onPlayer?.(state);
     if (type === 'closing') {

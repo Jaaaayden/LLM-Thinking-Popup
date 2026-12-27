@@ -80,13 +80,27 @@
   </section>
 
   <section>
-    <label class="field">Start after <output id="delayText"></output>
-      <input type="range" min="0" max="15" data-setting="startDelay">
-    </label>
+    <fieldset>
+      <legend>Start after</legend>
+      <div class="choices">
+        <label><input type="radio" name="delay" value="0" data-setting="startDelay"><span>Right away</span></label>
+        <label><input type="radio" name="delay" value="3" data-setting="startDelay"><span>3 s</span></label>
+        <label><input type="radio" name="delay" value="5" data-setting="startDelay"><span>5 s</span></label>
+        <label><input type="radio" name="delay" value="10" data-setting="startDelay"><span>10 s</span></label>
+        <label><input type="radio" name="delay" value="20" data-setting="startDelay"><span>20 s</span></label>
+      </div>
+      <p id="delayHint" class="soft"></p>
+    </fieldset>
     <label class="field" data-not-for="feed">When the answer is ready
       <select data-setting="onReady">
-        <option value="stay">Show a badge</option>
-        <option value="close">Close after this one</option>
+        <option value="close">Finish this one, then close</option>
+        <option value="stay">Stay open</option>
+      </select>
+    </label>
+    <label class="field" data-not-for="feed">Show it as
+      <select data-setting="view">
+        <option value="small">Small card</option>
+        <option value="full">Full screen</option>
       </select>
     </label>
     <div id="sites" class="sites" role="group" aria-label="Sites"></div>

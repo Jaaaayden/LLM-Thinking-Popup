@@ -1,35 +1,26 @@
-// Gemini. UNVERIFIED: nobody has checked these selectors on the live site for us.
-// The comment above each one says which public project uses it.
-// To fix one, edit its line. Once seen working, set seen: 'YYYY-MM-DD'.
+// Gemini. Lines with a date were seen working on the live site that day.
+// To fix a line, edit it. Once seen working, set seen: 'YYYY-MM-DD'.
 (function (BT) {
   BT.adapters.push({
     id: 'gemini',
     name: 'Gemini',
     host: 'gemini.google.com',
+    chat: /^\/(?:u\/\d+\/)?(?:app|gem\/[^/]+)\/([^/]+)/,
     busy: [
-      // owner's own fix; English only
-      { selector: 'button[aria-label="Stop response" i]', seen: null },
-      // BrainTease 1.1
-      { selector: 'mat-icon[fonticon="stop"]', seen: null },
-      // BrainTease 1.1
-      { selector: 'mat-icon[data-mat-icon-name="stop"]', seen: null },
-      // BrainTease 1.1
-      { selector: '.stop-button', seen: null },
-      // BrainTease 1.1
-      { selector: '.loading-dots', seen: null },
-      // BrainTease 1.1
-      { selector: '.generating-text', seen: null },
-      // BrainTease 1.1; the most general one, suspect it first if a card never ends
-      { selector: '[data-loading="true"]', seen: null },
-      // BrainTease 1.1
-      { selector: '.response-loading', seen: null }
+      // The send button turns into Stop. Up from 0.5 s to the end.
+      { selector: '.send-button.stop', seen: '2026-12-27' },
+      { selector: 'mat-icon[fonticon="stop"]', seen: '2026-12-27' },
+      // In the chat itself, but only until the first words arrive.
+      { selector: 'pending-response', seen: '2026-12-27' }
+      // aria-busy is no sign: it stays on for 5 s after the end.
     ],
-    // Only used to notice a sent prompt that no busy selector reacts to.
+    // No card was seen. A "connect your Google apps" dialog is not a question.
+    ask: [],
+    reply: [
+      { selector: 'message-content', seen: '2026-12-27' }
+    ],
     send: [
-      // agent-tincan
-      { selector: 'button.send-button', seen: null },
-      // agent-tincan
-      { selector: 'button[aria-label^="Send" i]', seen: null }
+      { selector: '.send-button:not(.stop)', seen: '2026-12-27' }
     ]
   });
 })(globalThis.BrainTease);

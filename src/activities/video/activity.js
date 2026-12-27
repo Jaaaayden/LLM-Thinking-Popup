@@ -33,8 +33,8 @@
         if (gone) return;
         ({ video } = next);
         const topic = BT.topics.find((t) => t.id === video.topic)?.name;
-        title.textContent = title.title = video.title || 'From your links';
-        about.textContent = [video.channel, topic].filter(Boolean).join(' · ') || (video.link.list ? 'Playlist' : 'Video');
+        title.textContent = title.title = video.title;
+        about.textContent = [video.channel || (video.link.list ? 'Playlist' : 'Video'), topic || video.part].join(' · ');
         ctx.stage(BT.videos.embedUrl(video.link));
         ctx.started();
       });

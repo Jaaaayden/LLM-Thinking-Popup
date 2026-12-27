@@ -19,7 +19,7 @@ beforeEach(async () => {
   page = await t.openChat();
 });
 afterEach(() => page.close());
-const send = () => page.click('#send');
+const send = () => t.send(page);
 
 async function popup() {
   const p = await t.context.newPage();
@@ -144,7 +144,7 @@ const playerFrame = async () => {
   }
 };
 const videoId = () => page.frames().find((f) => f.url().includes('/embed/'))?.url().match(/embed\/([\w-]+)/)[1];
-test('video: the next one starts when one ends, and stops there once the answer is ready', async () => {
+test('video: the next one starts when one ends, and closes there once the answer is ready', async () => {
   await t.settings({ activity: 'video', videoTopics: ['maths', 'music'] });
   await send();
   const card = await t.card(page);
@@ -157,12 +157,13 @@ test('video: the next one starts when one ends, and stops there once the answer 
   await until('no second video', () => videoId() !== first);
   const second = videoId();
   await page.evaluate(() => window.endReply());
-  await page.locator('#braintease-card .ready').waitFor();
+  await t.says(page, 'Answer ready|Closes after this video');
   const next = await playerFrame();
   await until('no hello', () => next.evaluate(() => window.commands.length === 2));
   await next.evaluate(() => window.go(0));
-  await page.waitForTimeout(700);
+  await t.says(page, 'Answer ready|Closing');
   assert.strictEqual(videoId(), second);
+  await t.closed(page);
 });
 
 test('video: removed ones are skipped quietly and remembered', async () => {

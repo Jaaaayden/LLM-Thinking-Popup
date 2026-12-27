@@ -11,14 +11,17 @@
   }
   for (const control of document.querySelectorAll('[data-setting]')) {
     const name = control.dataset.setting;
-    if (control.type === 'checkbox') control.checked = settings[name]; else control.value = settings[name];
+    if (control.type === 'checkbox') control.checked = settings[name];
+    else if (control.type === 'radio') control.checked = Number(control.value) === settings[name];
+    else control.value = settings[name];
     control.oninput = () => set(name,
-      control.type === 'checkbox' ? control.checked : control.type === 'range' ? Number(control.value) : control.value);
+      control.type === 'checkbox' ? control.checked : control.type === 'radio' ? Number(control.value) : control.value);
   }
   function draw() {
     for (const part of document.querySelectorAll('[data-for]')) part.hidden = part.dataset.for !== settings.activity;
     for (const part of document.querySelectorAll('[data-not-for]')) part.hidden = part.dataset.notFor === settings.activity;
-    $('delayText').textContent = `${settings.startDelay} s`;
+    $('delayHint').textContent = settings.startDelay
+      ? `Skips quick replies, such as one done in ${settings.startDelay - 1} s.` : 'Shows for every reply, even a quick one.';
   }
   draw();
 
@@ -74,6 +77,8 @@
     $('openNote').hidden = false;
   };
 
+  const STAGES = { idle: 'idle', answering: 'answering', question: 'question for you', ready: 'answer ready' };
+
   // Shows how many elements each selector matches now, next to the last check.
   const LAST = 'lastCheck';
   $('check').onclick = async () => {
@@ -82,7 +87,7 @@
     if (!site) return $('result').replaceChildren(el('p', { class: 'bad' }, NOT_HERE));
     const last = (await chrome.storage.local.get([LAST]))[LAST];
     const before = last?.id === site.id ? last.counts : null;
-    const counts = Object.fromEntries([...site.busy, ...site.send].map((s) => [s.selector, s.count]));
+    const counts = Object.fromEntries([...site.busy, ...site.ask, ...site.reply, ...site.send].map((s) => [s.selector, s.count]));
     await chrome.storage.local.set({ [LAST]: { id: site.id, counts } });
 
     const cell = (count) => el('td', { class: count ? 'good' : count === null ? 'bad' : 'none' },
@@ -91,11 +96,12 @@
       el('tr', {}, el('th', {}, title), el('th', {}, before ? 'last check' : ''), el('th', {}, 'now')),
       ...list.map((s) => el('tr', {}, el('td', { title: s.seen ? `Seen live ${s.seen}` : 'Not seen on the live site yet' }, s.selector),
         before ? cell(before[s.selector]) : el('td'), cell(s.count))));
-    const busy = site.busy.some((s) => s.count);
     $('result').replaceChildren(
-      el('p', {}, el('b', {}, `${site.name}: ${busy ? 'looks busy' : 'looks idle'}`)),
-      table('Answer streaming', site.busy),
+      el('p', {}, el('b', {}, `${site.name}: ${STAGES[site.stage]}`)),
+      table('Answering', site.busy),
+      ...(site.ask.length ? [table('Question for you', site.ask)] : []),
+      table('Replies', site.reply),
       table('Send button', site.send),
-      el('p', { class: 'soft' }, `Check while an answer streams (some should match), then when idle (all 0). To fix one: src/adapters/${site.id}.js`));
+      el('p', { class: 'soft' }, `Check once while it answers (some rows of the first list match) and once after (none do). To fix one: src/adapters/${site.id}.js`));
   };
 })(globalThis.BrainTease);

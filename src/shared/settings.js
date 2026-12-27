@@ -2,8 +2,9 @@
 (function (BT) {
   const DEFAULTS = {
     activity: 'chess', // chess, cards, sudoku, video, feed or off
-    startDelay: 3, // seconds of waiting before anything shows
-    onReady: 'stay', // stay, or close at the next natural break
+    startDelay: 3, // seconds of waiting before anything shows, one of DELAYS
+    onReady: 'close', // close once the puzzle, card or video at hand is done, or stay
+    view: 'small', // small (corner card) or full (whole page)
     sitesOff: [], // adapter ids
     puzzleDifficulty: 'auto', // auto follows the level; or a band in choose.js
     daily: true,
@@ -16,11 +17,16 @@
     feedOnReady: 'minimize' // minimize or leave
   };
 
+  const DELAYS = [0, 3, 5, 10, 20];
+  const nearest = (n) => DELAYS.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
+
   function fromStored(stored) {
     const settings = { ...DEFAULTS };
     for (const key of Object.keys(DEFAULTS)) {
       if (stored[key] !== undefined) settings[key] = stored[key];
     }
+    // 1.2 had a slider from 0 to 15.
+    settings.startDelay = nearest(settings.startDelay);
     // 1.1 had two switches instead of one choice.
     if (stored.activity === undefined && stored.chessEnabled !== undefined) {
       settings.activity = stored.chessEnabled ? 'chess' : stored.videoEnabled ? 'video' : 'off';
@@ -40,5 +46,5 @@
     });
   }
 
-  BT.settings = { DEFAULTS, fromStored, load, save, onChange };
+  BT.settings = { DEFAULTS, DELAYS, fromStored, load, save, onChange };
 })(globalThis.BrainTease = globalThis.BrainTease || {});

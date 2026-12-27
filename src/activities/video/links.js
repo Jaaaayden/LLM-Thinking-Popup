@@ -42,7 +42,9 @@
     const own = parseLinks(await loadText()).links;
     const { videos } = await builtIn();
     return [
-      ...own.map((link) => ({ id: link.list || link.video, topic: 'mine', channel: null, title: '', link })),
+      ...own.map((link, i) => ({
+        id: link.list || link.video, topic: 'mine', channel: null, title: 'From your links', part: `${i + 1} of ${own.length}`, link
+      })),
       ...videos.map(([id, topic, channel, , title]) => ({ id, topic, channel, title, link: { video: id } }))
     ];
   }
