@@ -182,7 +182,11 @@
     }
 
     const touch = () => { if (board && !done && !ctx.paused) clock.touch(); };
-    const onHide = () => { if (board && !done) document.hidden || ctx.paused ? clock.pause() : clock.resume(); };
+    const onHide = () => {
+      if (!board || done) return;
+      if (document.hidden || ctx.paused) clock.pause(); else clock.resume();
+      time.textContent = seconds(clock.read());
+    };
     // A button pressed with the mouse should not catch the keys that follow.
     const onClick = (e) => { if (e.detail && e.target.closest('button')) view?.focus(); };
     root.addEventListener('pointerdown', touch);

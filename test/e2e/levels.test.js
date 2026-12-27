@@ -19,12 +19,16 @@ afterEach(async () => {
   await page.close();
 });
 
+// Asks something. The helper comes with the pause and finish hooks.
+const send = () => (t.send ? t.send(page) : page.click('#send'));
+const settled = () => page.waitForTimeout(400); // the card has finished opening
 async function open(activity) {
   await t.settings({ startDelay: 0, activity });
   page = await t.openChat();
-  await page.click('#send');
+  await send();
   card = await t.card(page);
   await card.locator('.level').waitFor();
+  await settled();
 }
 // The board as saved: { level, drawn, hints, ... }.
 async function saved(game) {
@@ -106,9 +110,10 @@ test('meander: a fence and a number out of turn stop the path', async () => {
   }, level);
   await page.evaluate(() => window.endReply());
   await page.waitForTimeout(1200);
-  await page.click('#send');
+  await send();
   card = await t.card(page);
   await card.locator('.wall').waitFor();
+  await settled();
   await drag(3, [0, 3]);
   assert.deepStrictEqual((await saved('meander')).drawn, [0]);
   assert.strictEqual(await card.locator('.status').textContent(), 'A fence is in the way');
@@ -138,7 +143,7 @@ test('meander: solved with the keyboard, after closing the card halfway', async 
   await page.locator('#braintease-card .close').click();
   await page.evaluate(() => window.endReply());
   await page.waitForTimeout(1200);
-  await page.click('#send');
+  await send();
   card = await t.card(page);
   await card.getByText('Where you left off').waitFor();
   const again = await saved('meander');

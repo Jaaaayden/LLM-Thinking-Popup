@@ -85,6 +85,7 @@ test('the clock stands still while the AI asks something', async () => {
   now += 3000;
   ctx.paused = true;
   activity.onPause();
+  assert.strictEqual(root.querySelector('[title="Time on this level"]').textContent, '3s'); // at once
   now += 60000;
   ctx.paused = false;
   activity.onResume();
