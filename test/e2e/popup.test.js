@@ -21,18 +21,18 @@ test('settings are saved, and the page follows at once', async () => {
   const chat = await t.openChat('https://claude.ai/new');
   const p = await popup();
   assert.deepStrictEqual(await p.locator('[data-for]:visible').evaluateAll((l) => l.map((e) => e.dataset.for)), ['chess']);
-  await p.locator('[data-setting=startDelay]').fill('0');
+  await p.getByText('Right away').click();
   await p.locator('[data-setting=activity]').selectOption('sudoku');
   await p.getByLabel('Grok').uncheck();
   assert.deepStrictEqual(await p.evaluate(() => chrome.storage.sync.get(['startDelay', 'activity', 'sitesOff'])),
     { startDelay: 0, activity: 'sudoku', sitesOff: ['grok'] });
   await chat.bringToFront();
-  await chat.evaluate(() => window.startReply('<div data-is-streaming="true"></div>'));
+  await chat.evaluate(() => chat.submit());
   const card = await t.card(chat);
   await card.locator('.sudoku .given').first().waitFor();
 
   const grok = await t.openChat('https://grok.com/');
-  await grok.evaluate(() => window.startReply('<button aria-label="Stop model response"></button>'));
+  await grok.evaluate(() => chat.submit());
   await grok.waitForTimeout(1200);
   assert.strictEqual(await grok.locator('#braintease-card').count(), 0);
   await p.close(); await grok.close(); await chat.close();
@@ -60,18 +60,28 @@ test('video links: a bad one is named', async () => {
 
 test('Check this site: counts while busy, and the last check when idle', async () => {
   const chat = await t.openChat('https://claude.ai/new');
-  await chat.evaluate(() => window.startReply('<div data-is-streaming="true"></div>'));
+  await chat.evaluate(() => chat.submit());
+  await chat.waitForTimeout(300);
   const p = await popup(chat);
   // Clicked by script: a real click would make the popup's tab the active one.
   const check = () => p.evaluate(() => document.getElementById('check').click());
   const row = () => p.locator('tr', { hasText: 'data-is-streaming' }).locator('td').allTextContents();
   await check();
-  await p.getByText('Claude: looks busy').waitFor();
-  assert.deepStrictEqual(await row(), ['[data-is-streaming="true"]', '', '1']);
-  await chat.evaluate(() => window.endReply());
+  await p.getByText('Claude: answering').waitFor();
+  assert.deepStrictEqual(await row(), ['[data-testid="assistant-message"][data-is-streaming="true"]', '', '1']);
+  await chat.evaluate(() => chat.ask());
+  await chat.waitForTimeout(700);
   await check();
-  await p.getByText('Claude: looks idle').waitFor();
-  assert.deepStrictEqual(await row(), ['[data-is-streaming="true"]', '1', '0']);
+  await p.getByText('Claude: question for you').waitFor();
+  await chat.evaluate(() => { chat.resume(); });
+  await chat.waitForTimeout(700);
+  await check();
+  await p.getByText('Claude: answering').waitFor();
+  await chat.evaluate(() => chat.finish());
+  await chat.waitForTimeout(1000);
+  await check();
+  await p.getByText('Claude: answer ready').waitFor();
+  assert.deepStrictEqual(await row(), ['[data-testid="assistant-message"][data-is-streaming="true"]', '1', '0']);
   await p.close(); await chat.close();
 });
 

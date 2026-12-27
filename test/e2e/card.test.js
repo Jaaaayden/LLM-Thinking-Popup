@@ -24,27 +24,24 @@ beforeEach(async () => {
 afterEach(() => page.close());
 
 const cards = () => page.locator('#braintease-card').count();
-const send = () => page.click('#send');
+const send = () => t.send(page);
 const endReply = () => page.evaluate(() => window.endReply());
-const badge = () => page.locator('#braintease-card .ready').isVisible();
 const box = () => page.locator('#braintease-card').boundingBox();
 const status = (card) => card.locator('.status').textContent();
 
 test('waits for the start delay', async () => {
-  await t.settings({ startDelay: 2 });
+  await t.settings({ startDelay: 3 });
   await send();
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(2200);
   assert.strictEqual(await cards(), 0);
   await t.card(page);
 });
 
 test('leaves the answer and the message box usable', async () => {
-  await page.click('#box');
   await send();
   await t.card(page);
-  await page.click('#box');
-  await page.keyboard.type('next question');
-  assert.strictEqual(await page.inputValue('#box'), 'next question');
+  await page.keyboard.type('next question'); // the card took no focus
+  assert.strictEqual(await page.locator('.box').textContent(), 'next question');
   const { width, height } = await box();
   assert.ok(width * height < 1280 * 800 * 0.25);
 });
@@ -100,43 +97,72 @@ test('the keyboard plays a move, and no key reaches the page', async () => {
   await page.keyboard.press('q');
   await card.getByText(/^Solved in/).waitFor();
   assert.deepStrictEqual(await page.evaluate(() => window.keysSeen), []);
-  assert.strictEqual(await page.inputValue('#box'), '');
+  assert.strictEqual(await page.locator('.box').textContent(), '');
 });
 
-test('answer ready: a badge, and the puzzle goes on', async () => {
+test('answer ready mid-puzzle: finish it, then it closes', async () => {
   await send();
   const card = await t.card(page);
+  await t.says(page, 'BrainTease|ChatGPT is answering');
   await card.locator('[data-square=a1]').click();
   await endReply();
-  await page.locator('#braintease-card .ready').waitFor();
+  await t.says(page, 'Answer ready|Closes after this puzzle');
+  await page.waitForTimeout(4000);
+  assert.strictEqual(await cards(), 1);
   await card.locator('[data-square=a8]').click();
   await card.getByText(/^Solved in/).waitFor();
-  await page.waitForTimeout(2000);
-  assert.ok(await card.getByText('Next puzzle').isVisible(), 'moved on by itself');
-  // The next wait takes the badge away and keeps the card.
-  await send();
-  await page.waitForTimeout(400);
-  assert.strictEqual(await badge(), false);
-  assert.strictEqual(await cards(), 1);
+  await t.says(page, 'Answer ready|Closing');
+  await t.closed(page, 2500);
 });
 
-test('close when ready: at once if untouched, after the puzzle if not', async () => {
-  await t.settings({ onReady: 'close' });
+test('nothing begun: the card closes soon after the answer', async () => {
   await send();
   await t.card(page);
   await endReply();
-  await page.waitForTimeout(1500);
-  assert.strictEqual(await cards(), 0);
+  await t.says(page, 'Answer ready|Closing');
+  await t.closed(page, 3500);
+});
 
+test('Close now keeps the puzzle for the next wait, and one more puzzle is allowed', async () => {
+  await send();
+  let card = await t.card(page);
+  await card.locator('[data-square=a1]').click();
+  await endReply();
+  await page.locator('#braintease-card').getByText('Close now').click();
+  await t.closed(page);
+  await send();
+  card = await t.card(page);
+  await t.click(card, 'a1', 'a8');
+  await card.getByText(/^Solved in/).waitFor();
+  await card.getByText('Next puzzle').click();
+  await card.getByText(/find the best move/).waitFor();
+  await card.locator('.piece').first().waitFor();
+  await card.locator('.board').click();
+  await endReply();
+  await t.says(page, 'Answer ready|Closes after this puzzle');
+});
+
+test('the next prompt takes "Answer ready" away at once and keeps the card', async () => {
+  await t.settings({ startDelay: 3 });
   await send();
   const card = await t.card(page);
   await card.locator('[data-square=a1]').click();
   await endReply();
-  await page.waitForTimeout(1500);
+  await t.says(page, 'Answer ready|Closes after this puzzle');
+  await send();
+  await t.says(page, 'BrainTease|ChatGPT is answering', 1000);
+  await endReply(); // a short reply this time
+  await t.says(page, 'Answer ready|Closes after this puzzle');
+});
+
+test('"Stay open" stays', async () => {
+  await t.settings({ onReady: 'stay' });
+  await send();
+  await t.card(page);
+  await endReply();
+  await t.says(page, 'Answer ready|Stays open');
+  await page.waitForTimeout(4000);
   assert.strictEqual(await cards(), 1);
-  await card.locator('[data-square=a8]').click();
-  await page.waitForTimeout(600);
-  assert.strictEqual(await cards(), 0);
 });
 
 test('Close and Esc close, and the card stays away for that reply', async () => {
@@ -157,10 +183,9 @@ test('Close and Esc close, and the card stays away for that reply', async () => 
   await page.waitForTimeout(1000);
 
   // In the message box, Esc is the site's.
-  await page.click('#box');
   await send();
   card = await t.card(page);
-  await page.click('#box');
+  await page.click('.box');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(400);
   assert.strictEqual(await cards(), 1);
@@ -247,21 +272,4 @@ test('the video plays in a frame that sends YouTube a referrer', async () => {
   await page.locator('#braintease-card .close').click();
   await page.waitForTimeout(400);
   assert.ok(!page.frames().some((f) => f.url().includes('youtube')));
-});
-
-test('works on every site, and says once when nothing matches', async () => {
-  for (const url of ['https://gemini.google.com/app', 'https://claude.ai/new', 'https://grok.com/', 'https://www.perplexity.ai/']) {
-    const other = await t.openChat(url);
-    await other.evaluate(() => { window.dead = true; });
-    await other.fill('#box', 'hello');
-    await other.press('#box', 'Enter');
-    await other.waitForTimeout(10500);
-    await other.press('#box', 'Enter');
-    await other.waitForTimeout(300);
-    assert.strictEqual(other.warnings.filter((w) => w.includes('adapter stale')).length, 1, url);
-    await other.evaluate(() => window.startReply(
-      '<div data-is-streaming="true"></div><button aria-label="Stop response"></button><button aria-label="Stop model response"></button>'));
-    await t.card(other);
-    await other.close();
-  }
 });

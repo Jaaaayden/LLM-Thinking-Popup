@@ -1,5 +1,5 @@
-// Perplexity. UNVERIFIED: nobody has checked these selectors on the live site for us.
-// The comment above each one says which public project uses it.
+// Perplexity. UNVERIFIED: only the idle page was seen (2026-12-27), never an
+// answer. The comment above each line says which public project uses it.
 // To fix one, edit its line. Once seen working, set seen: 'YYYY-MM-DD'.
 (function (BT) {
   BT.adapters.push({
@@ -10,6 +10,8 @@
     busy: [
       // yab, agent-tincan, Prompt-Navigator
       { selector: 'button[data-testid="stop-generating-response-button"]', seen: null },
+      // A guess: the page names its icons this way, e.g. #pplx-icon-search
+      { selector: 'button use[href^="#pplx-icon-"][href*="stop"]', seen: null },
       // yab, seen live by its author 2026-10-15; English only
       { selector: 'button[aria-label^="Stop response" i]', seen: null },
       // yab, chatgpt-gemini-timeline; English only

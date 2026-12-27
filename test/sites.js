@@ -42,29 +42,29 @@
       cards: true
     },
     gemini: {
-      seen: null,
+      seen: '2026-12-27',
       url: 'https://gemini.google.com/app',
       chatUrl: (id) => `/app/${id}`,
       page: ({ turns, state }) => `<main>${turns.map((t) => `<user-query>${t.you}</user-query>
-          <model-response><message-content>${t.answer}</message-content></model-response>`).join('')}</main>
-        <input-area-v2>{box}${state === 'typed' ? '<button id="send" class="send-button" aria-label="Send message"><mat-icon fonticon="send"></mat-icon></button>'
+          <model-response aria-busy="true">${t.writing && !t.answer ? '<pending-response></pending-response>' : ''}<message-content>${t.answer}</message-content></model-response>`).join('')}</main>
+        <input-area-v2>{box}${state === 'typed' ? '<button id="send" class="send-button" aria-label="Send message"><mat-icon fonticon="arrow_upward"></mat-icon></button>'
           : state === 'answering' ? '<button class="send-button stop" aria-label="Stop response"><mat-icon fonticon="stop"></mat-icon></button>' : ''}</input-area-v2>
         <button aria-label="Stop sharing this chat"></button>`,
-      box: 'role="textbox"'
+      box: 'role="textbox" data-placeholder="Ask Gemini"'
     },
     grok: {
-      seen: null,
+      seen: '2026-12-27',
       url: 'https://grok.com/',
       chatUrl: (id) => `/c/${id}`,
       page: ({ turns, state }) => `<main data-testid="chat-transcript-scroller">${turns.map((t) => `
-          <div data-testid="user-message">${t.you}</div><div data-testid="assistant-message">${t.answer}</div>`).join('')}</main>
+          <div data-testid="user-message">${t.you}</div><div data-testid="assistant-message" role="article"><div data-response-markdown>${t.answer || 'Grok Thinking'}</div>${t.writing ? '' : '<button>Explain more?</button>'}</div>`).join('')}</main>
         <form data-composer><div data-testid="chat-input">{box}</div>${state === 'answering'
-          ? button('type="button" data-testid="composer-stop" aria-label="Stop model response"')
-          : button('type="submit" id="send" data-testid="chat-submit" aria-label="Submit"', state === 'typed')}</form>`,
+          ? button('type="button" data-testid="composer-stop" aria-label="Stop"')
+          : `<button type="submit" id="send" data-composer-action="send" data-testid="chat-submit" ${state === 'typed' ? '' : 'disabled'}></button><button type="button" data-composer-action="voice"></button>`}</form>`,
       box: 'role="textbox" data-query-bar-editor'
     },
     perplexity: {
-      seen: null,
+      seen: null, // only the box
       url: 'https://www.perplexity.ai/',
       chatUrl: (id) => `/search/${id}`,
       page: ({ turns, state }) => `<main>${turns.map((t, i) => `<h1 class="group/query">${t.you}</h1>
@@ -72,7 +72,7 @@
         <div>{box}${state === 'answering'
           ? button('type="button" data-testid="stop-generating-response-button" aria-label="Stop response (Esc)"')
           : button('type="button" id="send" data-testid="submit-button" aria-label="Submit"', state === 'typed')}</div>`,
-      box: 'id="ask-input"'
+      box: 'id="ask-input" data-lexical-editor="true"'
     }
   };
 

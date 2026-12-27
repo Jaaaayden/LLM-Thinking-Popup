@@ -9,8 +9,23 @@ const { createHash } = require('node:crypto');
 const { chromium } = require('playwright-core');
 
 const EXT = process.env.BT_ROOT || path.join(__dirname, '..', '..');
-const CHAT = fs.readFileSync(path.join(__dirname, 'chat.html'), 'utf8');
+const SITES = fs.readFileSync(path.join(__dirname, '..', 'sites.js'), 'utf8');
+const CHAT = fs.readFileSync(path.join(__dirname, 'chat.html'), 'utf8').replace('/*SITES*/', () => SITES);
 const DAILY = { game: { pgn: '' }, puzzle: { id: 'daily', rating: 1400, fen: '6k1/5ppp/8/8/8/8/5PPP/RR4K1 w - - 0 1', solution: ['a1a8'] } };
+
+// Speaks YouTube's player messages, as its iframe script documents them. The
+// test ends a video with video.end().
+const PLAYER = `<body style="background:#345;color:#fff;font:20px system-ui;display:grid;place-items:center;height:100vh;margin:0">Mock video
+  <script>
+    const say = (event, info) => parent.postMessage(JSON.stringify({ event, info, id: 1 }), '*');
+    window.video = { state: 1, end: () => video.set(0), set(s) { video.state = s; say('onStateChange', s); } };
+    addEventListener('message', (e) => {
+      const m = JSON.parse(e.data);
+      if (m.event === 'listening') say('initialDelivery', { playerState: 1 });
+      if (m.func === 'pauseVideo') video.set(2);
+      if (m.func === 'playVideo') video.set(1);
+    });
+  </script></body>`;
 
 // Chrome names an unpacked extension after a hash of its path.
 function extensionId(dir) {
@@ -20,12 +35,13 @@ function extensionId(dir) {
   return [...hash].map((c) => 'abcdefghijklmnop'[parseInt(c, 16)]).join('');
 }
 
-async function start({ lichess = DAILY, colorScheme = 'light', csp } = {}) {
+async function start({ lichess = DAILY, colorScheme = 'light', csp, reducedMotion } = {}) {
   const context = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'braintease-')), {
     channel: 'chromium',
     headless: true,
     viewport: { width: 1280, height: 800 },
     colorScheme,
+    ...(reducedMotion && { reducedMotion }),
     args: ['--host-resolver-rules=MAP * ~NOTFOUND', '--disable-component-update', '--disable-background-networking',
       `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`]
   });
@@ -43,9 +59,7 @@ async function start({ lichess = DAILY, colorScheme = 'light', csp } = {}) {
     if (url.hostname === 'lichess.org' && state.lichess) {
       return route.fulfill({ json: state.lichess, headers: { 'access-control-allow-origin': '*' } });
     }
-    if (url.hostname === 'www.youtube.com') {
-      return route.fulfill({ contentType: 'text/html', body: '<body style="background:#345;color:#fff;font:20px system-ui;display:grid;place-items:center;height:100vh;margin:0">Mock video</body>' });
-    }
+    if (url.hostname === 'www.youtube.com') return route.fulfill({ contentType: 'text/html', body: PLAYER });
     return route.abort();
   });
 
@@ -58,6 +72,27 @@ async function start({ lichess = DAILY, colorScheme = 'light', csp } = {}) {
     await page.waitForTimeout(300); // the content script reads its settings
     return page;
   }
+
+  // Types a prompt and presses Enter, as a user does.
+  async function send(page, text = 'Explain how photosynthesis works, step by step.') {
+    await page.locator('.box').fill(text);
+    await page.locator('.box').press('Enter');
+  }
+  const header = async (page) => {
+    const at = page.locator('#braintease-card');
+    return `${await at.locator('.title').textContent()}|${await at.locator('.note').textContent()}`;
+  };
+  // Waits until the header reads like this, e.g. 'Answer ready|Closing'.
+  async function says(page, text, timeout = 5000) {
+    const until = Date.now() + timeout;
+    for (;;) {
+      const now = await header(page).catch(() => 'no card');
+      if (now === text) return;
+      if (Date.now() > until) throw new Error(`The card says "${now}", not "${text}"`);
+      await page.waitForTimeout(50);
+    }
+  }
+  const closed = (page, timeout = 5000) => page.locator('#braintease-card').waitFor({ state: 'detached', timeout });
 
   // The card's iframe, once it is there and has mounted an activity.
   async function card(page) {
@@ -86,7 +121,7 @@ async function start({ lichess = DAILY, colorScheme = 'light', csp } = {}) {
   const stored = (key) => inExtension(async (k) => (await chrome.storage.local.get([k]))[k], key);
   const store = (values) => inExtension((v) => chrome.storage.local.set(v), values);
 
-  return { context, requests, state, openChat, card, click, inExtension, settings, stored, store, close: () => context.close() };
+  return { context, requests, state, openChat, send, says, closed, card, click, inExtension, settings, stored, store, close: () => context.close() };
 }
 
 module.exports = { start, DAILY };

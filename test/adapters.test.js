@@ -1,5 +1,5 @@
-// The pages come from test/sites.js. Those of ChatGPT and Claude follow notes
-// from the live pages; the others prove only that the selectors work together.
+// The pages come from test/sites.js. All but Perplexity's follow notes from the
+// live pages; that one proves only that the selectors work together.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -67,12 +67,12 @@ for (const adapter of BT.adapters) {
   });
 }
 
-test('ChatGPT and Claude: either live signal is enough alone', () => {
-  for (const id of ['chatgpt', 'claude']) {
+test('each sign seen live is enough alone', () => {
+  for (const id of ['chatgpt', 'claude', 'gemini', 'grok']) {
     const adapter = BT.adapters.find((a) => a.id === id);
     const live = adapter.busy.filter((s) => s.seen);
-    assert.strictEqual(live.length, 2);
-    for (const { count } of BT.checkSelectors(live, page(id, { turns: [writing], state: 'answering' }))) assert.strictEqual(count, 1);
+    assert.ok(live.length);
+    for (const { count } of BT.checkSelectors(live, page(id, { turns: [{ ...writing, answer: '' }], state: 'answering' }))) assert.strictEqual(count, 1);
   }
 });
 

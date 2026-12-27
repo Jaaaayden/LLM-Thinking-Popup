@@ -11,7 +11,8 @@
     busy: [
       // One button holds Voice, Send and Stop in turn; only Stop is a plain
       // button without the voice mark. aria-busy is no sign: it is also idle.
-      { selector: 'button[data-composer-primary-action][type="button"]:not([data-composer-voice-start])', seen: '2026-12-27' },
+      // Dictation was not seen; its label is ruled out to be safe.
+      { selector: 'button[data-composer-primary-action][type="button"]:not([data-composer-voice-start], [aria-label*="dictat" i])', seen: '2026-12-27' },
       // The turn itself. Starts about 2 s later and ends together.
       { selector: '[data-talvt-turn-state="in_progress"]', seen: '2026-12-27' },
       // The signed-out page: ttokttok-pet and ChatGo, 2026-10

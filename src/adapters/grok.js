@@ -1,6 +1,6 @@
-// Grok. UNVERIFIED: nobody has checked these selectors on the live site for us.
-// The comment above each one says which public project uses it.
-// To fix one, edit its line. Once seen working, set seen: 'YYYY-MM-DD'.
+// Grok. Lines with a date were seen working on the live site that day, free plan.
+// The others come from the public projects named above them.
+// To fix a line, edit it. Once seen working, set seen: 'YYYY-MM-DD'.
 (function (BT) {
   BT.adapters.push({
     id: 'grok',
@@ -8,23 +8,21 @@
     host: 'grok.com',
     chat: /^\/c\/([^/]+)/,
     busy: [
-      // voyager, captured live by its author 2026-11-16
-      { selector: '[data-testid="composer-stop"]', seen: null },
+      // Up from 1 s after Enter to the end. aria-busy is no sign.
+      { selector: '[data-testid="composer-stop"]', seen: '2026-12-27' },
+      // The same button by its label, should the id change; English only
+      { selector: 'form button[aria-label="Stop" i]', seen: null },
       // agent-tincan
-      { selector: '[data-streaming="true"]', seen: null },
-      // PreMiD, llm-wait-injector, agent-tincan; English only
-      { selector: 'button[aria-label="Stop model response" i]', seen: null }
+      { selector: '[data-streaming="true"]', seen: null }
     ],
+    // No card was seen. The suggestions under an answer are not questions.
     ask: [],
     reply: [
-      // voyager
-      { selector: '[data-testid="assistant-message"]', seen: null },
-      // agent-tincan
-      { selector: 'div[id^="response-"].items-start', seen: null }
+      { selector: '[data-testid="assistant-message"] [data-response-markdown]', seen: '2026-12-27' },
+      { selector: '[data-testid="assistant-message"]', seen: '2026-12-27' }
     ],
     send: [
-      // voyager
-      { selector: 'button[data-testid="chat-submit"]', seen: null }
+      { selector: '[data-testid="chat-submit"]', seen: '2026-12-27' }
     ]
   });
 })(globalThis.BrainTease);
