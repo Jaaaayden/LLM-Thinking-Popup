@@ -9,21 +9,23 @@
     let clock = null;
     let board = null;
     let hints = 0;
+    let slipped = false; // a mistake or a hint: this puzzle is lost for the level
     let gone = false;
     const timers = new Set();
     const session = { solved: 0, timeMs: 0 };
 
     const title = el('span', { class: 'soft' });
     const time = el('span', { class: 'soft', title: 'Time on this puzzle' });
+    const level = el('span', { class: 'level', title: 'Your puzzle level' });
     const space = el('div', { class: 'board-space' });
     const status = el('div', { class: 'status', role: 'status' });
     const hint = el('button', { onclick: showHint, title: 'Shows the piece, then its target' }, 'Hint');
     const skip = el('button', { onclick: () => load(true) }, 'Skip');
-    const next = el('button', { class: 'primary', hidden: true, onclick: () => load() }, 'Next puzzle');
+    const next = el('button', { class: 'primary', hidden: true, onclick: () => { ctx.started(); load(); } }, 'Next puzzle');
     const sound = el('button', { onclick: toggleSound });
     const score = el('div', { class: 'soft score' });
     root.append(
-      el('div', { class: 'row spread' }, title, time), space, status,
+      el('div', { class: 'row' }, title, el('span', { style: 'flex:1' }), level, time), space, status,
       el('div', { class: 'row' }, hint, skip, next, el('span', { style: 'flex:1' }), sound), score
     );
 
@@ -51,7 +53,27 @@
     }
 
     const save = () => ctx.save(puzzle && !puzzle.solved
-      ? { data: puzzle.data, played: puzzle.played, elapsed: clock.read() } : null);
+      ? { data: puzzle.data, played: puzzle.played, elapsed: clock.read(), slipped } : null);
+
+    function showLevel(now, change = 0) {
+      level.textContent = `Level ${Math.round(now.rating)}${change ? ` ${change > 0 ? '+' : '−'}${Math.abs(change)}` : ''}`;
+      level.classList.toggle('good', change > 0);
+      if (change && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        level.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
+      }
+    }
+
+    // Only the first try counts, once.
+    async function rate(won) {
+      const change = await BT.puzzles.result(puzzle.data, won);
+      if (change && !gone) showLevel(change.after, Math.round(change.after.rating) - Math.round(change.before.rating));
+    }
+    function slip() {
+      if (slipped) return;
+      slipped = true;
+      save();
+      rate(false);
+    }
 
     async function load(skipped = false) {
       for (const id of timers) clearTimeout(id);
@@ -63,10 +85,12 @@
       if (!gone) start(data);
     }
 
-    function start(data, played = 0, elapsed = 0) {
+    function start(data, played = 0, elapsed = 0, lost = false) {
       puzzle = new BT.Puzzle(data, played);
       clock = new BT.ActiveClock({ elapsed });
+      if (ctx.paused) clock.pause();
       hints = 0;
+      slipped = lost;
       if (!board) {
         space.replaceChildren();
         board = new BT.Board(space, {
@@ -77,7 +101,7 @@
       }
       board.reset(puzzle.player);
       show();
-      title.textContent = [data.daily ? 'Daily puzzle' : 'Puzzle', data.rating && `rated ${data.rating}`].filter(Boolean).join(' · ');
+      title.textContent = [data.daily ? 'Daily puzzle' : data.again ? 'Second try' : 'Puzzle', data.rating && `rated ${data.rating}`].filter(Boolean).join(' · ');
       skip.disabled = hint.disabled = false;
       skip.hidden = hint.hidden = false;
       next.hidden = true;
@@ -119,6 +143,7 @@
       if (result === 'wrong') {
         ctx.sounds.play('error');
         say('Not that one. Try again!', 'bad');
+        slip();
         // Let the move be seen, then take it back.
         show(fen, [from, to]);
         later(() => show(), 400);
@@ -139,10 +164,11 @@
       session.solved++;
       session.timeMs += ms;
       BT.stats.update((s) => BT.stats.addSolve(s, ms, session.solved));
-      const saved = BT.puzzles.done(puzzle.data);
+      const saved = Promise.all([BT.puzzles.done(puzzle.data), slipped || rate(true)]);
       tick();
       ctx.sounds.play('success');
-      say(`Solved in ${seconds(ms)}!`, 'good');
+      const theme = BT.choose.THEMES[puzzle.data.theme];
+      say(`Solved in ${seconds(ms)}!${theme ? ` ${theme}.` : ''}`, 'good');
       skip.hidden = hint.hidden = true;
       next.hidden = false;
       // With the answer ready, stop here instead of pulling the user on.
@@ -153,24 +179,28 @@
     function showHint() {
       if (!puzzle?.playersTurn) return;
       hints = Math.min(2, hints + 1);
+      slip();
       board.mark('hint', puzzle.answer.slice(0, hints));
       say(hints === 1 ? `Hint: move the piece on ${puzzle.answer[0]}` : `Hint: ${puzzle.answer.join(' to ')}`);
     }
 
     const touch = () => clock?.last && clock.touch();
-    const onHide = () => { if (clock && !puzzle.solved) document.hidden ? clock.pause() : clock.resume(); };
+    const onHide = () => { if (clock && !puzzle.solved) document.hidden || ctx.paused ? clock.pause() : clock.resume(); };
     root.addEventListener('pointerdown', touch);
     document.addEventListener('visibilitychange', onHide);
     const ticker = setInterval(tick, 1000);
     showSound();
+    showLevel(await BT.level.load());
 
-    if (saved) start(saved.data, saved.played, saved.elapsed); else await load();
+    if (saved) start(saved.data, saved.played, saved.elapsed, saved.slipped); else await load();
 
     return {
       onKey: (e) => {
         touch();
         return board?.onKey(e) || false;
       },
+      onPause: onHide,
+      onResume: onHide,
       unmount() {
         if (puzzle) save();
         gone = true;
@@ -182,5 +212,5 @@
     };
   }
 
-  BT.activities.push({ id: 'chess', label: 'Chess', mount });
+  BT.activities.push({ id: 'chess', label: 'Chess', unit: 'puzzle', mount });
 })(globalThis.BrainTease);

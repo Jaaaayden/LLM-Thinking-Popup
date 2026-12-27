@@ -1,35 +1,37 @@
 // Where puzzles come from: data/puzzles.json, and Lichess for the daily one.
 (function (BT) {
-  const SEEN_KEY = 'seenPuzzles'; // { [difficulty]: [id, ...] }
+  const HISTORY_KEY = 'chessHistory'; // see choose.js
   const DAILY_KEY = 'daily'; // { day, puzzle }, today's puzzle once fetched
   const DONE_KEY = 'dailyDone'; // id of the last daily puzzle solved or skipped
 
   const read = async (key) => (await chrome.storage.local.get([key]))[key];
   const write = (key, value) => chrome.storage.local.set({ [key]: value });
 
+  // One change at a time: a result may still be on its way when Next is pressed.
+  let queue = Promise.resolve();
+  function changeHistory(make) {
+    queue = queue.catch(() => {}).then(async () => {
+      const { history, answer } = await make({ ...BT.choose.empty(), ...await read(HISTORY_KEY) });
+      await write(HISTORY_KEY, history);
+      return answer;
+    });
+    return queue;
+  }
+
   let bundle = null;
   const loadBundle = () => (bundle ||= fetch(chrome.runtime.getURL('data/puzzles.json')).then((r) => r.json()));
 
-  // A random row not seen yet. Starts over when every one has been.
-  function pick(rows, seen, random = Math.random) {
-    const known = new Set(seen);
-    let fresh = rows.filter(([id]) => !known.has(id));
-    if (!fresh.length) {
-      fresh = rows;
-      seen = [];
-    }
-    const row = fresh[Math.floor(random() * fresh.length)];
-    return { row, seen: [...seen, row[0]] };
-  }
-
   async function bundled(difficulty) {
-    const all = await loadBundle();
-    const band = all[difficulty] ? difficulty : 'normal';
-    const seen = (await read(SEEN_KEY)) || {};
-    const { row, seen: now } = pick(all[band], seen[band] || []);
-    await write(SEEN_KEY, { ...seen, [band]: now });
-    const [id, fen, moves, rating] = row;
-    return { id, fen, moves: moves.split(' '), lead: true, rating };
+    const rows = await loadBundle();
+    return changeHistory(async (before) => {
+      const want = { target: BT.level.target(await BT.level.load()), band: difficulty };
+      const { row, again } = BT.choose.choose(rows, before, want, Date.now());
+      const [id, fen, moves, rating, theme] = row;
+      return {
+        history: BT.choose.shown(before, row, again),
+        answer: { id, fen, moves: moves.split(' '), lead: true, rating, theme, again }
+      };
+    });
   }
 
   const today = () => BT.stats.dayKey(new Date());
@@ -47,7 +49,6 @@
   }
 
   BT.puzzles = {
-    pick,
     // Never waits for the network. The daily puzzle is fetched on the side and
     // comes next once it is here.
     async next({ puzzleDifficulty, daily }) {
@@ -57,6 +58,16 @@
         else if (cached.puzzle.id !== await read(DONE_KEY)) return cached.puzzle;
       }
       return bundled(puzzleDifficulty);
+    },
+    // The first mistake or hint, or a solution without one. Moves the level,
+    // except for a puzzle seen before, and brings a failed one back later.
+    // -> { before, after } levels, or null
+    async result(puzzle, won) {
+      const level = puzzle.again || !puzzle.rating ? null : await BT.level.record(puzzle.rating, won);
+      if (!puzzle.daily) {
+        await changeHistory((before) => ({ history: BT.choose.result(before, puzzle.id, won, Date.now()) }));
+      }
+      return level;
     },
     // Solved or skipped: a daily puzzle does not come back.
     async done(puzzle) {

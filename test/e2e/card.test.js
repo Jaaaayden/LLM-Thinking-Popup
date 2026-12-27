@@ -221,8 +221,8 @@ test('works with no network, and does not repeat a skipped puzzle', async () => 
   await card.getByText('Skip').click();
   await card.getByText(/find the best move/).waitFor();
   await page.waitForTimeout(200);
-  const { normal } = await t.stored('seenPuzzles');
-  assert.strictEqual(new Set(normal).size, 2);
+  const { seen } = await t.stored('chessHistory');
+  assert.strictEqual(new Set(seen).size, 2);
 });
 
 test('the daily puzzle is fetched on the side and comes next', async () => {

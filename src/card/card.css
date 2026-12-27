@@ -49,6 +49,7 @@ button:disabled { opacity: .45; cursor: default; }
 .promotion button:hover { background: #fff; }
 .promotion kbd { position: absolute; bottom: 1px; right: 4px; font: 600 10px system-ui; }
 
+.level { font-weight: 600; transition: color .25s; }
 .topic { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .flashcard {
   flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; justify-content: safe center;

@@ -1,17 +1,42 @@
 // Picks the bundled puzzles from the Lichess puzzle database (CC0):
 //   node tools/build-puzzles.mjs [file.csv.zst | url]
-// Reads only the first rows it needs and writes data/puzzles.json. Rows are in
+// Reads only the first rows it needs (about 90 MB) and writes data/puzzles.json. Rows are in
 // order of a random id, so the first ones are as good a sample as any.
 import fs from 'node:fs';
 import vm from 'node:vm';
 import zlib from 'node:zlib';
 
 const SOURCE = process.argv[2] || 'https://database.lichess.org/lichess_db_puzzle.csv.zst';
-const ROWS = 1_000_000;
-// Rating bands, named after the difficulty setting.
-const BANDS = { easiest: [500, 1000], easier: [1000, 1300], normal: [1300, 1600], harder: [1600, 1900], hardest: [1900, 2400] };
-// How many puzzles per band, by the number of moves the player makes.
-const QUOTA = { 1: 280, 2: 370, 3: 150 };
+const ROWS = 1_500_000;
+// Every 100 points gets the same number, so a level has enough near it
+// wherever it settles, and a little more where most players are.
+const LOWEST = 400;
+const HIGHEST = 2800;
+const PER_STEP = (rating) => (rating >= 900 && rating < 2200 ? 560 : 420);
+const MOVES = 3; // at most, for the player
+const LONG = 0.25; // share of puzzles with that many
+
+// One theme per puzzle: the first of these it has, rarer and more telling ones
+// first. The names shown are in src/activities/chess/choose.js.
+const THEMES = [
+  ['quiet', /^(quietMove|zugzwang|intermezzo|clearance|interference)$/],
+  ['pattern', /^(?!mate)\w+Mate$/],
+  ['trapped', /^trappedPiece$/],
+  ['skewer', /^(skewer|xRayAttack)$/],
+  ['defence', /^(defensiveMove|equality)$/],
+  ['discovered', /^(discoveredAttack|discoveredCheck|doubleCheck)$/],
+  ['lure', /^(deflection|attraction|capturingDefender)$/],
+  ['promotion', /^(promotion|underPromotion|advancedPawn)$/],
+  ['pin', /^pin$/],
+  ['mate1', /^mateIn1$/],
+  ['mate', /^mate/],
+  ['fork', /^fork$/],
+  ['sacrifice', /^sacrifice$/],
+  ['hanging', /^hangingPiece$/],
+  ['endgame', /^\w+Endgame$/],
+  ['attack', /^(kingsideAttack|queensideAttack|exposedKing|attackingF2F7)$/]
+];
+const themeOf = (names) => THEMES.find(([, pattern]) => names.some((name) => pattern.test(name)))?.[0];
 
 vm.runInThisContext(fs.readFileSync(new URL('../lib/chess.min.js', import.meta.url), 'utf8'));
 
@@ -40,29 +65,47 @@ async function* readLines() {
   }
 }
 
-const picked = Object.fromEntries(Object.keys(BANDS).map((b) => [b, { 1: [], 2: [], 3: [] }]));
-const left = () => Object.values(picked).some((b) => Object.entries(QUOTA).some(([n, q]) => b[n].length < q));
+const steps = []; // one per 100 points: { quota, cells: { [theme]: rows }, spare }
+for (let low = LOWEST; low < HIGHEST; low += 100) {
+  steps.push({ low, quota: PER_STEP(low), cells: Object.fromEntries(THEMES.map(([t]) => [t, []])), spare: [] });
+}
+const isLong = (row) => row[2].split(' ').length / 2 === MOVES;
+const full = (list, room) => list.length >= room;
 let rows = 0;
 let header = null;
 for await (const line of readLines()) {
   const cells = line.split(',');
   if (!header) { header = cells; continue; }
-  if (++rows > ROWS || !left()) break;
+  if (++rows > ROWS) break;
   const row = Object.fromEntries(header.map((h, i) => [h, cells[i]]));
   const rating = Number(row.Rating);
+  const step = steps[Math.floor((rating - LOWEST) / 100)];
   const moves = row.Moves.split(' ');
-  const count = moves.length / 2;
-  const band = Object.keys(BANDS).find((b) => rating >= BANDS[b][0] && rating < BANDS[b][1]);
-  if (!band || !QUOTA[count] || picked[band][count].length >= QUOTA[count]) continue;
   // Well liked, played a lot and with a settled rating.
-  if (row.Popularity < 90 || row.NbPlays < 500 || row.RatingDeviation > 90) continue;
-  if (!legal(row.FEN, moves)) throw new Error(`illegal move in ${row.PuzzleId}`);
-  picked[band][count].push([row.PuzzleId, row.FEN, row.Moves, rating]);
+  if (!step || moves.length / 2 > MOVES || row.Popularity < 90 || row.NbPlays < 500 || row.RatingDeviation > 90) continue;
+  const theme = themeOf(row.Themes.split(' '));
+  if (!theme) continue;
+  const puzzle = [row.PuzzleId, row.FEN.replace(/ \d+ \d+$/, ' 0 1'), row.Moves, rating, theme];
+  const room = Math.ceil(step.quota / THEMES.length);
+  const cell = step.cells[theme];
+  if (full(cell, room) || (isLong(puzzle) && cell.filter(isLong).length >= room * LONG)) {
+    if (!full(step.spare, step.quota) && (!isLong(puzzle) || step.spare.filter(isLong).length < step.quota * LONG)) step.spare.push(puzzle);
+    continue;
+  }
+  cell.push(puzzle);
 }
 
-const bands = Object.fromEntries(Object.entries(picked).map(([b, byCount]) => [b, Object.values(byCount).flat()]));
-const lines = Object.entries(bands).map(([b, list]) => `${JSON.stringify(b)}:[\n${list.map((p) => JSON.stringify(p)).join(',\n')}\n]`);
-fs.writeFileSync(new URL('../data/puzzles.json', import.meta.url), `{${lines.join(',\n')}}\n`);
-for (const [b, byCount] of Object.entries(picked)) console.log(b, Object.entries(byCount).map(([n, l]) => `${l.length} of ${n}`).join(', '));
-console.log(`${Object.values(bands).flat().length} puzzles from ${rows} rows`);
+const counts = {};
+const all = steps.flatMap(({ low, quota, cells, spare }) => {
+  const chosen = Object.values(cells).flat();
+  chosen.push(...spare.slice(0, quota - chosen.length)); // where a theme is rare, more of the others
+  for (const [id, fen, moves, , theme] of chosen) {
+    if (!legal(fen, moves.split(' '))) throw new Error(`illegal move in ${id}`);
+    (counts[low] ||= {})[theme] = (counts[low][theme] || 0) + 1;
+  }
+  return chosen;
+}).sort((a, b) => a[3] - b[3]);
+fs.writeFileSync(new URL('../data/puzzles.json', import.meta.url), `[\n${all.map((p) => JSON.stringify(p)).join(',\n')}\n]\n`);
+console.table(counts);
+console.log(`${all.length} puzzles from ${rows} rows`);
 process.exit(0); // drops the rest of the download

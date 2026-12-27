@@ -5,7 +5,7 @@
     startDelay: 3, // seconds of waiting before anything shows
     onReady: 'stay', // stay, or close at the next natural break
     sitesOff: [], // adapter ids
-    puzzleDifficulty: 'normal',
+    puzzleDifficulty: 'auto', // auto follows the level; or a band in choose.js
     daily: true,
     sound: true,
     feedSite: 'youtube', // youtube or instagram

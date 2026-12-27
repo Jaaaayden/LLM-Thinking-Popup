@@ -22,6 +22,7 @@
     sounds: new BT.Sounds(settings.sound),
     answerReady: false,
     touched: () => send({ type: 'touched' }),
+    started: () => send({ type: 'started' }),
     stage: (url) => send({ type: 'stage', url }),
     finished() {
       BT.stats.update((s) => BT.stats.touchDay(s, new Date()));
