@@ -1,7 +1,7 @@
 // Every setting, its default, and how the 1.1 settings map on to it.
 (function (BT) {
   const DEFAULTS = {
-    activity: 'chess', // chess, cards, sudoku, video, feed or off
+    activity: 'chess', // chess, cards, sudoku, meander, parcels, video, feed or off
     startDelay: 3, // seconds of waiting before anything shows, one of DELAYS
     onReady: 'close', // close once the puzzle, card or video at hand is done, or stay
     view: 'small', // small (corner card) or full (whole page)
