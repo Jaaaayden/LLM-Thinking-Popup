@@ -10,7 +10,7 @@
   [data-testid=user-message], [data-user-message-bubble], user-query, h1 { display: block; background: #f1f1f1; border-radius: 16px;
     padding: 10px 16px; margin: 24px 0 24px auto; width: fit-content; font: inherit; }
   message-content, model-response { display: block; }
-  main button, body > #app > button { display: none; }
+  main > button, main div:not([data-approval-prompt]) > button, body > #app > button { display: none; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   main + * { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); width: 720px; display: grid; grid-template-columns: 1fr auto; gap: 8px; }
   main + * > div:not(.box) { grid-column: 1; }
@@ -25,7 +25,11 @@
 <script>
   // The page's own shortcuts: typing anywhere goes to the message box.
   window.keysSeen = [];
-  window.addEventListener('keydown', (e) => window.keysSeen.push(e.key), true);
+  window.addEventListener('keydown', (e) => {
+    window.keysSeen.push(e.key);
+    if (e.key === 'Escape' && location.hostname === 'www.perplexity.ai' && state === 'answering') chat.finish(); // as the site does
+  }, true);
+  window.addEventListener('keyup', (e) => { if (e.key === 'Escape') window.keysSeen.push('Escape up'); }, true);
 
   const TEXT = 'Photosynthesis turns light, water and carbon dioxide into sugar and oxygen. In the thylakoid membranes, chlorophyll absorbs light and splits water, which releases oxygen and charges ATP and NADPH. In the stroma, the Calvin cycle spends that energy to fix carbon dioxide into sugar. '.repeat(6).split(' ');
   const id = Object.keys(mock.sites).find((s) => new URL(mock.sites[s].url).hostname === location.hostname);
@@ -90,7 +94,7 @@ if (window.renamed) { // the site has changed everything we know it by
       draw();
     },
     ask(kind = 'question') { clearInterval(timer); state = 'asking'; card = kind; draw(); },
-    resume() { state = 'answering'; draw(); this.write(); }
+    resume() { state = 'answering'; last().asked = true; draw(); this.write(); }
   };
   draw();
   box.addEventListener('input', () => { if (state === 'idle') draw(); });

@@ -29,7 +29,7 @@ Closed or left unfinished, a puzzle is back at the next wait. The arrows button 
 
 Press **Check this site** in the popup once while it answers and once after. A selector that never matches, or still
 matches when idle, is one line in `src/adapters/<site>.js`. A selector with `seen: null` has not been checked on the live
-site: today that is all of Perplexity, and Claude's question card and permission prompt.
+site: today that is mainly Claude's question card and permission prompt.
 
 If no selector of a site matches any more, the card still opens: it notices the prompt leaving the message box and the
 page growing. It is less exact then, and the console says "adapter stale".

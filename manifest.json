@@ -48,6 +48,19 @@
         "src/content/main.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://gemini.google.com/*",
+        "https://claude.ai/*",
+        "https://grok.com/*",
+        "https://www.perplexity.ai/*"
+      ],
+      "js": [
+        "src/content/esc-guard.js"
+      ],
+      "run_at": "document_start"
     }
   ],
   "web_accessible_resources": [

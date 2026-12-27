@@ -16,12 +16,21 @@ const score = (list) => {
 };
 
 test('the labelled endings: no false alarm, and few misses', (t) => {
-  const tuned = score(examples.filter((e) => !e.held));
+  const tuned = score(examples.filter((e) => !e.held && !e.live));
+  const live = score(examples.filter((e) => e.live));
   const held = score(examples.filter((e) => e.held));
-  t.diagnostic(`tuned on: ${tuned.right} of ${tuned.of}. Held back: ${held.right} of ${held.of}.`);
+  t.diagnostic(`tuned on: ${tuned.right} of ${tuned.of}. Held back: ${held.right} of ${held.of}. Live: ${live.right} of ${live.of}.`);
   assert.strictEqual(held.of, 12);
   assert.deepStrictEqual([...tuned.falseAlarms, ...held.falseAlarms], []);
+  assert.strictEqual(live.right, live.of);
   assert.ok(tuned.missed + held.missed <= 2);
+});
+
+test('choices do not make a question long, an explanation does', () => {
+  const choices = 'ABCD'.split('').map((l) => `${l}) Leave a free hour at the end of each day so that you can catch up on a hard topic later`).join('\n');
+  assert.strictEqual(BT.isQuestion(`Which approach fits you best?\n${choices}\nReply with a letter.`), true);
+  assert.strictEqual(BT.isQuestion(`${'Plants store light as sugar. '.repeat(16)}\nWhich part is hard?\n${choices}`), false);
+  assert.strictEqual(BT.isQuestion(`Which approach is best?\n${choices.repeat(4)}`), false); // an answer of its own
 });
 
 const text = (html) => BT.replyText(new JSDOM(`<div id="r">${html}</div>`).window.document.getElementById('r'));
