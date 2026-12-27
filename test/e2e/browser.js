@@ -95,6 +95,8 @@ async function start({ lichess = DAILY, colorScheme = 'light', csp, reducedMotio
     while (!find()) await page.waitForTimeout(20);
     const frame = find();
     await frame.locator('#root > *').first().waitFor({ state: 'attached' });
+    // A click aimed at a card that is still growing can miss it.
+    await page.locator('#braintease-card').evaluate((host) => Promise.allSettled(host.getAnimations().map((a) => a.finished)));
     return frame;
   }
 

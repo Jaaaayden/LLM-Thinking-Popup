@@ -203,7 +203,7 @@
         touch();
         return board?.onKey(e) || false;
       },
-      onPause: onHide,
+      onPause() { onHide(); tick(); }, // the time shown lags up to a second
       onResume: onHide,
       unmount() {
         if (puzzle) save();

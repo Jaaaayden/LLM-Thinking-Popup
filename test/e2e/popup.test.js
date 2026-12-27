@@ -21,7 +21,7 @@ test('settings are saved, and the page follows at once', async () => {
   const chat = await t.openChat('https://claude.ai/new');
   const p = await popup();
   assert.deepStrictEqual(await p.locator('[data-for]:visible').evaluateAll((l) => l.map((e) => e.dataset.for)), ['chess']);
-  await p.getByText('Right away').click();
+  await p.getByLabel('Right away').check();
   await p.locator('[data-setting=activity]').selectOption('sudoku');
   await p.getByLabel('Grok').uncheck();
   assert.deepStrictEqual(await p.evaluate(() => chrome.storage.sync.get(['startDelay', 'activity', 'sitesOff'])),
