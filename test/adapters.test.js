@@ -1,11 +1,12 @@
-// The fixtures are hand-written mocks. They prove that the selectors parse and
-// tell a busy page from an idle one, not that they match today's live sites.
+// The pages come from test/sites.js. Those of ChatGPT and Claude follow notes
+// from the live pages; the others prove only that the selectors work together.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
 const load = require('./helpers/load');
+const { sites, render } = require('./sites');
 
 const read = (file) => fs.readFileSync(path.join(load.ROOT, file), 'utf8');
 const manifest = JSON.parse(read('manifest.json'));
@@ -34,16 +35,58 @@ test('every file the manifest names exists', () => {
   for (const file of named) assert.ok(fs.existsSync(path.join(load.ROOT, file)), file);
 });
 
+const page = (id, view, text) => new JSDOM(`<body>${render(id, view, text)}</body>`).window.document;
+const done = { you: 'Hi', answer: '<p>One.</p>' };
+const writing = { you: 'More', answer: '<p>Two', writing: true };
+
 for (const adapter of BT.adapters) {
-  test(`${adapter.name}: busy and idle pages`, () => {
-    const page = (state) => new JSDOM(read(`test/fixtures/${adapter.id}-${state}.html`)).window.document;
-    assert.strictEqual(BT.isBusy(adapter, page('busy')), true);
-    assert.strictEqual(BT.isBusy(adapter, page('idle')), false);
-    for (const { selector, count } of BT.checkSelectors([...adapter.busy, ...adapter.send], page('idle'))) {
+  test(`${adapter.name}: tells answering from idle, typed and finished`, () => {
+    const { id } = adapter;
+    assert.strictEqual(BT.isBusy(adapter, page(id, { turns: [done, writing], state: 'answering' })), true);
+    for (const view of [{ state: 'idle' }, { turns: [done], state: 'idle' }, { turns: [done], state: 'typed' }]) {
+      const doc = page(id, view, view.state === 'typed' ? 'draft' : '');
+      assert.strictEqual(BT.isBusy(adapter, doc), false, JSON.stringify(view));
+      assert.strictEqual(BT.isAsking(adapter, doc), false);
+    }
+    assert.strictEqual(BT.lastReply(adapter, page(id, { turns: [done, { ...done, answer: '<p>Last</p>' }] })).textContent.includes('Last'), true);
+    assert.ok(BT.checkSelectors(adapter.send, page(id, { state: 'typed' })).some((r) => r.count), 'send button');
+  });
+
+  test(`${adapter.name}: every selector is valid, and two signs of answering are independent`, () => {
+    const doc = page(adapter.id, { turns: [writing], state: 'answering' });
+    for (const { selector, count } of BT.checkSelectors([...adapter.busy, ...adapter.ask, ...adapter.reply, ...adapter.send], doc)) {
       assert.notStrictEqual(count, null, `not valid CSS: ${selector}`);
     }
+    // At least one works in any language.
+    assert.ok(BT.checkSelectors(adapter.busy, doc).some((r) => r.count && !r.selector.includes('aria-label')));
+  });
+
+  test(`${adapter.name}: the chat's id is in its address, and a new chat has none`, () => {
+    assert.strictEqual(BT.chatId(adapter, sites[adapter.id].chatUrl('ab-12')), 'ab-12');
+    assert.strictEqual(BT.chatId(adapter, new URL(sites[adapter.id].url).pathname), null);
   });
 }
+
+test('ChatGPT and Claude: either live signal is enough alone', () => {
+  for (const id of ['chatgpt', 'claude']) {
+    const adapter = BT.adapters.find((a) => a.id === id);
+    const live = adapter.busy.filter((s) => s.seen);
+    assert.strictEqual(live.length, 2);
+    for (const { count } of BT.checkSelectors(live, page(id, { turns: [writing], state: 'answering' }))) assert.strictEqual(count, 1);
+  }
+});
+
+test('Claude: a question card and a permission prompt are questions', () => {
+  const claude = BT.adapterFor('claude.ai');
+  for (const card of ['question', 'permission']) {
+    assert.strictEqual(BT.isAsking(claude, page('claude', { turns: [writing], state: 'asking', card })), true);
+  }
+});
+
+test('hidden copies do not count', () => {
+  const { document } = new JSDOM('<div hidden><i class="b"></i></div>').window;
+  assert.strictEqual(BT.isBusy({ busy: [{ selector: '.b' }] }, document), false);
+});
 
 test('one broken selector does not stop the others', () => {
   const { document } = new JSDOM('<i class="b"></i>').window;
@@ -54,5 +97,5 @@ test('one broken selector does not stop the others', () => {
 
 test('watched attributes come from the selectors', () => {
   assert.deepStrictEqual(BT.watchedAttributes(BT.adapterFor('claude.ai')),
-    ['class', 'data-is-streaming', 'data-testid', 'aria-label']);
+    ['class', 'hidden', 'data-testid', 'data-is-streaming', 'data-ask-user-input-banner', 'data-approval-prompt']);
 });

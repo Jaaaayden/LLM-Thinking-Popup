@@ -1,0 +1,84 @@
+// How each site's page is built, as one mock per site. Used by the adapter
+// tests in jsdom and by the end-to-end chat page. Attributes only; the text is
+// ours. `seen` is the date the structure was noted from the live page, or null
+// when it is put together from what other projects report.
+//   turns   [{ you, answer, writing }]; answer is HTML
+//   state   idle, typed, answering or asking
+(function (root) {
+  const button = (attrs, on = true) => (on ? `<button ${attrs}></button>` : '');
+
+  const sites = {
+    chatgpt: {
+      seen: '2026-12-27',
+      url: 'https://chatgpt.com/',
+      chatUrl: (id) => `/c/${id}`,
+      page: ({ turns, state }) => `<div data-sidebar-awaiting-input="false"></div>
+        <main data-app-action-timeline-scroll aria-busy="true">${turns.map((t, i) => `
+          <div data-virtualized-turn data-turn-key="${i}" data-talvt-turn-state="${t.writing ? 'in_progress' : 'complete'}">
+            <div data-user-message-bubble>${t.you}</div>
+            <div data-chatgpt-assistant-response ${t.writing ? '' : 'data-final-response'}>
+              <div data-markdown-text-style="assistant-message">${t.answer}</div>${button('aria-label="Copy"', !t.writing)}</div>
+          </div>`).join('')}</main>
+        <form>{box}${state === 'typed' ? button('type="submit" id="send" aria-label="Send" data-composer-primary-action')
+          : state === 'answering' ? button('type="button" aria-label="Stop" data-composer-primary-action')
+            : button('type="button" aria-label="Start Voice" data-composer-primary-action data-composer-voice-start="true"')}</form>`,
+      box: 'role="textbox" data-composer-markdown'
+    },
+    claude: {
+      seen: '2026-12-27', // except the two cards
+      url: 'https://claude.ai/new',
+      chatUrl: (id) => `/chat/${id}`,
+      page: ({ turns, state, card }) => `<main>${turns.map((t, i) => `
+          <div data-testid="user-message">${t.you}</div>
+          <div data-testid="assistant-message" data-turn-key="${i}" data-is-streaming="${!!t.writing}" ${t.writing ? 'data-busy' : ''}>
+            <span class="sr-only">Claude responded: ${t.answer.replace(/<[^>]+>/g, '')}</span><div>${t.answer}</div>${button('aria-label="Copy"', !t.writing)}</div>`).join('')}
+          <div role="status" data-testid="response-status-announcer"></div></main>
+        <form>${state !== 'asking' ? '' : card === 'permission'
+          ? '<div data-approval-prompt><p>Claude wants to use a tool</p><button>Allow once</button><button>Deny</button></div>'
+          : '<div data-approval-prompt><div data-ask-user-input-banner data-cds="AskUserQuestion"><p>How many hours a day?</p><div role="listbox"><div role="option">1</div><div role="option">2</div></div></div></div>'}
+          {box}${button('type="submit" id="send" data-testid="chat-input-send" aria-label="Send message"', state === 'typed')}
+          ${button('type="button" data-testid="chat-input-stop" aria-label="Stop response"', state === 'answering' || state === 'asking')}</form>`,
+      box: 'role="textbox" data-testid="chat-input" data-composer-editor="marlin"',
+      cards: true
+    },
+    gemini: {
+      seen: null,
+      url: 'https://gemini.google.com/app',
+      chatUrl: (id) => `/app/${id}`,
+      page: ({ turns, state }) => `<main>${turns.map((t) => `<user-query>${t.you}</user-query>
+          <model-response><message-content>${t.answer}</message-content></model-response>`).join('')}</main>
+        <input-area-v2>{box}${state === 'typed' ? '<button id="send" class="send-button" aria-label="Send message"><mat-icon fonticon="send"></mat-icon></button>'
+          : state === 'answering' ? '<button class="send-button stop" aria-label="Stop response"><mat-icon fonticon="stop"></mat-icon></button>' : ''}</input-area-v2>
+        <button aria-label="Stop sharing this chat"></button>`,
+      box: 'role="textbox"'
+    },
+    grok: {
+      seen: null,
+      url: 'https://grok.com/',
+      chatUrl: (id) => `/c/${id}`,
+      page: ({ turns, state }) => `<main data-testid="chat-transcript-scroller">${turns.map((t) => `
+          <div data-testid="user-message">${t.you}</div><div data-testid="assistant-message">${t.answer}</div>`).join('')}</main>
+        <form data-composer><div data-testid="chat-input">{box}</div>${state === 'answering'
+          ? button('type="button" data-testid="composer-stop" aria-label="Stop model response"')
+          : button('type="submit" id="send" data-testid="chat-submit" aria-label="Submit"', state === 'typed')}</form>`,
+      box: 'role="textbox" data-query-bar-editor'
+    },
+    perplexity: {
+      seen: null,
+      url: 'https://www.perplexity.ai/',
+      chatUrl: (id) => `/search/${id}`,
+      page: ({ turns, state }) => `<main>${turns.map((t, i) => `<h1 class="group/query">${t.you}</h1>
+          <div id="markdown-content-${i}"><div class="prose">${t.answer}</div></div>`).join('')}</main>
+        <div>{box}${state === 'answering'
+          ? button('type="button" data-testid="stop-generating-response-button" aria-label="Stop response (Esc)"')
+          : button('type="button" id="send" data-testid="submit-button" aria-label="Submit"', state === 'typed')}</div>`,
+      box: 'id="ask-input"'
+    }
+  };
+
+  // The whole body, with an empty or filled message box.
+  const render = (id, view, text = '') => sites[id].page({ turns: [], ...view })
+    .replace('{box}', `<div class="box" contenteditable="true" ${sites[id].box}>${text}</div>`);
+
+  if (typeof module === 'object') module.exports = { sites, render }; else root.mock = { sites, render };
+})(globalThis);
