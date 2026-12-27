@@ -52,8 +52,10 @@ test('cards: with no notes, a button opens the notes page, and cards appear', as
   await notes.fill('#text', 'What is 7 x 8? :: 56');
   await notes.getByText('1 card', { exact: true }).waitFor();
   await card.getByText('What is 7 x 8?').waitFor();
+  await notes.click('#import');
   await notes.setInputFiles('#files', { name: 'algebra.md', mimeType: 'text/markdown', buffer: Buffer.from('# Roots\n- **Root**: where f is 0') });
-  await notes.getByText('algebra').waitFor();
+  await notes.getByText('Import note').click();
+  await notes.locator('#list').getByText('algebra').waitFor();
   assert.deepStrictEqual((await t.stored('decks')).map((d) => d.name), ['', 'algebra']);
   await notes.close();
 });

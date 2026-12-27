@@ -1,0 +1,16 @@
+#separator:tab
+#html:true
+Capital of <b>Peru</b>	Lima&nbsp;<br>on the coast<div>since 1535</div>
+hello [sound:hola.mp3]	"hola <img src=""map.png"">"
+"<img src=""map.png"">"	Peru
+"<script>alert(1)</script>Safe<img src=x onerror=""alert(2)"">"	"<a href=""javascript:alert(3)"">link</a>"
+to eat	comer
+comer	to eat
+"<span class=""cloze"" data-cloze=""Lima"" data-ordinal=""1"">[...]</span> is the capital of <span class=""cloze-inactive"" data-ordinal=""2"">Peru</span>"	"<span class=""cloze"" data-ordinal=""1"">Lima</span> is the capital of <span class=""cloze-inactive"" data-ordinal=""2"">Peru</span><br>
+Extra note"
+"<span class=""cloze-inactive"" data-ordinal=""1"">Lima</span> is the capital of <span class=""cloze"" data-cloze=""Peru"" data-ordinal=""2"">[country]</span>"	"<span class=""cloze-inactive"" data-ordinal=""1"">Lima</span> is the capital of <span class=""cloze"" data-ordinal=""2"">Peru</span><br>
+Extra note"
+Mean: \(\frac{a+b}{2}\)	[$]x^2 \le \alpha[/$]
+"2 + 2
+
+"	
