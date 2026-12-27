@@ -1,0 +1,14 @@
+#separator:tab
+#html:true
+#guid column:1
+#notetype column:2
+#deck column:3
+#tags column:6
+fEh9T$*6+m	Basic	Spanish	Capital of <b>Peru</b>	Lima&nbsp;<br>on the coast<div>since 1535</div>	
+hV,cF~Ah()	Basic	Spanish	hello [sound:hola.mp3]	"hola <img src=""map.png"">"	
+bAN7&J`mhv	Basic	Spanish	"<img src=""map.png"">"	Peru	
+tIu^LU$Rre	Basic	Spanish	"<script>alert(1)</script>Safe<img src=x onerror=""alert(2)"">"	"<a href=""javascript:alert(3)"">link</a>"	
+zPXp3qj:UG	Basic (and reversed card)	Spanish::Verbs	to eat	comer	
+r*K?N=+3HP	Cloze	Spanish	{{c1::Lima}} is the capital of {{c2::Peru::country}}	Extra note	
+gExicqX%:&	Basic	Maths	Mean: \(\frac{a+b}{2}\)	[$]x^2 \le \alpha[/$]	
+"u;#|c{m$H!"	Basic (type in the answer)	Maths	2 + 2	4	

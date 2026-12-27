@@ -31,7 +31,7 @@
     onchange: (e) => set('sitesOff', e.target.checked ? settings.sitesOff.filter((s) => s !== id) : [...settings.sitesOff, id])
   }), name)));
 
-  const cards = (await BT.decks.all()).flatMap((d) => BT.parseNotes(d.text)).length;
+  const cards = (await BT.decks.cards()).length;
   $('cardCount').textContent = cards === 1 ? '1 card' : cards ? `${cards} cards` : 'For example “Capital of Peru :: Lima”';
   $('notes').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('src/notes/notes.html') });
 

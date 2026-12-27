@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "BrainTease",
   "version": "1.2",
-  "description": "Chess puzzles, your own flashcards, sudoku or videos in a corner card while ChatGPT, Claude, Gemini, Grok or Perplexity answers.",
+  "description": "Chess puzzles, your own flashcards, logic puzzles or videos in a corner card while ChatGPT, Claude, Gemini, Grok or Perplexity answers.",
   "permissions": [
     "storage"
   ],
@@ -46,6 +46,7 @@
         "src/content/card-rect.js",
         "src/content/finish.js",
         "src/content/card.js",
+        "src/activities/cards/page-answer.js",
         "src/content/main.js"
       ],
       "run_at": "document_idle"

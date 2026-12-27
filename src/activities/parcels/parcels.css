@@ -1,0 +1,20 @@
+/* Fields on a map, with a surveyor's mark on each clue. */
+.parcels .tile { fill: var(--tile); }
+.parcels .parcel { animation: parcels-in .24s cubic-bezier(.3, 1.35, .5, 1); }
+@keyframes parcels-in { from { transform: scale(.86); opacity: 0; } }
+.parcels .parcel rect:first-child { fill: var(--field); stroke: var(--edge); stroke-width: 6; }
+.parcels .furrows { opacity: .3; }
+.parcels pattern path { stroke: #2b2b20; stroke-width: 2.4; stroke-linecap: round; fill: none; }
+.parcels .look-0 { --field: #a9cf8e; --edge: #41702a; }
+.parcels .look-1 { --field: #f0cf7a; --edge: #8a6410; }
+.parcels .look-2 { --field: #a6cbe6; --edge: #2c6690; }
+.parcels .look-3 { --field: #ecaa93; --edge: #98452a; }
+.parcels .look-4 { --field: #c9b8e4; --edge: #64499a; }
+.parcels .look-5 { --field: #9ad6c6; --edge: #1f7462; }
+.parcels .clue rect, .parcels .clue circle { fill: #fffdf6; stroke: #2a2a22; stroke-width: 5; }
+.parcels .clue text { fill: #1d1d18; }
+.parcels .plan { fill: #2f6fde22; stroke: var(--soft); stroke-width: 7; stroke-dasharray: 16 11; pointer-events: none; }
+.parcels .plan.fits { stroke: var(--good); stroke-width: 9; stroke-dasharray: none; fill: #2f8f5033; }
+.parcels .spot { fill: none; stroke: var(--ring); stroke-width: 6; transition: transform .14s ease-out, opacity .14s; pointer-events: none; }
+.parcels .mistake { fill: #b3261e1f; stroke: var(--mistake); stroke-width: 7; stroke-dasharray: 14 10; animation: level-appear .2s; }
+.parcels .cross { fill: none; stroke: var(--mistake); stroke-width: 11; stroke-linecap: round; animation: level-appear .2s; }
