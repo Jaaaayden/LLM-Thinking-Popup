@@ -77,11 +77,13 @@ test('link Chess.com, solve a puzzle, and see the level change', async () => {
   assert.strictEqual(t.requests.filter((r) => r.url.includes('chess.com')).length, 1);
 
   await p.close();
+  await t.store({ chessLevel: { ...(await t.stored('chessLevel')), played: 12 } });
   p = await popup();
+  await p.getByText('Your 12 puzzles here count for more than these.').waitFor();
   await p.getByText('Unlink').click();
   await p.locator('#account input').waitFor();
   assert.strictEqual(await t.stored('chessAccount'), undefined);
-  assert.strictEqual((await t.stored('chessLevel')).played, 1); // your own results stay
+  assert.strictEqual((await t.stored('chessLevel')).played, 12); // your own results stay
   await p.close();
 });
 
@@ -188,6 +190,7 @@ test('popup: topics for videos and the feed are kept', async () => {
   const p = await popup();
   await p.locator('[data-setting=activity]').selectOption('video');
   const chips = p.locator('#videoTopics button');
+  await chips.first().waitFor();
   assert.strictEqual(await chips.count(), 12);
   await chips.getByText('Sport').click();
   assert.match(await p.locator('#videoCount').textContent(), /^\d+ videos, last checked/);

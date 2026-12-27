@@ -54,6 +54,7 @@
       if (state === 'playing') {
         failures = 0;
         clearTimeout(timer);
+        if (!ctx.answerReady) ctx.started(); // also the next one of a playlist
       }
       if (state === 'ended') {
         ctx.finished();

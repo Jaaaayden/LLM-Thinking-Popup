@@ -8,7 +8,7 @@
   async function drawLevel() {
     const level = await BT.level.load();
     const known = level.played || level.from;
-    const from = level.from && `from your ${BT.accounts.SITES[level.from].name} rating`;
+    const from = level.from && `from ${BT.accounts.SITES[level.from].name}`;
     $('level').replaceChildren(
       el('span', {}, el('b', {}, known ? `Level ${Math.round(level.rating)}` : 'Level not known yet'),
         el('span', { class: 'soft' }, level.played ? `± ${Math.round(level.rd)} · ${level.played} ${level.played === 1 ? 'puzzle' : 'puzzles'}`
@@ -31,13 +31,14 @@
       el('span', { class: 'soft' }, rating.now ? best : 'best ever'));
   }
 
-  function drawAccount(account, problem = '') {
-    const note = el('p', { class: problem ? 'bad' : 'soft', role: 'status' }, problem);
+  async function drawAccount(account) {
+    const note = el('p', { class: 'soft', role: 'status' });
     if (account) {
       const { ratings, estimate, site, name } = account;
       const where = BT.accounts.SITES[site].name;
       const found = [figure('Rapid', ratings.rapid), figure('Blitz', ratings.blitz), figure('Puzzles', ratings.puzzle)].filter(Boolean);
-      note.textContent = !estimate ? 'No ratings there yet, so your results here decide.'
+      const { played } = await BT.level.load();
+      note.textContent = played >= BT.level.OWN_RESULTS ? `Your ${played} puzzles here count for more than these.` : !estimate ? 'No ratings there yet, so your results here decide.'
         : site === 'lichess' && estimate.basis === 'puzzle' ? `Starts you at ${estimate.rating}; then your results here decide.`
           : `Starts you near ${estimate.rating}, an estimate from ${estimate.basis}; then your results here decide.`;
       return $('account').replaceChildren(
@@ -49,7 +50,7 @@
       ...Object.entries(BT.accounts.SITES).map(([id, s]) => el('option', { value: id }, s.name)));
     const name = el('input', { type: 'text', 'aria-label': 'Username', placeholder: 'Username', autocomplete: 'off', spellcheck: false });
     const link = el('button', { type: 'submit' }, 'Link');
-    note.textContent ||= 'Only the username is sent. Not affiliated with either site.';
+    note.textContent = 'Only the username is sent. Not affiliated with either site.';
     $('account').replaceChildren(el('div', {}, 'Start from my rating'), el('form', {
       async onsubmit(e) {
         e.preventDefault();
@@ -57,7 +58,7 @@
         link.disabled = true;
         link.textContent = 'Looking…';
         try {
-          drawAccount(await BT.accounts.link(site.value, name.value));
+          await drawAccount(await BT.accounts.link(site.value, name.value));
           drawLevel();
         } catch (error) {
           link.disabled = false;
