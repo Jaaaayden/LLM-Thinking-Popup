@@ -281,7 +281,7 @@ test('chat page: each site has its own answer element', () => {
     assert.match(BT.pageAnswer.lastAnswer({ id }, document)[0].text, /: b$/, id);
   }
   const { document } = new JSDOM('<div class="own">x</div>').window;
-  assert.strictEqual(BT.pageAnswer.lastAnswer({ id: 'claude', answer: [{ selector: '.own' }] }, document)[0].text, 'x');
+  assert.strictEqual(BT.pageAnswer.lastAnswer({ id: 'claude', reply: [{ selector: '.own' }] }, document)[0].text, 'x');
 });
 
 test('chat page: a selection is used instead, even inside a table', () => {

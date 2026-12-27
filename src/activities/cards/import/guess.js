@@ -201,5 +201,5 @@
     return blocks;
   }
 
-  BT.guess = { fromBlocks, markdownBlocks };
+  BT.cardGuess = { fromBlocks, markdownBlocks };
 })(globalThis.BrainTease = globalThis.BrainTease || {});

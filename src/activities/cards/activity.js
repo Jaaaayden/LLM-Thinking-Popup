@@ -17,6 +17,7 @@
     let card = null;
     let shown = false;
     let gone = false;
+    let resting = false; // one card is done and the answer is ready: no new one by itself
 
     async function load() {
       cards = await BT.decks.cards();
@@ -24,7 +25,7 @@
       if (gone) return;
       // An import elsewhere leaves the card that is being answered alone.
       const now = card && cards.find((c) => c.key === card.key);
-      if (now && now.front === card.front && now.back === card.back) drawCounts(); else next();
+      if (now && now.front === card.front && now.back === card.back) drawCounts(); else if (!resting) next();
     }
 
     const openNotes = (hash = '') => chrome.tabs.create({ url: chrome.runtime.getURL(`src/notes/notes.html${hash}`) });
@@ -54,7 +55,7 @@
     function next() {
       const plan = BT.schedule.plan(cards, schedule, Date.now());
       card = plan.card;
-      shown = false;
+      shown = resting = false;
       if (!cards.length) {
         return root.replaceChildren(el('div', { class: 'empty' },
           el('p', {}, 'Learn your own cards, from Quizlet, Anki or notes such as “Capital of Peru :: Lima”.'),
@@ -99,8 +100,9 @@
     }
 
     function rest() {
+      resting = true;
       root.replaceChildren(el('div', { class: 'empty' }, el('p', { class: 'status good' }, 'Card done.'),
-        el('button', { onclick: () => { ctx.started(); next(); } }, 'Next card')));
+        el('button', { onclick: () => { ctx.started(); next(); } }, 'Next card')), links());
     }
 
     const onStored = (changes) => { if (Object.keys(changes).some((key) => key === BT.decks.KEY || key.startsWith('deck:'))) load(); };

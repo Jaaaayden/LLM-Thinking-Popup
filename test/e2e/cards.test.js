@@ -6,9 +6,9 @@ const path = require('node:path');
 const { start } = require('./browser');
 
 const ANKI = path.join(__dirname, '..', 'fixtures', 'anki');
-const ANSWER = `<div data-testid="assistant-message" data-is-streaming="false"><span>Claude responded: The two main molecules</span><h2>Cell energy</h2><p>The two <strong>main</strong> molecules:</p>
+const ANSWER = `<h2>Cell energy</h2><p>The two <strong>main</strong> molecules:</p>
   <ul><li><p><strong>ATP</strong>: carries energy</p></li><li><p><strong>NADPH</strong>: carries electrons</p></li></ul>
-  <p><strong>Glucose</strong> is made last.</p><h3>Yield</h3><p id="yield">About <b>two</b> ATP per electron pair.</p></div>`;
+  <p><strong>Glucose</strong> is made last.</p><h3>Yield</h3><p id="yield">About <b>two</b> ATP per electron pair.</p>`;
 
 let t;
 let page; // the chat
@@ -42,15 +42,15 @@ async function paste(text) {
 }
 const drop = (name) => cards.setInputFiles('#files', path.join(ANKI, name));
 const saveButton = (label) => cards.locator('#save', { hasText: label });
-// Claude's own sign of a reply under way; the mock's Send button shows ChatGPT's.
-const wait = () => page.evaluate(() => window.startReply('<button data-testid="chat-input-stop" hidden></button>'));
 async function openCard() {
   page = await t.openChat('https://claude.ai/');
-  await wait();
-  return t.card(page);
+  await t.send(page);
+  const card = await t.card(page);
+  await page.waitForTimeout(500); // it slides in, and a click must not miss it
+  return card;
 }
 async function review(card, front, back) {
-  await card.locator('.front', { hasText: front }).waitFor();
+  await card.locator('.front', { hasText: front }).click();
   await page.keyboard.press('Space');
   await card.locator('.back', { hasText: back }).waitFor();
   await page.keyboard.press('2');
@@ -71,8 +71,6 @@ test('quizlet: paste, preview, edit, untick, import, review', async () => {
 
   const card = await openCard();
   await card.locator('.topic', { hasText: 'Biology' }).waitFor();
-  await page.focus('#box');
-  await card.locator('.flashcard').click();
   await review(card, 'mitosis', 'cell division\nin two steps');
   await review(card, 'el gato', 'cat');
   await card.getByText('All done for now.').waitFor();
@@ -149,7 +147,7 @@ test('anki: hostile fields stay text in the preview, the deck and the card', asy
 
 test('chat: "Make cards" opens a preview of the last answer, weak guesses unticked', async () => {
   const card = await openCard();
-  await page.evaluate((html) => { document.querySelector('#answer').innerHTML = html; window.endReply(); }, ANSWER);
+  await page.evaluate((html) => chat.finish(html), ANSWER);
   const opened = t.context.waitForEvent('page');
   await card.getByText('Make cards from this answer').click();
   cards = await opened;
@@ -162,16 +160,16 @@ test('chat: "Make cards" opens a preview of the last answer, weak guesses untick
   await saveButton('Import 3 cards').click();
   await cards.getByRole('button', { name: 'Back to chat' }).waitFor();
   await page.bringToFront();
-  await card.locator('.flashcard').click();
   await review(card, 'ATP', 'carries energy');
+  // The answer is ready, so this was the last card: it closes and does not pull on.
+  await t.closed(page);
 });
 
 test('chat: a selection is used instead of the whole answer', async () => {
   const card = await openCard();
   await page.evaluate((html) => {
-    document.querySelector('#answer').innerHTML = html;
-    window.endReply();
-    getSelection().selectAllChildren(document.querySelectorAll('#answer li')[1]);
+    chat.finish(html);
+    getSelection().selectAllChildren(document.querySelectorAll('main li')[1]);
   }, ANSWER);
   const opened = t.context.waitForEvent('page');
   await card.getByText('Make cards from this answer').click();
@@ -182,6 +180,7 @@ test('chat: a selection is used instead of the whole answer', async () => {
 
 test('chat: with no answer found, it says what to do', async () => {
   const card = await openCard();
+  await page.evaluate(() => chat.finish(' '));
   await card.getByText('Make cards from this answer').click();
   await card.getByText('Select the text, then press again.').waitFor();
 });
@@ -221,7 +220,7 @@ test('decks: rename, turn off, merge, delete and undo, export', async () => {
   await cards.getByText('Merged into Notes').waitFor();
   assert.deepStrictEqual((await t.stored('decks')).map((d) => [d.name, d.count]), [['Notes', 3]]);
   await cards.getByRole('button', { name: 'Undo' }).click();
-  await cards.waitForFunction(async () => (await chrome.storage.local.get('decks')).decks.length === 2);
+  await cards.locator('#list .entry').nth(1).waitFor();
   assert.strictEqual((await t.stored('decks'))[0].text, 'Capital of Peru :: Lima');
   assert.deepStrictEqual(cards.errors, []);
 });
@@ -241,19 +240,18 @@ test('5,000 cards: import, open and grade without slowing the card down', async 
   });
   page = await t.openChat('https://claude.ai/');
   from = Date.now();
-  await wait();
+  await t.send(page);
   const card = await t.card(page);
   await card.getByText('2,500 due · 2,500 new').waitFor();
   const opened = Date.now() - from;
-  await card.locator('.flashcard').click();
   const grade = [];
   for (let i = 0; i < 5; i++) {
-    await page.keyboard.press('Space');
     grade.push(await card.evaluate(async () => {
       const front = document.querySelector('.front').textContent;
+      document.querySelector('.actions .primary').click(); // Show answer
       const started = performance.now();
-      document.querySelector('.actions .primary').click();
-      while (document.querySelector('.front').textContent === front) await new Promise(requestAnimationFrame);
+      document.querySelector('.actions .primary').click(); // Got it
+      while (document.querySelector('.front').textContent === front && performance.now() - started < 5000) await new Promise((r) => setTimeout(r, 4));
       return Math.round(performance.now() - started);
     }));
   }

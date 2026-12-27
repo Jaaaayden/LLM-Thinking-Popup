@@ -36,7 +36,7 @@
   }
 
   const asNotes = (text, name) => finish({ kind: 'notes', name, drafts: BT.parseNotes(text), text });
-  const asChat = (blocks, name = '') => finish({ kind: 'chat', name, drafts: BT.guess.fromBlocks(blocks) });
+  const asChat = (blocks, name = '') => finish({ kind: 'chat', name, drafts: BT.cardGuess.fromBlocks(blocks) });
 
   function asSeparated(text, name, { cell, row, csv } = {}) {
     const found = cell && row ? { cell, row } : BT.delimited.detect(text);
@@ -54,7 +54,7 @@
     if (text.length > LIMITS.text) tooLong();
     text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
     if (as === 'notes') return asNotes(text, name);
-    if (as === 'chat') return asChat(BT.guess.markdownBlocks(text), name);
+    if (as === 'chat') return asChat(BT.cardGuess.markdownBlocks(text), name);
     const csv = /^(csv|tsv)$/.test(extension);
     if (as === 'separated') return asSeparated(text, name, { cell, row, csv });
     if (BT.delimited.isAnki(text)) {
@@ -71,11 +71,11 @@
     const separated = asSeparated(text, name);
     if (tabs >= 0.15 && markdown < 0.8) return separated;
     if (markdown >= 0.3) {
-      const chat = asChat(BT.guess.markdownBlocks(text), name);
+      const chat = asChat(BT.cardGuess.markdownBlocks(text), name);
       if (chat.drafts.length) return chat;
     }
     if (separated.score >= 0.55) return separated;
-    const chat = asChat(BT.guess.markdownBlocks(text), name);
+    const chat = asChat(BT.cardGuess.markdownBlocks(text), name);
     return chat.drafts.length ? chat : separated;
   }
 

@@ -3,9 +3,8 @@
 (function (BT) {
   // The element around one whole answer, best first. The first of each list was
   // seen on the live site on 2026-12-27, except for Perplexity. Making cards
-  // from them has only been tried on mock pages. An `answer` list in the site's
-  // adapter is used instead when there is one. If none matches, the owner can
-  // still select the text.
+  // from them has only been tried on mock pages. The `reply` list of the site's
+  // adapter comes first. If none matches, the owner can still select the text.
   const ANSWERS = {
     claude: ['[data-testid="assistant-message"]', '[data-is-streaming]'],
     chatgpt: ['[data-chatgpt-assistant-response]', '[data-message-author-role="assistant"]'],
@@ -94,10 +93,11 @@
   }
 
   function lastAnswer(adapter, doc) {
-    for (const entry of adapter.answer || ANSWERS[adapter.id] || []) {
+    for (const entry of [...(adapter.reply || []), ...(ANSWERS[adapter.id] || [])]) {
       let found = [];
       const selector = entry.selector || entry;
-      try { found = [...doc.querySelectorAll(selector)]; } catch { continue; }
+      // Sites keep hidden copies of other chats in the page.
+      try { found = [...doc.querySelectorAll(selector)].filter((e) => !e.checkVisibility || e.checkVisibility()); } catch { continue; }
       // From the last one up: a new answer starts out empty.
       for (const element of found.reverse()) {
         const blocks = toBlocks(element);
