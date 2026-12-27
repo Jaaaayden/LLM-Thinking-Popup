@@ -32,6 +32,7 @@ async function openCards(hash = '') {
   cards.on('pageerror', (e) => cards.errors.push(e.message));
   cards.on('console', (m) => { if (m.type() === 'error') cards.errors.push(m.text()); });
   await cards.goto(base + hash);
+  await cards.locator('main:not([hidden])').waitFor(); // it reads the decks first
   return cards;
 }
 async function paste(text) {

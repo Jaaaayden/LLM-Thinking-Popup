@@ -92,6 +92,7 @@ button:disabled { opacity: .45; cursor: default; }
   transform: translate(-50%, 16px) scale(.97); transition: opacity .2s, transform .3s var(--spring), visibility 0s .3s;
 }
 #toast.open { visibility: visible; opacity: 1; transform: translate(-50%, 0); transition-delay: 0s; }
+#importView:not([hidden]) ~ #toast { bottom: 92px; } /* above the Import button */
 #toast button { background: #fff2; color: #fff; padding: 5px 12px; }
 #toast button:hover { background: #fff3; }
 @media (prefers-color-scheme: dark) { #toast { background: #45494f; } }
