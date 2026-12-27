@@ -1,6 +1,6 @@
 // What the level games promise the card: resume, pause, progress, stats, and
 // levels that never come back. The page is jsdom and the worker runs in line.
-const { test, beforeEach } = require('node:test');
+const { test, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert');
 const { JSDOM } = require('jsdom');
 
@@ -30,11 +30,13 @@ Date.now = () => now;
 const settle = () => new Promise(setImmediate);
 const root = document.querySelector('main');
 let finished;
+let open = [];
 const ctx = { sounds: { play() {} }, save: (s) => { store = JSON.parse(JSON.stringify(s)); }, finished: () => finished++, started() {}, paused: false };
 async function mount(id, saved = null) {
   root.replaceChildren();
   const activity = BT.activities.find((a) => a.id === id).mount(root, ctx, saved);
   await settle();
+  open.push(activity);
   activity.press = (...keys) => keys.forEach((key) => activity.onKey({ key, target: document.body }));
   return activity;
 }
@@ -42,6 +44,8 @@ const ARROWS = (n) => ({ 1: 'ArrowRight', [-1]: 'ArrowLeft', [n]: 'ArrowDown', [
 const keysFor = ({ size, path }) => path.slice(1).map((cell, i) => ARROWS(size)[cell - path[i]]);
 
 beforeEach(() => { now = 1e12; made = []; store = null; stats = {}; finished = 0; ctx.paused = false; });
+// Even after a failure, or its clock would keep the run from ending.
+afterEach(() => { for (const activity of open.splice(0)) activity.unmount(); });
 
 test('in progress only between the first stroke and the last', async () => {
   const activity = await mount('meander');
@@ -98,5 +102,81 @@ test('a level that was played before is skipped', async () => {
   await settle();
   assert.deepStrictEqual(store.boards.easy.level.stones, b.stones);
   assert.deepStrictEqual(store.ahead.easy.stones, c.stones);
+  activity.unmount();
+});
+
+// A pointer over the board, in cells: [2.5, 0.5] is the middle of the third.
+function pointer(size) {
+  const board = root.querySelector('.level');
+  board.getBoundingClientRect = () => ({ left: 0, top: 0, width: size * 100, height: size * 100 });
+  const at = ([x, y]) => ({ button: 0, pointerId: 1, clientX: x * 100, clientY: y * 100 });
+  return {
+    down: (p) => board.onpointerdown(at(p)),
+    move: (...points) => points.forEach((p) => board.onpointermove(at(p))),
+    up: () => board.onpointerup({})
+  };
+}
+// 0 1 2 / 3 4 5 / 6 7 8, solved by a zigzag from the top left.
+const ZIGZAG = { size: 3, stones: [0, 2, 6, 8], walls: [], path: [0, 1, 2, 5, 4, 3, 6, 7, 8] };
+const drawn = () => store.boards.easy.drawn;
+
+test('a stroke: fast, back, over old water, and off the board', async () => {
+  made = [ZIGZAG];
+  const activity = await mount('meander');
+  const p = pointer(3);
+  p.down([0.5, 0.5]);
+  p.move([2.5, 0.5]); // two cells in one event
+  assert.deepStrictEqual(drawn(), [0, 1, 2]);
+  p.move([2.5, 1.5], [0.5, 1.5]);
+  assert.deepStrictEqual(drawn(), [0, 1, 2, 5, 4, 3]);
+  p.move([0.5, 0.95]); // brushes the edge of an old cell: kept
+  assert.deepStrictEqual(drawn(), [0, 1, 2, 5, 4, 3]);
+  p.move([-2, 1.2]); // off the board
+  p.move([0.5, 1.5], [1.5, 1.5]); // back in, and one cell back along the path
+  assert.deepStrictEqual(drawn(), [0, 1, 2, 5, 4]);
+  p.move([1.5, 0.5]); // through the middle of an old cell: erased to there
+  assert.deepStrictEqual(drawn(), [0, 1]);
+  p.up();
+  p.move([2.5, 0.5]); // the button is up: nothing is drawn
+  assert.deepStrictEqual(drawn(), [0, 1]);
+  activity.press('u'); // the whole stroke was one step
+  assert.deepStrictEqual(drawn(), [0]);
+  activity.unmount();
+});
+
+test('a pause in the middle of a stroke ends the stroke', async () => {
+  made = [ZIGZAG];
+  const activity = await mount('meander');
+  const p = pointer(3);
+  p.down([0.5, 0.5]);
+  p.move([1.5, 0.5]);
+  activity.onPause();
+  p.move([2.5, 0.5]);
+  assert.deepStrictEqual(drawn(), [0, 1]);
+  activity.unmount();
+});
+
+test('parcels: drag either way, tap to take away, tap two corners', async () => {
+  made = [{ size: 3, clues: [{ cell: 0, area: 4, shape: '' }, { cell: 2, area: 3, shape: 'tall' }, { cell: 6, area: 0, shape: '' }],
+    parcels: [[0, 0, 2, 2], [2, 0, 1, 3], [0, 2, 2, 1]] }];
+  const activity = await mount('parcels');
+  const p = pointer(3);
+  const drag = (from, to) => { p.down(from); p.move(to); p.up(); };
+  const says = () => root.querySelector('.status').textContent;
+  drag([1.5, 1.5], [0.5, 0.5]);
+  assert.deepStrictEqual(drawn(), [[0, 0, 2, 2]]);
+  drag([1.5, 1.5], [1.5, 1.5]); // a tap
+  assert.deepStrictEqual(drawn(), []);
+  drag([0.5, 0.5], [1.5, 0.5]);
+  assert.strictEqual(says(), 'The clue says 4');
+  drag([2.5, 0.5], [9, 9]); // off the board: as far as the last cell
+  assert.deepStrictEqual(drawn(), [[2, 0, 1, 3]]);
+  for (const corner of [[0.5, 0.5], [1.5, 1.5]]) { p.down(corner); p.up(); }
+  assert.deepStrictEqual(drawn(), [[2, 0, 1, 3], [0, 0, 2, 2]]);
+  drag([0.5, 2.5], [1.5, 2.5]);
+  assert.match(says(), /^Solved in/);
+  p.down([0.5, 0.5]); // and then the board is at rest
+  p.up();
+  assert.match(says(), /^Solved in/);
   activity.unmount();
 });

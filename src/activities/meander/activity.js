@@ -111,7 +111,7 @@
       const on = path.indexOf(cell);
       // Back one cell at once, but further back only through the middle of a
       // cell: brushing an old part of the path must not wipe it out.
-      const edge = Math.max(Math.abs(x % 1 - 0.5), Math.abs(y % 1 - 0.5)) > 0.3;
+      const edge = Math.max(Math.abs(x % 1 - 0.5), Math.abs(y % 1 - 0.5)) > 0.25;
       if (!pressed && on >= 0 && on < path.length - 2 && edge) return;
       this.go(cell);
     }
