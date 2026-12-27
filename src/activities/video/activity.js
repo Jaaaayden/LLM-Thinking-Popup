@@ -19,9 +19,11 @@
     BT.stats.update((s) => BT.stats.touchDay(s, new Date()));
     return {
       onPlayer(state) {
+        if (state === 'playing' && !ctx.answerReady) ctx.started();
         if (state !== 'ended') return;
         ctx.finished();
-        if (ctx.answerReady) return;
+        // A playlist goes on by itself.
+        if (ctx.answerReady || links[at].list) return;
         at = (at + 1) % links.length;
         play();
       },
