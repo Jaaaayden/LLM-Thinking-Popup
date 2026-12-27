@@ -41,6 +41,7 @@
         "src/content/detector.js",
         "src/content/card-rect.js",
         "src/content/card.js",
+        "src/activities/cards/page-answer.js",
         "src/content/main.js"
       ],
       "run_at": "document_idle"

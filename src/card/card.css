@@ -59,6 +59,8 @@ button:disabled { opacity: .45; cursor: default; }
 .back { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; }
 .back[hidden] { display: none; }
 code { font: 12.5px ui-monospace, Consolas, monospace; background: var(--button); border-radius: 4px; padding: 1px 4px; }
+.card-links .link { font-size: 12px; text-decoration: none; }
+.card-links .link:hover { background: none; text-decoration: underline; }
 .actions button, .pad button { flex: 1; padding: 9px 0; }
 
 .sudoku { width: min(92cqw, 92cqh, 320px); aspect-ratio: 1; display: grid; grid-template-columns: repeat(4, 1fr); border: 2px solid var(--text); border-radius: 6px; overflow: hidden; }

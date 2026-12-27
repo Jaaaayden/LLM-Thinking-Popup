@@ -4,7 +4,7 @@ A corner card with something to do while an AI chat answers. Works on ChatGPT, C
 [Chrome Web Store](https://chromewebstore.google.com/detail/braintease/kbemolfghfobhaggbdaafkfoajfnfonk)
 
 - **Chess**: 3,880 Lichess puzzles that work offline, plus the daily one
-- **Cards**: flashcards from your own notes, such as `Capital of Peru :: Lima`
+- **Cards**: flashcards from Quizlet's Export text, Anki files, a chat answer, or notes such as `Capital of Peru :: Lima`
 - **Sudoku**: 4x4 grids made on the spot
 - **Video**: your own YouTube links and playlists
 - **Feed window**: opens YouTube Shorts or Instagram Reels, signed in as you, in a small window (off by default)
@@ -38,11 +38,14 @@ The end-to-end tests need Playwright's full Chromium: `npx playwright-core insta
 | `src/content` | watches the chat page and owns the card's frame |
 | `src/card` | the page inside the card |
 | `src/activities` | one folder per activity; `registry.js` describes the interface |
+| `src/activities/cards/import` | reads Quizlet text, Anki files and chat answers, in a worker |
+| `src/notes` | the cards page: decks and the import screen |
 | `data/puzzles.json` | made by `tools/build-puzzles.mjs` |
 
 ## Credits
 
 - Puzzles: [Lichess puzzle database](https://database.lichess.org/#puzzles), CC0
 - Chess rules: [chess.js](https://github.com/jhlywa/chess.js), BSD 2-Clause (`lib/chess.LICENSE.txt`)
+- Unpacking newer Anki files: [fzstd](https://github.com/101arrowz/fzstd) 0.1.1, MIT (`lib/fzstd.LICENSE.txt`)
 - Versions before 1.2 used [chessboard.js](https://github.com/oakmac/chessboardjs) and
   [jQuery-Chess](https://github.com/serbanghita/jQuery-Chess)
