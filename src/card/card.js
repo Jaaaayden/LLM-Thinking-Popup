@@ -69,11 +69,12 @@
   });
   addEventListener('pointerdown', () => ctx.touched());
 
-  port.onMessage.addListener(({ type }) => {
+  port.onMessage.addListener(({ type, state }) => {
     if (type === 'ready' || type === 'waiting') {
       ctx.answerReady = type === 'ready';
       if (type === 'ready') current?.onReady?.();
     }
+    if (type === 'player') current?.onPlayer?.(state);
     if (type === 'closing') {
       current?.unmount();
       current = null;

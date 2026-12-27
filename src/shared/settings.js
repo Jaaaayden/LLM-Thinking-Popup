@@ -8,7 +8,11 @@
     puzzleDifficulty: 'auto', // auto follows the level; or a band in choose.js
     daily: true,
     sound: true,
+    videoTopics: null, // ids in topics.js, 'mine' for own links; null: not chosen yet
     feedSite: 'youtube', // youtube or instagram
+    feedMix: 'never', // open a topic instead of the own feed: never, sometimes, always
+    feedTopics: null, // ids in topics.js; null: all of them
+    feedOwnTopics: '', // more of them, such as 'jazz, street photography'
     feedOnReady: 'minimize' // minimize or leave
   };
 

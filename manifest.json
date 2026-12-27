@@ -31,6 +31,7 @@
       ],
       "js": [
         "src/shared/settings.js",
+        "src/content/player.js",
         "src/adapters/registry.js",
         "src/adapters/chatgpt.js",
         "src/adapters/gemini.js",

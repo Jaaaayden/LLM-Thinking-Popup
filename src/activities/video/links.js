@@ -1,7 +1,6 @@
 // Reads YouTube links, one per line: videos, shorts, live streams and playlists.
 (function (BT) {
   const KEY = 'videoLinks';
-  const DEFAULTS = ['jNQXAC9IVRw', '9bZkp7q19f0', 'dQw4w9WgXcQ'];
   const ID = /^[\w-]{11}$/;
 
   // -> { video?, list? } or null
@@ -28,7 +27,7 @@
   }
 
   function embedUrl({ video, list }) {
-    const params = new URLSearchParams({ autoplay: 1, mute: 1, playsinline: 1, rel: 0 });
+    const params = new URLSearchParams({ autoplay: 1, mute: 1, playsinline: 1, rel: 0, enablejsapi: 1 });
     if (list) params.set('list', list);
     return `https://www.youtube.com/embed/${video || 'videoseries'}?${params}`;
   }
@@ -36,5 +35,17 @@
   const loadText = async () => (await chrome.storage.local.get([KEY]))[KEY] || '';
   const saveText = (text) => chrome.storage.local.set({ [KEY]: text });
 
-  BT.videos = { KEY, DEFAULTS: DEFAULTS.map((video) => ({ video })), parseLink, parseLinks, embedUrl, loadText, saveText };
+  // Every video there is: data/videos.json, made and checked by
+  // tools/build-videos.mjs, and the user's own links as the topic 'mine'.
+  const builtIn = async () => (await fetch(chrome.runtime.getURL('data/videos.json'))).json();
+  async function loadAll() {
+    const own = parseLinks(await loadText()).links;
+    const { videos } = await builtIn();
+    return [
+      ...own.map((link) => ({ id: link.list || link.video, topic: 'mine', channel: null, title: '', link })),
+      ...videos.map(([id, topic, channel, , title]) => ({ id, topic, channel, title, link: { video: id } }))
+    ];
+  }
+
+  BT.videos = { KEY, parseLink, parseLinks, embedUrl, loadText, saveText, builtIn, loadAll };
 })(globalThis.BrainTease = globalThis.BrainTease || {});

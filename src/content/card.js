@@ -92,6 +92,9 @@
       root.innerHTML = `<style>${CSS}</style>${HTML}`;
       this.$ = (selector) => root.querySelector(selector);
       this.$('.close').onclick = () => this.close();
+      this.player = new BT.Player(this.$('.stage'), (state) => {
+        try { this.port?.postMessage({ type: 'player', state }); } catch { /* the extension was reloaded */ }
+      });
       this.$('.app').src = `${chrome.runtime.getURL('src/card/card.html')}#${this.id}`;
       this.bindPointer();
       // Keys pressed in the header are not for the page.
@@ -117,6 +120,7 @@
       const host = this.host;
       if (!host) return;
       this.host = null;
+      this.player.destroy();
       this.send('closing'); // the activity saves its state during the fade
       if (document.activeElement === host) this.lastFocus?.focus?.({ preventScroll: true });
       host.classList.remove('open');
@@ -141,7 +145,7 @@
       const stage = this.$('.stage');
       const allowed = typeof url === 'string' && url.startsWith('https://www.youtube.com/embed/');
       stage.hidden = !allowed;
-      stage.src = allowed ? url : 'about:blank';
+      this.player.load(allowed ? url : null);
     }
 
     onPageKey(e) {
