@@ -94,7 +94,13 @@
       ctx.sounds.play(good ? 'moveSelf' : 'moveOpponent');
       if (gone) return;
       ctx.finished();
-      next();
+      // With the answer ready, stop here instead of pulling the user on.
+      if (ctx.answerReady) rest(); else next();
+    }
+
+    function rest() {
+      root.replaceChildren(el('div', { class: 'empty' }, el('p', { class: 'status good' }, 'Card done.'),
+        el('button', { onclick: () => { ctx.started(); next(); } }, 'Next card')));
     }
 
     const onStored = (changes) => { if (Object.keys(changes).some((key) => key === BT.decks.KEY || key.startsWith('deck:'))) load(); };
@@ -120,5 +126,5 @@
     };
   }
 
-  BT.activities.push({ id: 'cards', label: 'Cards', mount });
+  BT.activities.push({ id: 'cards', label: 'Cards', unit: 'card', mount });
 })(globalThis.BrainTease);

@@ -16,7 +16,7 @@ beforeEach(async () => {
   page = await t.openChat();
 });
 afterEach(() => page.close());
-const send = () => page.click('#send');
+const send = () => t.send(page);
 
 test('cards: grade with the keyboard, and the schedule is kept', async () => {
   await t.settings({ activity: 'cards' });
@@ -126,6 +126,18 @@ test('feed window: one window, reused, minimised when the answer is ready', asyn
   assert.deepStrictEqual(await reply(), [{ count: 1, state: 'normal' }, { count: 1, state: 'minimized' }]);
   assert.deepStrictEqual(await reply(), [{ count: 1, state: 'normal' }, { count: 1, state: 'minimized' }]);
   assert.strictEqual(await page.locator('#braintease-card').count(), 0);
+
+  // A question for the user puts it away, and it is back when the AI goes on.
+  await send();
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => chat.finish('<p>Which subject do you mean?</p>'));
+  await page.waitForTimeout(1500);
+  assert.deepStrictEqual(await feeds(), { count: 1, state: 'minimized' });
+  await send();
+  await page.waitForTimeout(1000);
+  assert.deepStrictEqual(await feeds(), { count: 1, state: 'normal' });
+  await page.evaluate(() => window.endReply());
+  await page.waitForTimeout(1500);
 
   // Another site and "leave it" use the same window.
   await t.settings({ feedSite: 'instagram', feedOnReady: 'leave' });

@@ -9,6 +9,16 @@ A corner card with something to do while an AI chat answers. Works on ChatGPT, C
 - **Video**: your own YouTube links and playlists
 - **Feed window**: opens YouTube Shorts or Instagram Reels, signed in as you, in a small window (off by default)
 
+The top of the card says where the AI is:
+
+| It says | It means | What happens |
+|---|---|---|
+| Claude is answering | thinking or writing | carry on |
+| Question for you | it cannot go on without you, e.g. "Which subject?" | the puzzle pauses and waits |
+| Answer ready | done; "Want me to add examples?" at the end still counts as done | the card closes after this puzzle, card or video |
+
+Closed or left unfinished, a puzzle is back at the next wait. The arrows button switches to full screen and back.
+
 ## Try it
 
 1. Open `chrome://extensions`, turn on Developer mode, press **Load unpacked** and pick this folder.
@@ -17,9 +27,15 @@ A corner card with something to do while an AI chat answers. Works on ChatGPT, C
 
 ## When a site stops working
 
-Press **Check this site** in the popup once while an answer streams and once when idle. A selector that never matches,
-or still matches when idle, is one line in `src/adapters/<site>.js`. A selector with `seen: null` has not been checked on
-the live site.
+Press **Check this site** in the popup once while it answers and once after. A selector that never matches, or still
+matches when idle, is one line in `src/adapters/<site>.js`. A selector with `seen: null` has not been checked on the live
+site: today that is all of Perplexity, and Claude's question card and permission prompt.
+
+If no selector of a site matches any more, the card still opens: it notices the prompt leaving the message box and the
+page growing. It is less exact then, and the console says "adapter stale".
+
+To tell a question from a finished answer, the page's own question card counts first. Without one, the last reply is read
+once, in the page, by `src/content/question-rule.js`. Nothing of it is stored or sent. It would rather miss a question.
 
 ## Work on it
 
@@ -35,7 +51,7 @@ The end-to-end tests need Playwright's full Chromium: `npx playwright-core insta
 | Folder | What it does |
 |---|---|
 | `src/adapters` | how to tell that each site is writing a reply |
-| `src/content` | watches the chat page and owns the card's frame |
+| `src/content` | watches the chat page (`wait-tracker.js` has the stages) and owns the card's frame |
 | `src/card` | the page inside the card |
 | `src/activities` | one folder per activity; `registry.js` describes the interface |
 | `src/activities/cards/import` | reads Quizlet text, Anki files and chat answers, in a worker |

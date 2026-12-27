@@ -11,7 +11,7 @@
     const board = el('div', { class: 'sudoku', role: 'grid', 'aria-label': '4 by 4 sudoku' });
     const status = el('div', { class: 'status', role: 'status' });
     const pad = el('div', { class: 'row pad' });
-    const next = el('button', { class: 'primary', onclick: () => fresh() }, 'New grid');
+    const next = el('button', { class: 'primary', onclick: () => { ctx.started(); fresh(); } }, 'New grid');
     root.append(el('div', { class: 'row spread' }, el('span', { class: 'soft' }, 'Each row, column and block: 1 to 4'), time),
       el('div', { class: 'board-space' }, board), status, pad);
 
@@ -68,7 +68,7 @@
 
     const touch = () => { if (!done) clock.touch(); };
     root.addEventListener('pointerdown', touch);
-    const onHide = () => { if (!done) document.hidden ? clock.pause() : clock.resume(); };
+    const onHide = () => { if (!done) document.hidden || ctx.paused ? clock.pause() : clock.resume(); };
     document.addEventListener('visibilitychange', onHide);
     const ticker = setInterval(() => { time.textContent = seconds(clock.read()); }, 1000);
     if (grid) begin(saved.elapsed); else fresh();
@@ -88,6 +88,8 @@
         if (['Backspace', 'Delete', '0'].includes(e.key)) { put(0); return true; }
         return false;
       },
+      onPause: onHide,
+      onResume: onHide,
       unmount() {
         save();
         clearInterval(ticker);
@@ -97,5 +99,5 @@
     };
   }
 
-  BT.activities.push({ id: 'sudoku', label: 'Sudoku', mount });
+  BT.activities.push({ id: 'sudoku', label: 'Sudoku', unit: 'puzzle', mount });
 })(globalThis.BrainTease);

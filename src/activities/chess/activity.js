@@ -19,7 +19,7 @@
     const status = el('div', { class: 'status', role: 'status' });
     const hint = el('button', { onclick: showHint, title: 'Shows the piece, then its target' }, 'Hint');
     const skip = el('button', { onclick: () => load(true) }, 'Skip');
-    const next = el('button', { class: 'primary', hidden: true, onclick: () => load() }, 'Next puzzle');
+    const next = el('button', { class: 'primary', hidden: true, onclick: () => { ctx.started(); load(); } }, 'Next puzzle');
     const sound = el('button', { onclick: toggleSound });
     const score = el('div', { class: 'soft score' });
     root.append(
@@ -66,6 +66,7 @@
     function start(data, played = 0, elapsed = 0) {
       puzzle = new BT.Puzzle(data, played);
       clock = new BT.ActiveClock({ elapsed });
+      if (ctx.paused) clock.pause();
       hints = 0;
       if (!board) {
         space.replaceChildren();
@@ -158,7 +159,7 @@
     }
 
     const touch = () => clock?.last && clock.touch();
-    const onHide = () => { if (clock && !puzzle.solved) document.hidden ? clock.pause() : clock.resume(); };
+    const onHide = () => { if (clock && !puzzle.solved) document.hidden || ctx.paused ? clock.pause() : clock.resume(); };
     root.addEventListener('pointerdown', touch);
     document.addEventListener('visibilitychange', onHide);
     const ticker = setInterval(tick, 1000);
@@ -171,6 +172,8 @@
         touch();
         return board?.onKey(e) || false;
       },
+      onPause: onHide,
+      onResume: onHide,
       unmount() {
         if (puzzle) save();
         gone = true;
@@ -182,5 +185,5 @@
     };
   }
 
-  BT.activities.push({ id: 'chess', label: 'Chess', mount });
+  BT.activities.push({ id: 'chess', label: 'Chess', unit: 'puzzle', mount });
 })(globalThis.BrainTease);
