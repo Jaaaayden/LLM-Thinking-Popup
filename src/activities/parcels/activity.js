@@ -35,12 +35,12 @@
 
     box([left, top, w, h], gap) { return { x: left * 100 + gap, y: top * 100 + gap, width: w * 100 - 2 * gap, height: h * 100 - 2 * gap }; }
 
-    // The frame around a clue is the shape it asks for.
+    // The frame around a clue is the shape it asks for, and round means any.
     clue({ cell, area, shape }) {
       const [w, h] = SHAPES[shape] || [];
-      const frame = shape ? svg('rect', { x: -w / 2, y: -h / 2, width: w, height: h, rx: 7 }) : svg('circle', { r: 34, class: 'open' });
+      const frame = shape ? svg('rect', { x: -w / 2, y: -h / 2, width: w, height: h, rx: 7 }) : svg('circle', { r: 34 });
       return svg('g', { class: 'clue', transform: `translate(${(cell % this.size) * 100 + 50} ${Math.floor(cell / this.size) * 100 + 50})` },
-        frame, svg('text', {}, area ? String(area) : shape ? '' : '?'));
+        frame, svg('text', {}, area ? String(area) : '?'));
     }
 
     // One of six looks per clue; neighbours in the finished map differ.
@@ -187,7 +187,7 @@
     }
 
     onKey(key) {
-      if (key === 'Backspace' && this.corner !== null) {
+      if ((key === 'Backspace' || key === 'Escape') && this.corner !== null) {
         this.cancel();
         this.api.say('');
         return true;
@@ -230,7 +230,7 @@
   BT.levelGame({
     id: 'parcels',
     label: 'Parcels',
-    help: () => 'Drag out one parcel per clue: 6 is six cells, and the frame is its shape (dashed: any)',
+    help: () => 'One parcel per clue: 6 is six cells, ? any size. The frame is its shape, a circle means any',
     start: () => [],
     begun: (_level, drawn) => drawn.length > 0,
     solved: parcels.solved,

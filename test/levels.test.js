@@ -30,8 +30,9 @@ Date.now = () => now;
 const settle = () => new Promise(setImmediate);
 const root = document.querySelector('main');
 let finished;
+let calls;
 let open = [];
-const ctx = { sounds: { play() {} }, save: (s) => { store = JSON.parse(JSON.stringify(s)); }, finished: () => finished++, started() {}, paused: false };
+const ctx = { sounds: { play() {} }, save: (s) => { store = JSON.parse(JSON.stringify(s)); }, finished: () => { finished++; calls.push('finished'); }, started: () => calls.push('started'), paused: false };
 async function mount(id, saved = null) {
   root.replaceChildren();
   const activity = BT.activities.find((a) => a.id === id).mount(root, ctx, saved);
@@ -43,7 +44,7 @@ async function mount(id, saved = null) {
 const ARROWS = (n) => ({ 1: 'ArrowRight', [-1]: 'ArrowLeft', [n]: 'ArrowDown', [-n]: 'ArrowUp' });
 const keysFor = ({ size, path }) => path.slice(1).map((cell, i) => ARROWS(size)[cell - path[i]]);
 
-beforeEach(() => { now = 1e12; made = []; store = null; stats = {}; finished = 0; ctx.paused = false; });
+beforeEach(() => { now = 1e12; made = []; store = null; stats = {}; finished = 0; calls = []; ctx.paused = false; });
 // Even after a failure, or its clock would keep the run from ending.
 afterEach(() => { for (const activity of open.splice(0)) activity.unmount(); });
 
@@ -94,8 +95,9 @@ test('the clock stands still while the AI asks something', async () => {
 
 test('a level that was played before is skipped', async () => {
   const [a, b, c] = ['a', 'b', 'c'].map((seed) => BT.meander.generate('easy', seed));
+  const ahead = { medium: a, hard: a }; // so that only easy ones are made
   made = [a, b, a, b, c];
-  const activity = await mount('meander');
+  const activity = await mount('meander', { format: 1, player: 'x', made: 0, difficulty: 'easy', boards: {}, ahead, seen: [] });
   assert.deepStrictEqual(store.boards.easy.level.stones, a.stones);
   activity.press(...keysFor(a), 'Enter');
   await settle();
@@ -103,6 +105,30 @@ test('a level that was played before is skipped', async () => {
   assert.deepStrictEqual(store.boards.easy.level.stones, b.stones);
   assert.deepStrictEqual(store.ahead.easy.stones, c.stones);
   activity.unmount();
+});
+
+test('the card hears of an end, and of another level begun on purpose', async () => {
+  const activity = await mount('meander');
+  assert.strictEqual(BT.activities.find((a) => a.id === 'meander').unit, 'level');
+  activity.press(...keysFor(store.boards.easy.level));
+  await settle();
+  assert.deepStrictEqual(calls, ['finished']); // it does not go on by itself
+  assert.strictEqual(root.querySelector('.pad').textContent, 'Next level');
+  activity.press('Enter');
+  assert.deepStrictEqual(calls, ['finished', 'started']);
+  await settle();
+  root.querySelector('[data-level=hard]').click();
+  assert.deepStrictEqual(calls, ['finished', 'started', 'started']);
+});
+
+test('Esc drops a marked corner, and otherwise is left to the card', async () => {
+  const activity = await mount('parcels');
+  const escape = () => activity.onKey({ key: 'Escape', target: document.body });
+  assert.strictEqual(escape(), false);
+  activity.press('Enter');
+  assert.strictEqual(root.querySelectorAll('.plan').length, 1);
+  assert.strictEqual(escape(), true);
+  assert.strictEqual(root.querySelectorAll('.plan').length, 0);
 });
 
 // A pointer over the board, in cells: [2.5, 0.5] is the middle of the third.

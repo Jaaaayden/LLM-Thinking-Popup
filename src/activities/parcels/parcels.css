@@ -12,7 +12,6 @@
 .parcels .look-4 { --field: #c9b8e4; --edge: #64499a; }
 .parcels .look-5 { --field: #9ad6c6; --edge: #1f7462; }
 .parcels .clue rect, .parcels .clue circle { fill: #fffdf6; stroke: #2a2a22; stroke-width: 5; }
-.parcels .clue .open { stroke-dasharray: 11 8; }
 .parcels .clue text { fill: #1d1d18; }
 .parcels .plan { fill: #2f6fde22; stroke: var(--soft); stroke-width: 7; stroke-dasharray: 16 11; pointer-events: none; }
 .parcels .plan.fits { stroke: var(--good); stroke-width: 9; stroke-dasharray: none; fill: #2f8f5033; }

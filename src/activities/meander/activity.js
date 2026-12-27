@@ -13,6 +13,7 @@
       const cells = Array.from({ length: size * size }, (_, i) => i);
       this.water = cells.map((i) => svg('rect', { ...this.box(i, 4), rx: 14, class: 'water' }));
       this.trail = svg('g');
+      this.under = svg('g'); // below the stones
       this.extra = svg('g');
       this.stones = stones.map((cell, i) => {
         const [x, y] = this.middle(cell);
@@ -22,7 +23,7 @@
       this.head = svg('g', { class: 'head' }, svg('circle', { r: 27 }), svg('circle', { r: 9, class: 'eye' }));
       this.root = svg('svg', { viewBox: `0 0 ${size * 100} ${size * 100}`, class: 'level meander', tabindex: 0, role: 'application' },
         ...cells.map((i) => svg('rect', { ...this.box(i, 4), rx: 14, class: 'tile' })), ...this.water,
-        this.trail, this.head, ...this.stones,
+        this.trail, this.under, this.head, ...this.stones,
         ...walls.map(([a, b]) => this.wall(Math.min(a, b), Math.max(a, b))), this.extra);
       this.root.onpointerdown = (e) => this.down(e);
       this.root.onpointermove = (e) => this.move(e);
@@ -63,6 +64,7 @@
       this.stones.forEach((node, i) => node.classList.toggle('passed', path.includes(level.stones[i])));
       const [x, y] = this.middle(path[path.length - 1]);
       this.head.style.transform = `translate(${x}px, ${y}px)`;
+      this.under.replaceChildren();
       this.extra.replaceChildren(...(marks ? this.marks(marks) : []));
       const next = meander.nextNumber(level, path);
       const at = path[path.length - 1];
@@ -73,7 +75,7 @@
     marks({ removed, next }) {
       const out = [];
       if (removed.length) {
-        out.push(svg('polyline', { points: removed.map((c) => this.middle(c).join()).join(' '), class: 'mistake' }));
+        this.under.append(svg('polyline', { points: removed.map((c) => this.middle(c).join()).join(' '), class: 'mistake' }));
         const [x, y] = this.middle(removed[1]);
         out.push(svg('path', { d: `M${x - 17} ${y - 17}l34 34m0 -34l-34 34`, class: 'cross' }));
       }

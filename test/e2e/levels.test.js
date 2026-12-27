@@ -70,6 +70,27 @@ test('meander: drag, drag back, undo, and solve with one long stroke', async () 
   const next = await saved('meander');
   assert.notDeepStrictEqual(next.level.path, path);
   assert.deepStrictEqual(next.drawn, [next.level.path[0]]);
+  await drag(next.level.size, next.level.path.slice(0, 5)); // a new board takes strokes too
+  assert.deepStrictEqual((await saved('meander')).drawn, next.level.path.slice(0, 5));
+  await card.getByRole('button', { name: 'Medium' }).click();
+  await card.locator('[data-level=medium][aria-pressed=true]').waitFor();
+  const medium = await saved('meander');
+  await drag(medium.level.size, medium.level.path.slice(0, 9));
+  assert.deepStrictEqual((await saved('meander')).drawn, medium.level.path.slice(0, 9));
+});
+
+test('nothing moves by itself when the user asked for less motion', async () => {
+  await open('meander');
+  const { level: { size, path } } = await saved('meander');
+  const moving = () => card.evaluate(() => document.getAnimations().length);
+  await drag(size, path.slice(0, 5), 1);
+  await card.getByRole('button', { name: 'Hint' }).click();
+  assert.ok(await moving() > 0); // the ring breathes
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await drag(size, path.slice(4, 8), 1);
+  await card.getByRole('button', { name: 'Hint' }).click();
+  assert.strictEqual(await card.locator('.ring').count(), 1);
+  assert.strictEqual(await moving(), 0);
 });
 
 test('meander: a fence and a number out of turn stop the path', async () => {
@@ -184,8 +205,7 @@ test('each difficulty keeps its own board, and the next level is there at once',
   await card.getByRole('button', { name: 'Easy' }).click();
   assert.deepStrictEqual((await saved('parcels')).drawn, [easy.parcels[0]]);
   await card.getByRole('button', { name: 'Hard' }).click();
-  await page.waitForTimeout(1500); // the next one is made meanwhile
-  assert.ok((await t.stored('resume')).parcels.ahead.hard);
+  for (let i = 0; i < 50 && !(await t.stored('resume')).parcels.ahead.hard; i++) await page.waitForTimeout(100); // made meanwhile
   const ms = await card.evaluate(async () => {
     const start = performance.now();
     [...document.querySelectorAll('button')].find((b) => b.textContent === 'Skip').click();

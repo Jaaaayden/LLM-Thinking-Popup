@@ -1,7 +1,7 @@
 // Every setting, its default, and how the 1.1 settings map on to it.
 (function (BT) {
   const DEFAULTS = {
-    activity: 'chess', // chess, cards, sudoku, meander, parcels, video, feed or off
+    activity: 'chess', // chess, cards, sudoku, video, feed or off
     startDelay: 3, // seconds of waiting before anything shows
     onReady: 'stay', // stay, or close at the next natural break
     sitesOff: [], // adapter ids

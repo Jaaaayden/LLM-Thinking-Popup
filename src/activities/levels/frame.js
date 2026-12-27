@@ -60,6 +60,14 @@
       return level;
     });
 
+    // One more of this difficulty while it is played, then one of the others.
+    async function makeAhead(first) {
+      for (const difficulty of [first, ...Object.keys(LEVELS)]) {
+        if (gone || store.difficulty !== first) return;
+        if (!store.ahead[difficulty]) await make(difficulty);
+      }
+    }
+
     function save() {
       if (board && !done) board.elapsed = clock.read();
       ctx.save(store);
@@ -95,7 +103,7 @@
       draw();
       onHide();
       save();
-      make(difficulty); // the next one, while this one is played
+      makeAhead(difficulty);
     }
     function close() {
       view?.remove();
