@@ -1,7 +1,8 @@
 // Is a finished reply really a question the AI cannot go on without?
 // Only used when the page shows no question card, because text is the weaker
 // sign. It would rather miss a question than call a finished answer one:
-//   1. A long reply is an answer, whatever it ends with.
+//   1. A long reply is an answer, whatever it ends with. Choices after the
+//      question count apart.
 //   2. The question must come last. Only choices, and one short line such as
 //      "Pick one", may follow it.
 //   3. An optional offer ("Want me to add examples?") is not a question, except
@@ -12,7 +13,8 @@
 // The other rules look at shape and work in any language. Rule 3 knows only
 // the phrases below. test/question-examples.js has the examples and scores.
 (function (BT) {
-  const LONGEST = 420; // letters; about four sentences and a list
+  const LONGEST = 420; // letters; about four sentences
+  const LONGEST_CHOICES = 700; // on top of that, for the choices after the question
 
   const ITEM = /^(?:[-•*☐○]|\d{1,2}[.)]|[A-Ha-h][.)])\s+/;
   const ASKS = /[?？؟]["'”’»)*\s]*$/;
@@ -35,20 +37,21 @@
 
   function isQuestion(text) {
     const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-    if (!lines.length || total(lines) > LONGEST) return false;
+    if (!lines.length) return false;
     const isItem = lines.map((l) => ITEM.test(l) || l.startsWith('> '));
 
     // The last line outside a list that asks something, and what follows it.
     let at = lines.length - 1;
     while (at >= 0 && (isItem[at] || !ASKS.test(lines[at]))) at--;
+    const after = lines.slice(at + 1);
+    const choices = at < 0 ? [] : after.filter((l) => ITEM.test(l));
+    if (total(lines) - total(choices) > LONGEST || total(choices) > LONGEST_CHOICES) return false;
     if (at < 0) {
       const lead = lines.findLastIndex((_, i) => !isItem[i]);
       const items = lines.slice(lead + 1);
       if (lead >= 0 && items.length && QUESTIONS_FIRST.test(lines[lead])) return items.every((l) => ASKS.test(l));
       return lines.length === 1 && lines[0].length < 160 && REQUEST.test(lines[0]);
     }
-    const after = lines.slice(at + 1);
-    const choices = after.filter((l) => ITEM.test(l));
     const others = after.filter((l) => !ITEM.test(l));
     if (others.length > 1 || (others.length && (choices.length < 2 || weight(others[0]) > 80))) return false;
 

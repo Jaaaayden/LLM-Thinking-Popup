@@ -57,21 +57,23 @@
       url: 'https://grok.com/',
       chatUrl: (id) => `/c/${id}`,
       page: ({ turns, state }) => `<main data-testid="chat-transcript-scroller">${turns.map((t) => `
-          <div data-testid="user-message">${t.you}</div><div data-testid="assistant-message" role="article"><div data-response-markdown>${t.answer || 'Grok Thinking'}</div>${t.writing ? '' : '<button>Explain more?</button>'}</div>`).join('')}</main>
+          <div data-testid="user-message">${t.you}</div><div data-testid="assistant-message" role="article"><div data-response-markdown>${t.answer || 'Grok Thinking'}</div>${t.asked || (t.writing && state === 'asking') ? `<div data-testid="conversation-question">${state !== 'asking' ? 'Q: hours? A: 2' : `
+            <section data-testid="question-tray" data-slot="request-card-root" aria-label="Grok is asking a question"><form data-slot="questionnaire-root"><fieldset>
+              <label role="option"><input type="radio" name="q">1 hour</label><label role="option"><input type="radio" name="q">2 hours</label></fieldset></form></section>`}</div>` : ''}${t.writing ? '' : '<button>Explain more?</button>'}</div>`).join('')}</main>
         <form data-composer><div data-testid="chat-input">{box}</div>${state === 'answering'
           ? button('type="button" data-testid="composer-stop" aria-label="Stop"')
           : `<button type="submit" id="send" data-composer-action="send" data-testid="chat-submit" ${state === 'typed' ? '' : 'disabled'}></button><button type="button" data-composer-action="voice"></button>`}</form>`,
       box: 'role="textbox" data-query-bar-editor'
     },
     perplexity: {
-      seen: null, // only the box
+      seen: '2026-12-27',
       url: 'https://www.perplexity.ai/',
-      chatUrl: (id) => `/search/${id}`,
-      page: ({ turns, state }) => `<main>${turns.map((t, i) => `<h1 class="group/query">${t.you}</h1>
-          <div id="markdown-content-${i}"><div class="prose">${t.answer}</div></div>`).join('')}</main>
+      chatUrl: (id) => `/session/${id}`,
+      page: ({ turns, state }) => `<main aria-busy="true">${turns.map((t) => `<h1 class="group/user-bubble"><span data-renderer="lm">${t.you}</span></h1>
+          <div data-workflow-final-text><div data-renderer="lm">${t.answer}</div></div>${t.writing ? '' : '<button>How does the Calvin cycle work?</button>'}`).join('')}</main>
         <div>{box}${state === 'answering'
-          ? button('type="button" data-testid="stop-generating-response-button" aria-label="Stop response (Esc)"')
-          : button('type="button" id="send" data-testid="submit-button" aria-label="Submit"', state === 'typed')}</div>`,
+          ? '<button type="button" aria-label="Stop response (Esc)"><svg><use href="#pplx-icon-player-stop-filled"></use></svg></button>'
+          : button('type="button" id="send" aria-label="Submit"', state === 'typed')}</div>`,
       box: 'id="ask-input" data-lexical-editor="true"'
     }
   };

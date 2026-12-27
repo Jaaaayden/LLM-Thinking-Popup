@@ -1,32 +1,31 @@
-// Perplexity. UNVERIFIED: only the idle page was seen (2026-12-27), never an
-// answer. The comment above each line says which public project uses it.
-// To fix one, edit its line. Once seen working, set seen: 'YYYY-MM-DD'.
+// Perplexity. Lines with a date were seen working on the live site that day, free
+// plan. The others come from the public projects named above them.
+// To fix a line, edit it. Once seen working, set seen: 'YYYY-MM-DD'.
 (function (BT) {
   BT.adapters.push({
     id: 'perplexity',
     name: 'Perplexity',
     host: 'www.perplexity.ai',
-    chat: /^\/(?:search|thread)\/(?!new(?:\/|$))([^/]+)/,
+    chat: /^\/(?:session|search|thread)\/(?!new(?:\/|$))([^/]+)/,
     busy: [
+      // The stop button by its icon, up from 1.4 s after Enter to the end
+      { selector: 'button:has(use[href*="player-stop"])', seen: '2026-12-27' },
+      // The same button by its label; English only
+      { selector: 'button[aria-label^="Stop response" i]', seen: '2026-12-27' },
       // yab, agent-tincan, Prompt-Navigator
-      { selector: 'button[data-testid="stop-generating-response-button"]', seen: null },
-      // A guess: the page names its icons this way, e.g. #pplx-icon-search
-      { selector: 'button use[href^="#pplx-icon-"][href*="stop"]', seen: null },
-      // yab, seen live by its author 2026-10-15; English only
-      { selector: 'button[aria-label^="Stop response" i]', seen: null },
-      // yab, chatgpt-gemini-timeline; English only
-      { selector: 'button[aria-label="Stop" i]', seen: null }
+      { selector: 'button[data-testid="stop-generating-response-button"]', seen: null }
+      // aria-busy is no sign: it is also on when idle.
     ],
+    // It asks in plain text. Suggested follow-ups are not questions from the AI.
     ask: [],
     reply: [
+      { selector: '[data-workflow-final-text]', seen: '2026-12-27' },
       // agent-tincan
-      { selector: '[id^="markdown-content-"]', seen: null },
-      // Prompt-Navigator
-      { selector: '.prose', seen: null }
+      { selector: '[id^="markdown-content-"]', seen: null }
     ],
     send: [
-      // agent-tincan, checked live by its author
-      { selector: 'button[aria-label="Submit" i]', seen: null },
+      { selector: 'button[aria-label="Submit" i]', seen: '2026-12-27' },
+      // agent-tincan
       { selector: 'button[data-testid="submit-button"]', seen: null }
     ]
   });

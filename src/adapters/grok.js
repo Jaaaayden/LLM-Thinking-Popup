@@ -15,8 +15,12 @@
       // agent-tincan
       { selector: '[data-streaming="true"]', seen: null }
     ],
-    // No card was seen. The suggestions under an answer are not questions.
-    ask: [],
+    // The question card, up only while it waits, with no stop button. The
+    // conversation-question around it stays after the answer, so it is no sign.
+    // The suggestions under an answer are not questions.
+    ask: [
+      { selector: '[data-testid="question-tray"]', seen: '2026-12-27' }
+    ],
     reply: [
       { selector: '[data-testid="assistant-message"] [data-response-markdown]', seen: '2026-12-27' },
       { selector: '[data-testid="assistant-message"]', seen: '2026-12-27' }

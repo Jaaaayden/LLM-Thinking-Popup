@@ -71,5 +71,9 @@ module.exports = [
   // Added after the first scores: a question the AI wrote for somebody else.
   { ask: false, text: 'Here\'s a text you can send:\nHey, are you free on Friday?' },
   { ask: false, text: 'You could write:\n> Would you be open to a call this week, and which day suits you?' },
-  { ask: true, text: 'Quick question:\nIs this for a class or for work?' }
+  { ask: true, text: 'Quick question:\nIs this for a class or for work?' },
+  // Seen on the live sites on 2026-12-27 and scored before any change: both
+  // right, but the notes left out the text of Gemini's first three choices.
+  { ask: true, live: true, text: 'How far away is the exam or deadline you\'re planning your study schedule around?\nA. Less than 1 week\nB. 1 to 4 weeks\nC. 1 to 3 months\nD. More than 3 months, or no fixed date' },
+  { ask: true, live: true, text: 'When building a weekly study schedule for a heavy exam period, which approach best prevents falling behind when a topic takes longer than expected?\nA) ...\nB) ...\nC) ...\nD) Planning only one day at a time so you never have to revise a weekly plan\nReply with your choice (A, B, C, or D) whenever you\'re ready.' }
 ];

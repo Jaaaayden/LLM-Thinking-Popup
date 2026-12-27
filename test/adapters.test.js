@@ -1,5 +1,4 @@
-// The pages come from test/sites.js. All but Perplexity's follow notes from the
-// live pages; that one proves only that the selectors work together.
+// The pages come from test/sites.js and follow notes from the live pages.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -20,7 +19,7 @@ test('every adapter file is in the manifest', () => {
 
 test('the manifest matches exactly the adapter hosts', () => {
   const hosts = BT.adapters.map((a) => `https://${a.host}/*`).sort();
-  assert.deepStrictEqual([...manifest.content_scripts[0].matches].sort(), hosts);
+  for (const entry of manifest.content_scripts) assert.deepStrictEqual([...entry.matches].sort(), hosts);
   for (const entry of manifest.web_accessible_resources) {
     assert.deepStrictEqual([...entry.matches].sort(), hosts);
   }
@@ -28,7 +27,7 @@ test('the manifest matches exactly the adapter hosts', () => {
 
 test('every file the manifest names exists', () => {
   const named = [
-    ...files, ...(manifest.content_scripts[0].css || []), manifest.background?.service_worker,
+    ...manifest.content_scripts.flatMap((entry) => entry.js), manifest.background?.service_worker,
     manifest.action.default_popup, manifest.action.default_icon, ...Object.values(manifest.icons),
     ...manifest.web_accessible_resources.flatMap((r) => r.resources).filter((r) => !r.includes('*'))
   ].filter(Boolean);
@@ -68,7 +67,7 @@ for (const adapter of BT.adapters) {
 }
 
 test('each sign seen live is enough alone', () => {
-  for (const id of ['chatgpt', 'claude', 'gemini', 'grok']) {
+  for (const id of ['chatgpt', 'claude', 'gemini', 'grok', 'perplexity']) {
     const adapter = BT.adapters.find((a) => a.id === id);
     const live = adapter.busy.filter((s) => s.seen);
     assert.ok(live.length);
@@ -81,6 +80,14 @@ test('Claude: a question card and a permission prompt are questions', () => {
   for (const card of ['question', 'permission']) {
     assert.strictEqual(BT.isAsking(claude, page('claude', { turns: [writing], state: 'asking', card })), true);
   }
+});
+
+test('Grok: its question card counts while it waits, not once it is answered', () => {
+  const grok = BT.adapterFor('grok.com');
+  const asking = page('grok', { turns: [writing], state: 'asking' });
+  assert.strictEqual(BT.isAsking(grok, asking), true);
+  assert.strictEqual(BT.isBusy(grok, asking), false); // it has no stop button then
+  assert.strictEqual(BT.isAsking(grok, page('grok', { turns: [{ ...writing, asked: true }], state: 'answering' })), false);
 });
 
 test('hidden copies do not count', () => {

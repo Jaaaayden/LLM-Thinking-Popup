@@ -89,18 +89,46 @@ for (const [id, site] of Object.entries(sites)) {
   });
 }
 
-test('Claude: a question card pauses in the middle of a reply, a choice goes on', async () => {
-  for (const kind of ['question', 'permission']) {
-    const page = await t.openChat(sites.claude.url);
+test('a question card pauses in the middle of a reply, a choice goes on', async () => {
+  for (const [id, kind] of [['claude', 'question'], ['claude', 'permission'], ['grok', 'question']]) {
+    const page = await t.openChat(sites[id].url);
     await t.send(page);
     const card = await t.card(page);
     await card.locator('[data-square=a1]').click();
     await page.evaluate((k) => chat.ask(k), kind);
     await t.says(page, 'Question for you|Your puzzle is paused');
     await page.locator('[role=option], [data-approval-prompt] button').first().click();
-    await t.says(page, 'BrainTease|Claude is answering');
+    await t.says(page, `BrainTease|${NAMES[id]} is answering`);
     await page.close();
   }
+});
+
+test('Esc closes the card and never reaches the site, where it could stop the answer', async () => {
+  const page = await t.openChat(sites.perplexity.url);
+  await t.send(page);
+  await t.card(page);
+  const keys = () => page.evaluate(() => window.keysSeen.filter((k) => k.startsWith('Escape')));
+  // With the focus on the page, outside the message box.
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press('Escape');
+  await t.closed(page);
+  assert.deepStrictEqual(await keys(), []);
+
+  // Held down in the card: the page gets the focus back, but not the key.
+  await page.evaluate(() => chat.finish());
+  await page.waitForTimeout(1000);
+  await t.send(page);
+  await t.card(page).then((c) => c.locator('.status').click());
+  await page.keyboard.down('Escape');
+  await t.closed(page);
+  await page.keyboard.down('Escape'); // repeats
+  await page.keyboard.up('Escape');
+  assert.deepStrictEqual(await keys(), []);
+  assert.strictEqual(await page.evaluate(() => state), 'answering');
+  // The next one is the site's again.
+  await page.keyboard.press('Escape');
+  assert.deepStrictEqual(await keys(), ['Escape', 'Escape up']);
+  await page.close();
 });
 
 test('a question while the card is closed: nothing opens until the AI goes on', async () => {

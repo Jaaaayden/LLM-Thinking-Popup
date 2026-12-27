@@ -74,15 +74,19 @@ async function start({ lichess = DAILY, colorScheme = 'light', csp, reducedMotio
   }
   const header = async (page) => {
     const at = page.locator('#braintease-card');
-    return `${await at.locator('.title').textContent()}|${await at.locator('.note').textContent()}`;
+    if (!await at.count()) return 'no card';
+    return at.evaluate((host) => ['.title', '.note'].map((s) => host.shadowRoot.querySelector(s).textContent).join('|'));
   };
   // Waits until the header reads like this, e.g. 'Answer ready|Closing'.
   async function says(page, text, timeout = 5000) {
     const until = Date.now() + timeout;
+    const seen = [];
     for (;;) {
-      const now = await header(page).catch(() => 'no card');
+      // A crashed page must not look like a closed card.
+      const now = await header(page).catch((e) => `(${e.message.split('\n')[0]})`);
       if (now === text) return;
-      if (Date.now() > until) throw new Error(`The card says "${now}", not "${text}"`);
+      if (seen.at(-1) !== now) seen.push(now);
+      if (Date.now() > until) throw new Error(`The card never said "${text}", but: ${seen.join(' > ')}`);
       await page.waitForTimeout(50);
     }
   }
@@ -95,8 +99,8 @@ async function start({ lichess = DAILY, colorScheme = 'light', csp, reducedMotio
     while (!find()) await page.waitForTimeout(20);
     const frame = find();
     await frame.locator('#root > *').first().waitFor({ state: 'attached' });
-    // A click aimed at a card that is still growing can miss it.
-    await page.locator('#braintease-card').evaluate((host) => Promise.allSettled(host.getAnimations().map((a) => a.finished)));
+    // A click while the card is still flying in can miss it.
+    await page.waitForFunction(() => !document.getElementById('braintease-card')?.getAnimations().length);
     return frame;
   }
 

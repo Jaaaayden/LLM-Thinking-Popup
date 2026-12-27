@@ -117,7 +117,7 @@
         this.sendWait();
       });
       addEventListener('resize', () => { if (this.host) this.place(); });
-      addEventListener('keydown', (e) => this.onPageKey(e), true);
+      BT.escGuard.wants = () => this.takesEsc();
     }
 
     get isOpen() { return !!this.host; }
@@ -236,7 +236,10 @@
 
     onMessage({ type, url, unit }) {
       if (!this.host) return;
-      if (type === 'close') this.close();
+      if (type === 'close') { // Esc in the frame, maybe still held down
+        BT.escGuard.arm();
+        this.close();
+      }
       if (type === 'stage') this.setStage(url);
       if (type === 'opened') { this.unit = unit || ''; this.finish.set('fresh'); }
       if (type === 'carryOn' && this.resumeVideo) this.playOn();
@@ -253,15 +256,15 @@
       this.player.load(allowed ? url : null);
     }
 
-    onPageKey(e) {
-      if (e.key !== 'Escape' || !this.host || e.isComposing) return;
+    // An Esc on the page, outside our frame: closes the card and says so.
+    takesEsc() {
+      if (!this.host) return false;
       // In the message box, Esc belongs to the site: it may stop the reply. The
       // full view hides that box, so there it always closes.
       const at = document.activeElement;
-      if (this.view !== 'full' && at && at !== this.host && at.matches('input, textarea, [contenteditable]')) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
+      if (this.view !== 'full' && at && at !== this.host && at.matches('input, textarea, [contenteditable]')) return false;
       this.close();
+      return true;
     }
 
     place(rect) {
