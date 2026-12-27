@@ -6,6 +6,8 @@ A corner card with something to do while an AI chat answers. Works on ChatGPT, C
 - **Chess**: 3,880 Lichess puzzles that work offline, plus the daily one
 - **Cards**: flashcards from your own notes, such as `Capital of Peru :: Lima`
 - **Sudoku**: 4x4 grids made on the spot
+- **Meander**: draw one path that passes the numbers in order and fills every cell
+- **Parcels**: cut the map into rectangles, one around each clue
 - **Video**: your own YouTube links and playlists
 - **Feed window**: opens YouTube Shorts or Instagram Reels, signed in as you, in a small window (off by default)
 
@@ -38,6 +40,7 @@ The end-to-end tests need Playwright's full Chromium: `npx playwright-core insta
 | `src/content` | watches the chat page and owns the card's frame |
 | `src/card` | the page inside the card |
 | `src/activities` | one folder per activity; `registry.js` describes the interface |
+| `src/activities/levels` | what Meander and Parcels share; rules and choices in `docs/level-games.md` |
 | `data/puzzles.json` | made by `tools/build-puzzles.mjs` |
 
 ## Credits

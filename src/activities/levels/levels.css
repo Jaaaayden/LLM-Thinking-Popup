@@ -1,0 +1,20 @@
+/* What the level games share. */
+.levels { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--button); }
+.levels button { padding: 2px 10px; background: none; color: var(--soft); font-size: 12px; }
+.levels button[aria-pressed=true] { background: var(--bg); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px #0003; }
+.level-status { min-height: 38px; display: flex; align-items: center; font-weight: 500; }
+.level-status.good { font-weight: 600; }
+.level { width: min(100cqw, 100cqh); aspect-ratio: 1; display: block; overflow: visible; touch-action: none; user-select: none; cursor: pointer; border-radius: 10px; }
+.level text { font: 700 34px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.level * { transform-box: view-box; }
+
+:root { --tile: #eef0ec; --ink: #22302f; --mistake: #b3261e; --ring: #2f6fde; }
+@media (prefers-color-scheme: dark) {
+  :root { --tile: #2c3133; --ink: #eef3f2; --mistake: #ff9d94; --ring: #8ab4ff; }
+}
+@keyframes level-breathe { 50% { opacity: .35; } }
+@keyframes level-appear { from { opacity: 0; } }
+.level .ring { fill: none; stroke: var(--ring); stroke-width: 7; animation: level-breathe 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .level *, .level *::before { animation: none !important; transition: none !important; }
+}

@@ -1,0 +1,196 @@
+// Meander and Parcels, played with a real mouse and real keys.
+const { test, before, after, beforeEach, afterEach } = require('node:test');
+const assert = require('node:assert');
+const { start } = require('./browser');
+
+let t;
+let page;
+let card;
+before(async () => { t = await start(); });
+after(() => t.close());
+beforeEach(async () => {
+  await t.inExtension(async () => {
+    await chrome.storage.local.clear();
+    await chrome.storage.sync.clear();
+  });
+});
+afterEach(async () => {
+  assert.deepStrictEqual(page.warnings.filter((w) => w.startsWith('error')), []);
+  await page.close();
+});
+
+async function open(activity) {
+  await t.settings({ startDelay: 0, activity });
+  page = await t.openChat();
+  await page.click('#send');
+  card = await t.card(page);
+  await card.locator('.level').waitFor();
+}
+// The board as saved: { level, drawn, hints, ... }.
+async function saved(game) {
+  await page.waitForTimeout(100);
+  const store = (await t.stored('resume'))[game];
+  return store.boards[store.difficulty];
+}
+async function middle(size, cell) {
+  const { x, y, width } = await card.locator('.level').boundingBox();
+  const step = width / size;
+  return [x + (cell % size + 0.5) * step, y + (Math.floor(cell / size) + 0.5) * step];
+}
+async function drag(size, cells, steps = 4) {
+  await page.mouse.move(...await middle(size, cells[0]));
+  await page.mouse.down();
+  for (const cell of cells.slice(1)) await page.mouse.move(...await middle(size, cell), { steps });
+  await page.mouse.up();
+}
+const press = async (...keys) => { for (const key of keys) await page.keyboard.press(key); };
+const arrow = (size, from, to) => ({ 1: 'ArrowRight', [-1]: 'ArrowLeft', [size]: 'ArrowDown', [-size]: 'ArrowUp' })[to - from];
+const corners = (size, [left, top, w, h]) => [top * size + left, (top + h - 1) * size + left + w - 1];
+
+test('meander: drag, drag back, undo, and solve with one long stroke', async () => {
+  await open('meander');
+  const { level: { size, path } } = await saved('meander');
+  await drag(size, path.slice(0, 7));
+  assert.deepStrictEqual((await saved('meander')).drawn, path.slice(0, 7));
+  await drag(size, path.slice(3, 7).reverse()); // back along the path: erases
+  assert.deepStrictEqual((await saved('meander')).drawn, path.slice(0, 4));
+  await card.getByRole('button', { name: 'Undo' }).click(); // the whole stroke at once
+  assert.deepStrictEqual((await saved('meander')).drawn, path.slice(0, 7));
+  await page.mouse.click(...await middle(size, path[2])); // a tap on the path goes back too
+  assert.deepStrictEqual((await saved('meander')).drawn, path.slice(0, 3));
+  await card.getByRole('button', { name: 'Clear' }).click();
+  assert.deepStrictEqual((await saved('meander')).drawn, [path[0]]);
+
+  await drag(size, [...path, ...path.slice(0, -1).reverse()], 1); // fast: one mouse event per cell, and on after the end
+  await page.mouse.click(...await middle(size, path[3]));
+  assert.match(await card.locator('.status').textContent(), /^Solved in/);
+  const stats = await t.stored('statsV2');
+  assert.deepStrictEqual([stats.solved, stats.streak], [1, 1]);
+  await card.getByText('Next level').click();
+  const next = await saved('meander');
+  assert.notDeepStrictEqual(next.level.path, path);
+  assert.deepStrictEqual(next.drawn, [next.level.path[0]]);
+});
+
+test('meander: a fence and a number out of turn stop the path', async () => {
+  await open('meander');
+  // 0 1 2 / 3 4 5 / 6 7 8 with a fence between 0 and 3; 3 is at the bottom left.
+  const level = { size: 3, stones: [0, 2, 6, 8], walls: [[0, 3]], path: [0, 1, 2, 5, 4, 3, 6, 7, 8] };
+  await page.locator('#braintease-card .close').click();
+  await page.waitForTimeout(300);
+  await t.inExtension(async (l) => {
+    const { resume } = await chrome.storage.local.get(['resume']);
+    resume.meander.boards.easy = { level: l, drawn: [0], undo: [], hints: 0, elapsed: 0 };
+    await chrome.storage.local.set({ resume });
+  }, level);
+  await page.evaluate(() => window.endReply());
+  await page.waitForTimeout(1200);
+  await page.click('#send');
+  card = await t.card(page);
+  await card.locator('.wall').waitFor();
+  await drag(3, [0, 3]);
+  assert.deepStrictEqual((await saved('meander')).drawn, [0]);
+  assert.strictEqual(await card.locator('.status').textContent(), 'A fence is in the way');
+  await drag(3, [0, 1, 4, 3, 6]);
+  assert.deepStrictEqual((await saved('meander')).drawn, [0, 1, 4, 3]);
+  assert.strictEqual(await card.locator('.status').textContent(), '2 comes before 3');
+
+  await card.getByRole('button', { name: 'Hint' }).click(); // it went wrong at 4
+  assert.deepStrictEqual((await saved('meander')).drawn, [0, 1]);
+  assert.strictEqual(await card.locator('.cross').count(), 1);
+  assert.strictEqual(await card.locator('.ring').count(), 1);
+  await press('u');
+  assert.deepStrictEqual((await saved('meander')).drawn, [0, 1, 4, 3]);
+});
+
+test('meander: solved with the keyboard, after closing the card halfway', async () => {
+  await open('meander');
+  const { level: { size, path } } = await saved('meander');
+  const keys = path.slice(1).map((cell, i) => arrow(size, path[i], cell));
+  await card.locator('.level').focus();
+  await press(...keys.slice(0, 10));
+  const back = { ArrowUp: 'ArrowDown', ArrowDown: 'ArrowUp', ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft' };
+  await press(back[keys[9]]); // the way it came: one cell back
+  assert.deepStrictEqual((await saved('meander')).drawn, path.slice(0, 10));
+  await press(keys[9]);
+
+  await page.locator('#braintease-card .close').click();
+  await page.evaluate(() => window.endReply());
+  await page.waitForTimeout(1200);
+  await page.click('#send');
+  card = await t.card(page);
+  await card.getByText('Where you left off').waitFor();
+  const again = await saved('meander');
+  assert.deepStrictEqual([again.level.path, again.drawn], [path, path.slice(0, 11)]);
+  await card.locator('.level').focus();
+  await press(...keys.slice(10));
+  await card.getByText(/^Solved in/).waitFor();
+  await press('Enter');
+  await card.getByText(/^Draw one path/).waitFor();
+});
+
+test('parcels: drag, take away, refuse, and solve', async () => {
+  await open('parcels');
+  const { level } = await saved('parcels');
+  const { size, parcels } = level;
+  await drag(size, corners(size, parcels[0]));
+  assert.deepStrictEqual((await saved('parcels')).drawn, [parcels[0]]);
+  await page.mouse.click(...await middle(size, corners(size, parcels[0])[0]));
+  assert.deepStrictEqual((await saved('parcels')).drawn, []);
+  await drag(size, [0, size * size - 1]);
+  assert.strictEqual(await card.locator('.status').textContent(), 'More than one clue in it');
+  assert.deepStrictEqual((await saved('parcels')).drawn, []);
+  await press('u');
+  assert.deepStrictEqual((await saved('parcels')).drawn, [parcels[0]]);
+
+  // From the other corner, and by two taps.
+  await drag(size, corners(size, parcels[1]).reverse());
+  for (const cell of corners(size, parcels[2])) await page.mouse.click(...await middle(size, cell));
+  assert.deepStrictEqual((await saved('parcels')).drawn, parcels.slice(0, 3));
+  for (const rect of parcels.slice(3)) await drag(size, corners(size, rect));
+  await card.getByText(/^Solved in/).waitFor();
+  assert.strictEqual((await t.stored('statsV2')).solved, 1);
+});
+
+test('parcels: solved with the keyboard and one hint', async () => {
+  await open('parcels');
+  const { level: { size, clues, parcels } } = await saved('parcels');
+  await card.getByRole('button', { name: 'Hint' }).click();
+  assert.strictEqual(await card.locator('.ring').count(), 1);
+  let at = clues[0].cell;
+  const go = async (to) => {
+    const dx = to % size - at % size;
+    const dy = Math.floor(to / size) - Math.floor(at / size);
+    await press(...Array(Math.abs(dx)).fill(dx > 0 ? 'ArrowRight' : 'ArrowLeft'), ...Array(Math.abs(dy)).fill(dy > 0 ? 'ArrowDown' : 'ArrowUp'));
+    at = to;
+  };
+  for (const rect of parcels) {
+    const [from, to] = corners(size, rect);
+    await go(from);
+    await press('Enter');
+    await go(to);
+    await press('Enter');
+  }
+  await card.getByText(/^Solved in .* with 1 hint!$/).waitFor();
+});
+
+test('each difficulty keeps its own board, and the next level is there at once', async () => {
+  await open('parcels');
+  const { level: easy } = await saved('parcels');
+  await drag(easy.size, corners(easy.size, easy.parcels[0]));
+  await card.getByRole('button', { name: 'Hard' }).click();
+  await card.locator('.level').waitFor();
+  assert.strictEqual((await saved('parcels')).level.difficulty, 'hard');
+  await card.getByRole('button', { name: 'Easy' }).click();
+  assert.deepStrictEqual((await saved('parcels')).drawn, [easy.parcels[0]]);
+  await card.getByRole('button', { name: 'Hard' }).click();
+  await page.waitForTimeout(1500); // the next one is made meanwhile
+  assert.ok((await t.stored('resume')).parcels.ahead.hard);
+  const ms = await card.evaluate(async () => {
+    const start = performance.now();
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Skip').click();
+    while (!document.querySelector('.level')) await new Promise(requestAnimationFrame);
+    return performance.now() - start;
+  });
+  assert.ok(ms < 100, `${ms} ms`);
+});
