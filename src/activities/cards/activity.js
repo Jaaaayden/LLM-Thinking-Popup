@@ -56,6 +56,7 @@
       const plan = BT.schedule.plan(cards, schedule, Date.now());
       card = plan.card;
       shown = resting = false;
+      if (!card) ctx.nothing();
       if (!cards.length) {
         return root.replaceChildren(el('div', { class: 'empty' },
           el('p', {}, 'Learn your own cards, from Quizlet, Anki or notes such as “Capital of Peru :: Lima”.'),

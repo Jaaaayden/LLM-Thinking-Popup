@@ -24,6 +24,7 @@
     paused: false,
     touched: () => send({ type: 'touched' }),
     started: () => send({ type: 'started' }),
+    nothing: () => send({ type: 'nothing' }),
     stage: (url) => send({ type: 'stage', url }),
     finished() {
       BT.stats.update((s) => BT.stats.touchDay(s, new Date()));
@@ -31,13 +32,14 @@
     }
   };
 
-  async function open(id) {
+  // chosen: picked by hand, so it counts as begun.
+  async function open(id, chosen = false) {
     const activity = BT.activities.find((a) => a.id === id) || BT.activities[0];
     const mount = ++mounts;
     current?.unmount();
     current = null;
     ctx.stage(null);
-    send({ type: 'opened', unit: activity.unit });
+    send({ type: 'opened', unit: activity.unit, chosen });
     root.replaceChildren();
     for (const tab of tabs.children) tab.setAttribute('aria-selected', String(tab.dataset.id === activity.id));
     // Bound to this activity: one that is replaced may still save on its way out.
@@ -72,7 +74,7 @@
       'data-id': id,
       onclick() {
         BT.settings.save({ activity: id });
-        open(id);
+        open(id, true);
       }
     }, label));
   }

@@ -234,14 +234,15 @@
       try { this.port?.postMessage(message); } catch { /* the extension was reloaded */ }
     }
 
-    onMessage({ type, url, unit }) {
+    onMessage({ type, url, unit, chosen }) {
       if (!this.host) return;
       if (type === 'close') { // Esc in the frame, maybe still held down
         BT.escGuard.arm();
         this.close();
       }
       if (type === 'stage') this.setStage(url);
-      if (type === 'opened') { this.unit = unit || ''; this.finish.set('fresh'); }
+      if (type === 'opened') { this.unit = unit || ''; this.finish.set(chosen ? 'started' : 'fresh'); }
+      if (type === 'nothing') this.finish.set('fresh');
       if (type === 'carryOn' && this.resumeVideo) this.playOn();
       if (['touched', 'started', 'finished', 'noticed'].includes(type)) this.finish[type]();
     }

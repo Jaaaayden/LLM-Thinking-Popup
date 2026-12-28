@@ -216,6 +216,26 @@ test('cards: with the answer ready, the card at hand is the last one', async () 
   await page.close();
 });
 
+test('another activity picked with the answer ready: named in the header, and the card waits for it', async () => {
+  const page = await t.openChat(sites.claude.url);
+  await t.send(page);
+  const card = await t.card(page);
+  await card.locator('[data-square=a1]').click();
+  await finish(page);
+  await t.says(page, 'Answer ready|Closes after this puzzle');
+  for (const [id, unit] of [['sudoku', 'sudoku'], ['meander', 'level'], ['chess', 'puzzle'], ['sudoku', 'sudoku']]) {
+    await card.locator(`#tabs [data-id=${id}]`).click();
+    await t.says(page, `Answer ready|Closes after this ${unit}`);
+  }
+  await page.waitForTimeout(3000);
+  assert.strictEqual(await count(page), 1, 'it does not close on the one just picked');
+  // No cards to learn: nothing to wait for.
+  await card.locator('#tabs [data-id=cards]').click();
+  await t.says(page, 'Answer ready|Closing');
+  await t.closed(page);
+  await page.close();
+});
+
 test('full screen and back: same puzzle, same stage, always a way out', async () => {
   const page = await t.openChat(sites.claude.url);
   await t.send(page);

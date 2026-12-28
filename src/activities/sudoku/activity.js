@@ -99,5 +99,5 @@
     };
   }
 
-  BT.activities.push({ id: 'sudoku', label: 'Sudoku', unit: 'puzzle', mount });
+  BT.activities.push({ id: 'sudoku', label: 'Sudoku', unit: 'sudoku', mount });
 })(globalThis.BrainTease);

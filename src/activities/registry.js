@@ -9,7 +9,7 @@
 //           card already covers root and takes no keys. onResume undoes it
 //   onPlayer the video shown with ctx.stage is now 'playing', 'paused', 'ended',
 //           'dead' (removed or not embeddable) or 'failed'
-// unit names one of them in "Closes after this puzzle": puzzle, card, video...
+// unit names one of them in "Closes after this puzzle": puzzle, sudoku, card, video...
 // ctx = { settings, sounds, answerReady, paused,
 //   save(state)   keep state for the next wait; null forgets it
 //   touched()     the user is busy with this, so do not close it. The card says
@@ -19,6 +19,7 @@
 //                 on to the next one: show it and offer a button for it
 //   started()     another one was begun on purpose (that button), or something
 //                 began that needs no click, such as a video: do not close
+//   nothing()     there is nothing to do here, e.g. no card is due: do not wait
 //   stage(url)    show a YouTube embed above the activity; null hides it }
 (function (BT) {
   BT.activities = [];
