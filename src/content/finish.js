@@ -68,12 +68,13 @@
   }
 
   // -> { tone, title, note }
-  function cardMessage({ stage, left, closing, closes, unit, site }) {
+  function cardMessage({ stage, asking, closing, closes, unit, site }) {
+    if (asking) return { tone: 'close', title: 'Close it?', note: 'Esc again closes' };
     if (stage === 'question') return { tone: 'ask', title: 'Question for you', note: unit ? `Your ${unit} is paused` : 'Paused' };
     if (stage === 'answering') return { tone: '', title: 'BrainTease', note: `${site} is answering` };
-    if (stage === 'ready' || left) {
+    if (stage === 'ready') {
       const note = !closes ? 'Stays open' : closing ? 'Closing' : `Closes after this ${unit || 'one'}`;
-      return { tone: left ? 'left' : 'ready', title: left ? 'You left that chat' : 'Answer ready', note };
+      return { tone: 'ready', title: 'Answer ready', note };
     }
     return { tone: '', title: 'BrainTease', note: '' };
   }

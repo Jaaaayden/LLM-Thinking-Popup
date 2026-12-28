@@ -2,6 +2,7 @@
   const { el } = BT;
   const $ = (id) => document.getElementById(id);
   const settings = await BT.settings.load();
+  const STEP_NAMES = { easy: 'Easy', easy2: 'Easy +', medium: 'Medium', medium2: 'Medium +', hard: 'Hard', hard2: 'Hard +' };
 
   // Every control with data-setting reads and writes that setting.
   function set(name, value) {
@@ -12,18 +13,57 @@
   for (const control of document.querySelectorAll('[data-setting]')) {
     const name = control.dataset.setting;
     if (control.type === 'checkbox') control.checked = settings[name];
-    else if (control.type === 'radio') control.checked = Number(control.value) === settings[name];
+    else if (control.type === 'radio') control.checked = control.value === String(settings[name]);
     else control.value = settings[name];
-    control.oninput = () => set(name,
-      control.type === 'checkbox' ? control.checked : control.type === 'radio' ? Number(control.value) : control.value);
+    const number = typeof settings[name] === 'number';
+    control.oninput = () => {
+      if (name === 'activity') chrome.storage.local.set({ activityPicked: Date.now() }); // also in chats that had another
+      if (name.startsWith('base')) BT.ramp.reset(name.slice(4).toLowerCase()).then(drawSteps);
+      set(name, control.type === 'checkbox' ? control.checked : number ? Number(control.value) : control.value);
+    };
   }
   function draw() {
-    for (const part of document.querySelectorAll('[data-for]')) part.hidden = part.dataset.for !== settings.activity;
+    drawSteps();
+    for (const part of document.querySelectorAll('[data-for]')) part.hidden = !part.dataset.for.split(' ').includes(settings.activity);
     for (const part of document.querySelectorAll('[data-not-for]')) part.hidden = part.dataset.notFor === settings.activity;
     $('delayHint').textContent = settings.startDelay
       ? `Skips quick replies, such as one done in ${settings.startDelay - 1} s.` : 'Shows for every reply, even a quick one.';
   }
   draw();
+
+  // Tabs. The popup opens on the one it was closed on.
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  function show(id, slide = true) {
+    for (const tab of tabs) {
+      const on = tab.id === `tab-${id}`;
+      tab.ariaSelected = String(on);
+      tab.tabIndex = on ? 0 : -1;
+      $(tab.id.slice(4)).hidden = !on;
+      if (on) Object.assign($('thumb').style, { width: `${tab.offsetWidth}px`, translate: `${tab.offsetLeft}px 0`, transition: slide ? '' : 'none' });
+    }
+    try { localStorage.popupTab = id; } catch { /* only a convenience */ }
+  }
+  tabs.forEach((tab, i) => {
+    tab.onclick = () => show(tab.id.slice(4));
+    tab.onkeydown = (e) => {
+      const to = tabs[i + ({ ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0)];
+      if (to && to !== tab) { to.focus(); to.click(); }
+    };
+  });
+  show(tabs.some((tab) => tab.id === `tab-${localStorage.popupTab}`) ? localStorage.popupTab : 'general', false);
+  $('toLevels').onclick = () => show('levels');
+
+  // What the streak has made of each base.
+  async function drawSteps() {
+    for (const at of document.querySelectorAll('.now')) {
+      const { game } = at.dataset;
+      const base = settings[`base${game[0].toUpperCase()}${game.slice(1)}`];
+      const { step, raised } = BT.ramp.step(game, base, await BT.ramp.load(game), settings.harder);
+      at.textContent = raised ? `Now at ${STEP_NAMES[step]}, from your last ones` : '';
+    }
+    $('howHard').textContent = settings.activity === 'chess' ? 'Puzzles near your level'
+      : BT.ramp.BASES[settings[`base${settings.activity[0].toUpperCase()}${settings.activity.slice(1)}`]] || '';
+  }
 
   $('sites').append(...BT.adapters.map(({ id, name }) => el('label', {}, el('input', {
     type: 'checkbox',
@@ -54,11 +94,15 @@
     $('solved').textContent = stats.solved;
     $('average').textContent = stats.solved ? BT.seconds(BT.stats.average(stats)) : '–';
     $('best').textContent = stats.best;
+    const run = await BT.run.load();
+    $('run').textContent = run.streak;
+    $('bestRun').textContent = run.best;
   }
   drawStats();
   $('reset').onclick = async () => {
     if ($('reset').textContent === 'Reset stats') { $('reset').textContent = 'Press again to reset'; return; }
     await BT.stats.reset();
+    await chrome.storage.local.remove([BT.run.KEY]);
     $('reset').textContent = 'Reset stats';
     drawStats();
   };

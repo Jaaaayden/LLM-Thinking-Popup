@@ -21,6 +21,15 @@ afterEach(async () => {
 
 // Asks something. The helper comes with the pause and finish hooks.
 const send = () => (t.send ? t.send(page) : page.click('#send'));
+const base = async (step) => {
+  await card.locator('select.base').selectOption(step);
+  for (let i = 0; i < 100; i++) {
+    const { meander, parcels } = (await t.place()).states;
+    const store = meander || parcels;
+    if (store.step === step && store.boards[step]) return;
+    await page.waitForTimeout(50);
+  }
+};
 const settled = () => page.waitForTimeout(400); // the card has finished opening
 async function open(activity) {
   await t.settings({ startDelay: 0, activity });
@@ -33,8 +42,8 @@ async function open(activity) {
 // The board as saved: { level, drawn, hints, ... }.
 async function saved(game) {
   await page.waitForTimeout(100);
-  const store = (await t.stored('resume'))[game];
-  return store.boards[store.difficulty];
+  const store = await t.saved(game);
+  return store.boards[store.step];
 }
 async function middle(size, cell) {
   const { x, y, width } = await card.locator('.level-board').boundingBox();
@@ -76,8 +85,7 @@ test('meander: drag, drag back, undo, and solve with one long stroke', async () 
   assert.deepStrictEqual(next.drawn, [next.level.path[0]]);
   await drag(next.level.size, next.level.path.slice(0, 5)); // a new board takes strokes too
   assert.deepStrictEqual((await saved('meander')).drawn, next.level.path.slice(0, 5));
-  await card.getByRole('button', { name: 'Medium' }).click();
-  await card.locator('[data-level=medium][aria-pressed=true]').waitFor();
+  await base('medium');
   const medium = await saved('meander');
   await drag(medium.level.size, medium.level.path.slice(0, 9));
   assert.deepStrictEqual((await saved('meander')).drawn, medium.level.path.slice(0, 9));
@@ -101,12 +109,14 @@ test('meander: a fence and a number out of turn stop the path', async () => {
   await open('meander');
   // 0 1 2 / 3 4 5 / 6 7 8 with a fence between 0 and 3; 3 is at the bottom left.
   const level = { size: 3, stones: [0, 2, 6, 8], walls: [[0, 3]], path: [0, 1, 2, 5, 4, 3, 6, 7, 8] };
-  await page.locator('#braintease-card .close').click();
+  await t.shut(page);
   await page.waitForTimeout(300);
   await t.inExtension(async (l) => {
-    const { resume } = await chrome.storage.local.get(['resume']);
-    resume.meander.boards.easy = { level: l, drawn: [0], undo: [], hints: 0, elapsed: 0 };
-    await chrome.storage.local.set({ resume });
+    const { places } = await chrome.storage.local.get(['places']);
+    const key = `place:${places.at(-1)[0]}`;
+    const { [key]: place } = await chrome.storage.local.get([key]);
+    place.states.meander.boards.easy = { level: l, drawn: [0], undo: [], hints: 0, elapsed: 0 };
+    await chrome.storage.local.set({ [key]: place });
   }, level);
   await page.evaluate(() => window.endReply());
   await page.waitForTimeout(1200);
@@ -140,7 +150,7 @@ test('meander: solved with the keyboard, after closing the card halfway', async 
   assert.deepStrictEqual((await saved('meander')).drawn, path.slice(0, 10));
   await press(keys[9]);
 
-  await page.locator('#braintease-card .close').click();
+  await t.shut(page);
   await page.evaluate(() => window.endReply());
   await page.waitForTimeout(1200);
   await send();
@@ -204,13 +214,13 @@ test('each difficulty keeps its own board, and the next level is there at once',
   await open('parcels');
   const { level: easy } = await saved('parcels');
   await drag(easy.size, corners(easy.size, easy.parcels[0]));
-  await card.getByRole('button', { name: 'Hard' }).click();
+  await base('hard');
   await card.locator('.level-board').waitFor();
   assert.strictEqual((await saved('parcels')).level.difficulty, 'hard');
-  await card.getByRole('button', { name: 'Easy' }).click();
+  await base('easy');
   assert.deepStrictEqual((await saved('parcels')).drawn, [easy.parcels[0]]);
-  await card.getByRole('button', { name: 'Hard' }).click();
-  for (let i = 0; i < 50 && !(await t.stored('resume')).parcels.ahead.hard; i++) await page.waitForTimeout(100); // made meanwhile
+  await base('hard');
+  for (let i = 0; i < 50 && !(await t.stored('shared:parcels')).ahead.hard; i++) await page.waitForTimeout(100); // made meanwhile
   const ms = await card.evaluate(async () => {
     const start = performance.now();
     [...document.querySelectorAll('button')].find((b) => b.textContent === 'Skip').click();

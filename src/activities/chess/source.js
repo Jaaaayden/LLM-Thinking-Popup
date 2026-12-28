@@ -21,10 +21,11 @@
   let bundle = null;
   const loadBundle = () => (bundle ||= fetch(chrome.runtime.getURL('data/puzzles.json')).then((r) => r.json()));
 
-  async function bundled(difficulty) {
+  async function bundled(difficulty, harder) {
     const rows = await loadBundle();
     return changeHistory(async (before) => {
-      const want = { target: BT.level.target(await BT.level.load()), band: difficulty };
+      const lift = harder ? BT.ramp.chess((await BT.run.load()).streak) : 0;
+      const want = { target: BT.level.target(await BT.level.load()) + lift, band: difficulty, lift };
       const { row, again } = BT.choose.choose(rows, before, want, Date.now());
       const [id, fen, moves, rating, theme] = row;
       return {
@@ -51,13 +52,13 @@
   BT.puzzles = {
     // Never waits for the network. The daily puzzle is fetched on the side and
     // comes next once it is here.
-    async next({ puzzleDifficulty, daily }) {
+    async next({ puzzleDifficulty, daily, harder }) {
       if (daily) {
         const cached = await read(DAILY_KEY);
         if (cached?.day !== today()) refreshDaily();
         else if (cached.puzzle.id !== await read(DONE_KEY)) return cached.puzzle;
       }
-      return bundled(puzzleDifficulty);
+      return bundled(puzzleDifficulty, harder);
     },
     // The first mistake or hint, or a solution without one. Moves the level,
     // except for a puzzle seen before, and brings a failed one back later.

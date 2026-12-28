@@ -20,8 +20,8 @@ const BOARD = '.board, .sudoku, .level-board';
 for (const [width, height, least] of [[360, 520, 270], [430, 480, 230], [280, 360, 120]]) {
   test(`card of ${width} by ${height}: rows are one line, nothing sticks out, the board gets the room`, async () => {
     await t.store({ cardPlace: { edgeX: 'right', x: 16, edgeY: 'bottom', y: 60, width, height } });
-    await t.store({ resume: { sudoku: { given: GRID, grid: GRID, elapsed: 0 } } });
-    const page = await t.openChat();
+    await t.seed('chatgpt/one', { sudoku: { given: GRID, grid: GRID, step: 'easy', elapsed: 0 } });
+    const page = await t.openChat('https://chatgpt.com/c/one');
     await t.send(page);
     const card = await t.card(page);
     for (const id of ['chess', 'cards', 'sudoku', 'meander', 'parcels', 'video']) {

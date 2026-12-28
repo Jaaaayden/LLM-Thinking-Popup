@@ -12,7 +12,8 @@ async function popup(chat) {
   const url = await t.inExtension(() => location.href);
   const page = await t.context.newPage();
   await page.goto(url);
-  await page.locator('#sites input').first().waitFor();
+  await page.locator('#sites input').first().waitFor({ state: 'attached' });
+  await page.getByRole('tab', { name: 'General' }).click(); // it opens on the last one used
   await chat?.bringToFront();
   return page;
 }
@@ -20,7 +21,7 @@ async function popup(chat) {
 test('settings are saved, and the page follows at once', async () => {
   const chat = await t.openChat('https://claude.ai/new');
   const p = await popup();
-  assert.deepStrictEqual(await p.locator('[data-for]:visible').evaluateAll((l) => l.map((e) => e.dataset.for)), ['chess']);
+  assert.deepStrictEqual(await p.locator('[data-for]:visible').evaluateAll((l) => l.map((e) => e.dataset.for)), ['chess sudoku meander parcels']);
   await p.getByLabel('Right away').check();
   await p.locator('[data-setting=activity]').selectOption('sudoku');
   await p.getByLabel('Grok').uncheck();
@@ -96,4 +97,58 @@ test('Open now shows the card without a reply; elsewhere it says why not', async
   await p.click('#open');
   await p.getByText(/^Works on ChatGPT/).waitFor();
   await p.close();
+});
+
+test('Difficulty: the base for each game, chess on its own, and what the streak makes of it', async () => {
+  await t.inExtension(async () => {
+    await chrome.storage.sync.clear();
+    await chrome.storage.sync.set({ startDelay: 0, activity: 'sudoku' });
+    await chrome.storage.local.set({ form: { sudoku: { lift: 1.2, at: Date.now(), usual: {} } } });
+  });
+  const p = await popup();
+  await p.getByText('Easy', { exact: true }).first().waitFor();
+  await p.locator('#toLevels').click();
+  assert.strictEqual(await p.getByRole('tab', { name: 'Difficulty' }).getAttribute('aria-selected'), 'true');
+  assert.strictEqual(await p.locator('#general').isVisible(), false);
+  await p.locator('#account input').waitFor();
+  await p.getByText('Now at Easy +, from your last ones').waitFor();
+  await p.getByLabel('Harder on a streak').uncheck();
+  await p.getByText('Now at Easy +').waitFor({ state: 'hidden' });
+  await p.getByLabel('Harder on a streak').check();
+  await p.locator('[name=baseSudoku][value=hard]').check();
+  await p.getByText('Now at').first().waitFor({ state: 'hidden' }); // starts at the new base
+  const chat = await t.openChat('https://claude.ai/new');
+  await t.send(chat);
+  const card = await t.card(chat);
+  await card.getByText('Rows, columns, blocks: 1 to 6').waitFor();
+  assert.strictEqual((await t.saved('sudoku')).step, 'hard');
+  assert.strictEqual(await card.locator('.raised').count(), 0);
+  // It opens where it was closed.
+  await p.reload();
+  await p.locator('#levels').waitFor();
+  await p.getByRole('tab', { name: 'General' }).click();
+  for (const tab of ['General', 'Difficulty', 'Stats']) {
+    await p.getByRole('tab', { name: tab }).click();
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${tab} scrolls sideways`);
+  }
+  await p.close(); await chat.close();
+});
+
+test('an activity picked in the popup is used in a chat that had another one', async () => {
+  await t.inExtension(async () => {
+    await chrome.storage.sync.clear();
+    await chrome.storage.sync.set({ startDelay: 0, activity: 'chess' });
+  });
+  const chat = await t.openChat('https://claude.ai/chat/one');
+  await t.send(chat);
+  await (await t.card(chat)).locator('.board').waitFor();
+  await chat.evaluate(() => chat.finish());
+  await t.closed(chat);
+  const p = await popup();
+  await p.locator('[data-setting=activity]').selectOption('meander');
+  await chat.bringToFront();
+  await chat.waitForTimeout(1000);
+  await t.send(chat);
+  await (await t.card(chat)).locator('.level-board').waitFor();
+  await p.close(); await chat.close();
 });

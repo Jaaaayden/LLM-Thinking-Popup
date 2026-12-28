@@ -7,13 +7,14 @@ const { JSDOM } = require('jsdom');
 const { window } = new JSDOM('<main></main>', { pretendToBeVisual: true });
 let now = 0;
 let made = [];
-let store;
+let store; // of this chat
+let shared = {}; // of all chats: { id, data }
 let stats = {};
 window.Element.prototype.setPointerCapture = () => {};
 Object.assign(globalThis, {
   document: window.document,
   matchMedia: () => ({ matches: true }),
-  chrome: { storage: { local: { get: async () => stats, set: async (v) => { stats = v; } } } },
+  chrome: { storage: { local: { get: async () => stats, set: async (v) => { stats = { ...stats, ...v }; } } } },
   Worker: class {
     postMessage({ game, difficulty, seed }) {
       const level = made.shift() || BT[game].generate(difficulty, seed);
@@ -22,7 +23,8 @@ Object.assign(globalThis, {
     terminate() { this.onmessage = null; }
   }
 });
-const BT = require('./helpers/load')('src/shared/active-clock.js', 'src/shared/dom.js', 'src/shared/stats.js', 'src/activities/registry.js',
+globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+const BT = require('./helpers/load')('src/shared/active-clock.js', 'src/shared/dom.js', 'src/shared/stats.js', 'src/shared/run.js', 'src/shared/ramp.js', 'src/activities/registry.js', 'src/activities/play.js',
   ...['levels/random', 'levels/frame', 'meander/puzzle', 'meander/draw', 'meander/activity', 'parcels/puzzle', 'parcels/draw', 'parcels/activity']
     .map((file) => `src/activities/${file}.js`));
 Date.now = () => now;
@@ -32,8 +34,9 @@ const root = document.querySelector('main');
 let finished;
 let calls;
 let open = [];
-const ctx = { sounds: { play() {} }, save: (s) => { store = JSON.parse(JSON.stringify(s)); }, finished: () => { finished++; calls.push('finished'); }, started: () => calls.push('started'), paused: false };
+const ctx = { settings: { baseMeander: 'easy', baseParcels: 'easy', harder: false }, get shared() { return shared.data; }, saveShared: (s) => { shared.data = JSON.parse(JSON.stringify(s)); }, sounds: { play() {} }, save: (s) => { store = JSON.parse(JSON.stringify(s)); }, finished: () => { finished++; calls.push('finished'); }, started: () => calls.push('started'), paused: false };
 async function mount(id, saved = null) {
+  if (shared.id !== id) shared = { id, data: null };
   root.replaceChildren();
   const activity = BT.activities.find((a) => a.id === id).mount(root, ctx, saved);
   await settle();
@@ -44,7 +47,7 @@ async function mount(id, saved = null) {
 const ARROWS = (n) => ({ 1: 'ArrowRight', [-1]: 'ArrowLeft', [n]: 'ArrowDown', [-n]: 'ArrowUp' });
 const keysFor = ({ size, path }) => path.slice(1).map((cell, i) => ARROWS(size)[cell - path[i]]);
 
-beforeEach(() => { now = 1e12; made = []; store = null; stats = {}; finished = 0; calls = []; ctx.paused = false; });
+beforeEach(() => { shared = {}; BT.settings = { save() {} }; ctx.settings.baseMeander = ctx.settings.baseParcels = 'easy'; now = 1e12; made = []; store = null; stats = {}; finished = 0; calls = []; ctx.paused = false; });
 // Even after a failure, or its clock would keep the run from ending.
 afterEach(() => { for (const activity of open.splice(0)) activity.unmount(); });
 
@@ -85,7 +88,7 @@ test('the clock stands still while the AI asks something', async () => {
   now += 3000;
   ctx.paused = true;
   activity.onPause();
-  assert.strictEqual(root.querySelector('[title="Time on this level"]').textContent, '3s'); // at once
+  assert.strictEqual(root.querySelector('.time').textContent, '3s'); // at once
   now += 60000;
   ctx.paused = false;
   activity.onResume();
@@ -96,15 +99,16 @@ test('the clock stands still while the AI asks something', async () => {
 
 test('a level that was played before is skipped', async () => {
   const [a, b, c] = ['a', 'b', 'c'].map((seed) => BT.meander.generate('easy', seed));
-  const ahead = { medium: a, hard: a }; // so that only easy ones are made
+  const ahead = { easy2: a, medium: a, hard: a }; // so that only easy ones are made
   made = [a, b, a, b, c];
-  const activity = await mount('meander', { format: 1, player: 'x', made: 0, difficulty: 'easy', boards: {}, ahead, seen: [] });
+  shared = { id: 'meander', data: { format: 2, player: 'x', made: 0, ahead, seen: [] } };
+  const activity = await mount('meander');
   assert.deepStrictEqual(store.boards.easy.level.stones, a.stones);
   activity.press(...keysFor(a), 'Enter');
   await settle();
   await settle();
   assert.deepStrictEqual(store.boards.easy.level.stones, b.stones);
-  assert.deepStrictEqual(store.ahead.easy.stones, c.stones);
+  assert.deepStrictEqual(shared.data.ahead.easy.stones, c.stones);
   activity.unmount();
 });
 
@@ -114,12 +118,50 @@ test('the card hears of an end, and of another level begun on purpose', async ()
   activity.press(...keysFor(store.boards.easy.level));
   await settle();
   assert.deepStrictEqual(calls, ['finished']); // it does not go on by itself
-  assert.strictEqual(root.querySelector('.pad').textContent, 'Next level');
+  assert.strictEqual(root.querySelector('.controls').textContent, 'Next level');
   activity.press('Enter');
   assert.deepStrictEqual(calls, ['finished', 'started']);
   await settle();
-  root.querySelector('[data-level=hard]').click();
+  const base = root.querySelector('select');
+  base.value = 'hard';
+  base.onchange();
   assert.deepStrictEqual(calls, ['finished', 'started', 'started']);
+  await settle();
+  assert.strictEqual(store.step, 'hard');
+});
+
+test('a level that was not begun follows a new base, a begun one stays', async () => {
+  let activity = await mount('meander');
+  activity.unmount();
+  ctx.settings.baseMeander = 'medium';
+  activity = await mount('meander', store);
+  assert.strictEqual(store.step, 'medium');
+  activity.press(...keysFor(store.boards.medium.level).slice(0, 3));
+  activity.unmount();
+  ctx.settings.baseMeander = 'hard';
+  activity = await mount('meander', store);
+  assert.strictEqual(store.step, 'medium');
+  activity.unmount();
+});
+
+test('quick clean solves raise the step, a hint lets it down, and the base stays', async () => {
+  ctx.settings.harder = true;
+  const activity = await mount('meander');
+  const steps = [store.step];
+  for (let i = 0; i < 5; i++) {
+    now += 5000;
+    if (i === 4) activity.press('h');
+    activity.press(...keysFor(store.boards[store.step].level).slice(store.boards[store.step].drawn.length - 1));
+    await settle();
+    activity.press('Enter');
+    await settle(); await settle();
+    steps.push(store.step);
+  }
+  assert.deepStrictEqual(steps, ['easy', 'easy', 'easy2', 'easy2', 'medium', 'easy2']);
+  assert.strictEqual(root.querySelector('select').value, 'easy');
+  assert.strictEqual(root.querySelector('.raised').textContent, '+1');
+  assert.strictEqual(stats.run.streak, 4); // the one with a hint adds nothing and costs nothing
+  ctx.settings.harder = false;
 });
 
 test('Esc drops a marked corner, and otherwise is left to the card', async () => {

@@ -26,9 +26,11 @@
     return { links: links.filter(Boolean), bad: lines.filter((_, i) => !links[i]) };
   }
 
-  function embedUrl({ video, list }) {
+  // from: seconds to start at
+  function embedUrl({ video, list }, from = 0) {
     const params = new URLSearchParams({ autoplay: 1, mute: 1, playsinline: 1, rel: 0, enablejsapi: 1 });
     if (list) params.set('list', list);
+    if (from > 0) params.set('start', Math.floor(from));
     return `https://www.youtube.com/embed/${video || 'videoseries'}?${params}`;
   }
 

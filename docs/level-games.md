@@ -21,7 +21,8 @@ Assumed, because no source says:
 ### Difficulty
 
 Effort is the number of positions to look through to rule out every wrong turn, leaving out turns that are lost at a
-glance (a cell cut off or with one way in). Easy 5-30, medium 70-250, hard 600-2,400. 6x6 is in all three.
+glance (a cell cut off or with one way in). Easy 5-30, medium 70-250, hard 600-2,400; two steps in between, 33-64 and
+270-560, are only used when a streak raises the difficulty. 6x6 is in all five.
 Looking through all of them without finding a second solution is also the proof that there is only one.
 
 ## Parcels: rules and choices

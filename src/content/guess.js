@@ -22,6 +22,9 @@
       this.told = false;
     }
 
+    // Another chat is on screen: what was sent does not count there.
+    reset() { this.box = this.sentAt = null; }
+
     // Call on Enter in the box, or on a click on any button near it.
     trySend(box) {
       if (this.off || !length(box)) return;

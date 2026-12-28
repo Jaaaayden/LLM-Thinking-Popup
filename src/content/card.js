@@ -6,6 +6,7 @@
 (function (BT) {
   const PLACE_KEY = 'cardPlace';
   const LOAD_MS = 4000; // a card without its activity by now says so
+  const ASK_MS = 5000; // Esc asks first; without an answer the card stays
   const SPRING = 'linear(0, 0.116, 0.34, 0.562, 0.738, 0.861, 0.938, 0.981, 1.002, 1.01, 1.011, 1.009, 1.007, 1.004, 1.003, 1.001, 1)';
 
   const CSS = `
@@ -15,7 +16,7 @@
       background: #fff; color: #1f2328; box-shadow: 0 10px 36px #00000038;
       font: 13px/1.35 system-ui, sans-serif;
       --line: #0000001a; --hover: #00000012; --soft: #656d76;
-      --ready-bg: #e6f4ea; --ready: #1a6b35; --ask-bg: #fff0cf; --ask: #7d4b00; --left-bg: #eef0f3;
+      --ready-bg: #e6f4ea; --ready: #1a6b35; --ask-bg: #fff0cf; --ask: #7d4b00; --close-bg: #eef0f3;
     }
     :host(.full) { border: 0; border-radius: 0; box-shadow: none; }
     header {
@@ -26,8 +27,8 @@
     :host(.full) header { height: 56px; padding: 0 16px; cursor: default; }
     /* One tint per stage, cross-faded. */
     .tint { position: absolute; inset: 0; opacity: 0; transition: opacity .25s; }
-    .tint.ready { background: var(--ready-bg); } .tint.ask { background: var(--ask-bg); } .tint.left { background: var(--left-bg); }
-    header[data-tone=ready] .tint.ready, header[data-tone=ask] .tint.ask, header[data-tone=left] .tint.left { opacity: 1; }
+    .tint.ready { background: var(--ready-bg); } .tint.ask { background: var(--ask-bg); } .tint.confirm { background: var(--close-bg); }
+    header[data-tone=ready] .tint.ready, header[data-tone=ask] .tint.ask, header[data-tone=close] .tint.confirm { opacity: 1; }
     header > :not(.tint) { position: relative; }
     .mark { width: 22px; height: 22px; margin-right: 6px; flex: none; border-radius: 50%; display: none; place-items: center;
       color: #fff; font-weight: 700; font-size: 13px; line-height: 1; }
@@ -45,17 +46,18 @@
     button:focus-visible { outline: 2px solid #2f7de1; outline-offset: 1px; }
     button[hidden] { display: none; }
     button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-    button.pill, header[data-tone=ready] .close, header[data-tone=left] .close { padding: 0 11px; border-radius: 99px; font-weight: 600; background: var(--hover); }
-    button.pill:hover, header[data-tone=ready] .close:hover, header[data-tone=left] .close:hover { background: var(--line); }
-    .close .word { display: none; }
-    header[data-tone=ready] .close .word, header[data-tone=left] .close .word { display: inline; }
-    header[data-tone=ready] .close svg, header[data-tone=left] .close svg { display: none; }
+    button.pill, header:is([data-tone=ready], [data-tone=close]) button.close { padding: 0 11px; border-radius: 99px; font-weight: 600; background: var(--hover); }
+    button.pill:hover, header:is([data-tone=ready], [data-tone=close]) button.close:hover { background: var(--line); }
+    button.close .word { display: none; }
+    header:is([data-tone=ready], [data-tone=close]) button.close .word { display: inline; }
+    header:is([data-tone=ready], [data-tone=close]) button.close svg { display: none; }
+    header[data-tone=close] button.close { background: #c0342b; color: #fff; } header[data-tone=close] button.close:hover { background: #a52a22; }
+    header[data-tone=close] .view { display: none; }
     .shrink, :host(.full) .grow { display: none; } :host(.full) .shrink { display: inline; }
     .body { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
     iframe { border: 0; width: 100%; flex: 1; min-height: 0; display: block; color-scheme: light dark; }
-    .stage { background: #000; }
-    .stage:not([hidden]) + .app { flex: none; height: 84px; }
-    :host(.full) .stage:not([hidden]) + .app { height: 100px; }
+    /* The video lies over the hole that the activity leaves for it. */
+    .stage { position: absolute; flex: none; background: #000; border-radius: 10px; }
     .stage[hidden], .lost[hidden] { display: none; }
     .lost { position: absolute; inset: 0; margin: auto; height: fit-content; padding: 0 28px; text-align: center; color: var(--soft); }
     :host(.moving) iframe { pointer-events: none; }
@@ -70,24 +72,25 @@
     @media (prefers-color-scheme: dark) {
       :host { background: #202225; color: #e8e8ea; border-color: #ffffff2b;
         --line: #ffffff1f; --hover: #ffffff17; --soft: #a0a4ab;
-        --ready-bg: #1d3a27; --ready: #7fd69a; --ask-bg: #46340f; --ask: #ffd27a; --left-bg: #2c2f34; }
+        --ready-bg: #1d3a27; --ready: #7fd69a; --ask-bg: #46340f; --ask: #ffd27a; --close-bg: #2c2f34; }
       .mark { color: #202225; }
     }
     @media (prefers-reduced-motion: reduce) { .tint, .grip::after { transition: none; } }`;
 
   const HTML = `
     <header title="Drag to move, double-click to reset" data-tone="">
-      <i class="tint ready"></i><i class="tint ask"></i><i class="tint left"></i>
+      <i class="tint ready"></i><i class="tint ask"></i><i class="tint confirm"></i>
       <span class="mark" aria-hidden="true"></span>
       <span class="text" role="status"><span class="title">BrainTease</span><span class="note"></span></span>
       <button class="answer pill" hidden>Answer it</button>
+      <button class="keep pill" hidden>Keep playing</button>
       <button class="view"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="grow" d="M9.5 2.5h4v4M13.5 2.5l-4.5 4.5M6.5 13.5h-4v-4M2.5 13.5l4.5-4.5"/><path class="shrink" d="M13.5 6.5h-4v-4M9.5 6.5l4.5-4.5M2.5 9.5h4v4M6.5 9.5L2 14"/></svg></button>
-      <button class="close" title="Close (Esc)"><span class="word">Close now</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
+      <button class="close" title="Close"><span class="word">Close now</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
     </header>
     <div class="body">
+      <iframe class="app" title="BrainTease"></iframe>
       <iframe class="stage" title="Video" hidden referrerpolicy="strict-origin-when-cross-origin"
         allow="autoplay; encrypted-media; fullscreen; picture-in-picture"></iframe>
-      <iframe class="app" title="BrainTease"></iframe>
       <p class="lost" role="alert" hidden>The activity could not load. Another extension may be blocking it; try reloading this tab.</p>
     </div>
     <i class="grip tl"></i><i class="grip tr"></i><i class="grip bl"></i><i class="grip br"></i>`;
@@ -102,7 +105,8 @@
       Object.assign(this, { site, closes, fullView, saveView, onClosed });
       this.host = null;
       this.port = null;
-      this.wait = { stage: 'idle', left: false };
+      this.wait = 'idle';
+      this.asking = null; // timer while it asks whether to close
       this.finish = new BT.Finish({
         closes, onClose: () => this.close(), onChange: () => this.draw(), isHidden: () => document.hidden
       });
@@ -122,8 +126,14 @@
 
     get isOpen() { return !!this.host; }
 
-    async show() {
+    // In the middle of something, as far as the activity said.
+    get begun() { return this.finish.progress === 'started'; }
+
+    // chat: whose card this is. begun: it goes on, so do not close it at once.
+    async show(chat, { begun = false } = {}) {
       if (this.host) return;
+      this.chat = chat;
+      this.goesOn = begun;
       this.id = crypto.randomUUID();
       this.unit = '';
       this.view = this.fullView() ? 'full' : 'small';
@@ -133,8 +143,9 @@
       const root = host.attachShadow({ mode: 'open' });
       root.innerHTML = `<style>${CSS}</style>${HTML}`;
       this.$ = (selector) => root.querySelector(selector);
-      this.$('.close').onclick = () => this.close();
-      this.player = new BT.Player(this.$('.stage'), (state) => this.send({ type: 'player', state }));
+      this.$('button.close').onclick = () => this.close({ byHand: true });
+      this.$('.keep').onclick = () => { this.keep(); this.$('.app').focus(); };
+      this.player = new BT.Player(this.$('.stage'), (state) => this.send({ type: 'player', state }), (at) => this.send({ type: 'playerAt', at }));
       this.$('.view').onclick = () => {
         const full = this.view !== 'full';
         this.setView(full ? 'full' : 'small');
@@ -145,7 +156,7 @@
         this.setView('small');
         this.lastFocus?.focus?.({ preventScroll: true });
       };
-      this.$('.app').src = `${chrome.runtime.getURL('src/card/card.html')}#${this.id}`;
+      this.$('.app').src = `${chrome.runtime.getURL('src/card/card.html')}#${new URLSearchParams({ id: this.id, chat })}`;
       this.bindPointer();
       // Keys pressed in the header are not for the page.
       for (const type of ['keydown', 'keyup', 'keypress']) host.addEventListener(type, (e) => e.stopPropagation());
@@ -166,12 +177,27 @@
       this.loading = setTimeout(() => { if (this.host === host && !this.port) this.$('.lost').hidden = false; }, LOAD_MS);
     }
 
-    // The wait is over: the answer is there, or the user left that chat.
-    get isOver() { return this.wait.stage === 'ready' || this.wait.left; }
+    // This chat has another address now.
+    rename(chat) {
+      const before = this.chat;
+      this.chat = chat;
+      if (this.host) return this.send({ type: 'chat', chat });
+      // Closed before the chat had its address: move what it saved.
+      const [from, to] = [`place:${before}`, `place:${chat}`];
+      try {
+        chrome.storage.local.get([from, 'places']).then(({ [from]: place, places = [] }) => {
+          if (!place) return;
+          chrome.storage.local.set({ [to]: place, places: places.map(([name, at]) => [name === before ? chat : name, at]) });
+          chrome.storage.local.remove([from]);
+        }).catch(() => {});
+      } catch { /* the extension was reloaded */ }
+    }
+
+    get isOver() { return this.wait === 'ready'; }
 
     // stage: see wait-tracker.js. Remembered also while the card is closed.
-    setWait(stage, { left = false } = {}) {
-      this.wait = { stage, left };
+    setWait(stage) {
+      this.wait = stage;
       if (!this.host) return;
       if (stage === 'answering' && this.fullView() && this.view !== 'full') this.setView('full');
       if (this.isOver) this.finish.ready(); else this.finish.waiting();
@@ -179,7 +205,7 @@
     }
 
     sendWait() {
-      const asking = this.wait.stage === 'question';
+      const asking = this.wait === 'question';
       this.send({ type: 'wait', over: this.isOver, asking });
       if (asking && this.player.state === 'playing') { this.resumeVideo = true; this.player.pause(); }
       if (!asking && this.resumeVideo) this.playOn();
@@ -193,7 +219,7 @@
     draw() {
       if (!this.host) return;
       const { tone, title, note } = BT.cardMessage({
-        ...this.wait, closing: this.finish.closing, closes: this.closes(), unit: this.unit, site: this.site
+        stage: this.wait, asking: this.asking !== null, closing: this.finish.closing, closes: this.closes(), unit: this.unit, site: this.site
       });
       // A live region speaks on every change, so only change what differs.
       const write = (selector, text) => { const el = this.$(selector); if (el.textContent !== text) el.textContent = text; };
@@ -203,15 +229,34 @@
       write('.note', note);
       this.$('.note').title = note;
       this.$('.answer').hidden = !(tone === 'ask' && this.view === 'full');
-      this.$('.close').ariaLabel = this.isOver ? 'Close now' : 'Close';
+      this.$('.keep').hidden = tone !== 'close';
+      write('.close .word', tone === 'close' ? 'Close' : 'Close now');
+      this.$('button.close').ariaLabel = this.isOver ? 'Close now' : 'Close';
       const label = this.view === 'full' ? 'Small card' : 'Full screen';
       this.$('.view').title = this.$('.view').ariaLabel = label;
     }
 
-    close() {
+    // Esc is easy to press by accident, so the first one only asks.
+    ask() {
+      if (this.asking !== null) return this.close({ byHand: true });
+      this.asking = setTimeout(() => this.keep(), ASK_MS);
+      this.finish.stop();
+      this.draw();
+    }
+    keep() {
+      if (this.asking === null) return;
+      clearTimeout(this.asking);
+      this.asking = null;
+      this.finish.plan();
+      this.draw();
+    }
+
+    close({ byHand = false } = {}) {
       const host = this.host;
       if (!host) return;
       this.host = null;
+      clearTimeout(this.asking);
+      this.asking = null;
       this.player.destroy();
       this.finish.stop();
       clearTimeout(this.loading);
@@ -227,24 +272,38 @@
           { duration: 200, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' });
       }
       setTimeout(() => host.remove(), still() ? 60 : 200);
-      this.onClosed?.();
+      this.onClosed?.({ byHand });
     }
 
     send(message) {
       try { this.port?.postMessage(message); } catch { /* the extension was reloaded */ }
     }
 
-    onMessage({ type, url, unit, chosen }) {
+    onMessage({ type, url, hole, unit, chosen }) {
       if (!this.host) return;
       if (type === 'close') { // Esc in the frame, maybe still held down
         BT.escGuard.arm();
-        this.close();
+        return this.ask();
       }
       if (type === 'stage') this.setStage(url);
-      if (type === 'opened') { this.unit = unit || ''; this.finish.set(chosen ? 'started' : 'fresh'); }
+      if (type === 'hole') this.setHole(hole);
+      if (type === 'unmute') this.player.command('unMute');
+      if (type === 'opened') {
+        this.unit = unit || '';
+        this.finish.set(chosen || this.goesOn ? 'started' : 'fresh');
+        this.goesOn = false;
+      }
       if (type === 'nothing') this.finish.set('fresh');
       if (type === 'carryOn' && this.resumeVideo) this.playOn();
       if (['touched', 'started', 'finished', 'noticed'].includes(type)) this.finish[type]();
+      if (['touched', 'started'].includes(type)) this.keep(); // going on is an answer too
+    }
+
+    // Where the activity wants the video, in pixels of its own page.
+    setHole({ left, top, width, height } = {}) {
+      const px = [left, top, width, height];
+      if (!px.every(Number.isFinite)) return;
+      ['left', 'top', 'width', 'height'].forEach((side, i) => { this.$('.stage').style[side] = `${px[i]}px`; });
     }
 
     // Videos play in a frame of the chat page, because YouTube refuses to play
@@ -257,14 +316,14 @@
       this.player.load(allowed ? url : null);
     }
 
-    // An Esc on the page, outside our frame: closes the card and says so.
+    // An Esc on the page, outside our frame: ours or not?
     takesEsc() {
       if (!this.host) return false;
       // In the message box, Esc belongs to the site: it may stop the reply. The
       // full view hides that box, so there it always closes.
       const at = document.activeElement;
       if (this.view !== 'full' && at && at !== this.host && at.matches('input, textarea, [contenteditable]')) return false;
-      this.close();
+      this.ask();
       return true;
     }
 

@@ -79,7 +79,7 @@ test('the same seed gives the same level', () => {
   assert.notDeepStrictEqual(generate('hard', 'x 1').path, generate('hard', 'x 2').path);
 });
 
-for (const [difficulty, limit] of [['easy', 100], ['medium', 100], ['hard', 1000]]) {
+for (const [difficulty, limit] of [['easy', 100], ['easy2', 150], ['medium', 100], ['medium2', 300], ['hard', 1000]]) {
   test(`1,000 ${difficulty} levels: one solution each, in the effort band, none twice`, (t) => {
     const { bad, repeats, ms } = checkLevels('meander', difficulty, 1000);
     assert.deepStrictEqual(bad, { notUnique: [], notSolution: [], effort: [] });

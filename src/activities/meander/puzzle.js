@@ -119,11 +119,13 @@
     return { effort, traps, other, complete: true };
   }
 
-  // The bands do not meet, and 6 by 6 is in all three, so a level is hard
+  // The bands do not meet, and 6 by 6 is in all of them, so a level is hard
   // because of what it hides and not because it is big.
   const LEVELS = {
     easy: { sizes: [5, 5, 6], effort: [5, 30] },
+    easy2: { sizes: [6], effort: [33, 64] },
     medium: { sizes: [6], effort: [70, 250] },
+    medium2: { sizes: [6, 7], effort: [270, 560] },
     hard: { sizes: [6, 7, 7], effort: [600, 2400] }
   };
 

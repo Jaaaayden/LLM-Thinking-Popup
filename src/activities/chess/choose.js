@@ -37,7 +37,8 @@
   }
 
   // -> { row, again }, again for one that was failed before
-  function choose(rows, history, { target, band }, now, random = Math.random) {
+  // lift: points on top of a chosen band, for a streak.
+  function choose(rows, history, { target, band, lift = 0 }, now, random = Math.random) {
     if (history.sinceRetry >= BETWEEN_RETRIES) {
       const due = Object.entries(history.retry).filter(([, r]) => r.due <= now).sort((a, b) => a[1].due - b[1].due);
       for (const [id] of due) {
@@ -45,7 +46,7 @@
         if (row) return { row, again: true };
       }
     }
-    const range = BANDS[band] ? [BANDS[band][0], BANDS[band][1] - 1] : aim(rows, target);
+    const range = BANDS[band] ? [BANDS[band][0] + lift, BANDS[band][1] - 1 + lift] : aim(rows, target);
     const near = pool(rows, history.seen, range, !!BANDS[band]);
     // The theme that has not come up for longest.
     const present = [...new Set(near.map((row) => row[4]))];

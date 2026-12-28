@@ -104,6 +104,6 @@ test('the header names the stage and the activity\'s own unit', () => {
   assert.strictEqual(say({ stage: 'ready', closing: true }), 'ready|Answer ready|Closing');
   assert.strictEqual(say({ stage: 'ready', closes: false }), 'ready|Answer ready|Stays open');
   assert.strictEqual(say({ stage: 'question' }), 'ask|Question for you|Your puzzle is paused');
-  assert.strictEqual(say({ stage: 'idle', left: true }), 'left|You left that chat|Closes after this puzzle');
+  assert.strictEqual(say({ stage: 'answering', asking: true }), 'close|Close it?|Esc again closes');
   assert.strictEqual(say({ stage: 'idle' }), '|BrainTease|');
 });

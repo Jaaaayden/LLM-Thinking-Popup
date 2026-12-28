@@ -40,6 +40,7 @@
   let timer;
   let box;
   let chats = 0;
+  const kept = {}; // address -> its turns, for going back to a chat
 
   function draw() {
     const focused = box && document.activeElement === box;
@@ -71,10 +72,14 @@ if (window.renamed) { // the site has changed everything we know it by
     },
     open(chatId) { // another chat from the sidebar
       clearInterval(timer);
+      kept[location.pathname.split('/').pop()] = turns;
       history.pushState({}, '', site.chatUrl(chatId));
-      turns = [{ you: 'An older question', answer: '<p>An older answer.</p>' }];
-      state = 'idle';
+      const was = kept[chatId];
+      turns = was || [{ you: 'An older question', answer: `<p>An older answer of the chat ${chatId}.</p>` }];
+      kept[chatId] = turns;
+      state = last().writing ? 'answering' : 'idle';
       draw();
+      if (state === 'answering') this.write();
     },
     // What the site does.
     write() {

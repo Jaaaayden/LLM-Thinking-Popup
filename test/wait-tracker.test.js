@@ -118,42 +118,40 @@ test('the text is read once, when a reply is done', async () => {
 });
 
 test('going to another chat in the middle of an answer is not "ready"', async () => {
-  for (const addressFirst of [true, false]) {
-    const { events, tracker, play } = track();
-    await play('busy', 4000);
-    if (addressFirst) tracker.moved();
-    await play('quiet', 100);
-    if (!addressFirst) tracker.moved();
-    await play('quiet', 5000);
-    assert.deepStrictEqual(events, ['answering', 'start 1', 'idle, left']);
-    await play('busy', 3000);
-    assert.strictEqual(events.at(-1), 'start 2');
-  }
+  const { events, tracker, play } = track();
+  await play('busy', 4000);
+  tracker.leave();
+  assert.deepStrictEqual(events, ['answering', 'start 1', 'idle, left']);
+  await play('quiet', 5000);
+  assert.strictEqual(events.length, 3);
+  await play('busy', 3000);
+  assert.strictEqual(events.at(-1), 'start 2');
 });
 
-test('an address that changes while the answer goes on is the same chat', async () => {
+test('left in a pause, or before the delay is over: nothing happens later', async () => {
   const { events, tracker, play } = track();
-  await play('busy', 1000);
-  tracker.moved();
-  await play('busy', 4000, 'quiet', 800);
-  assert.deepStrictEqual(events, ['answering', 'start 1', 'ready']);
+  await play('busy', 1000, 'quiet', 300);
+  tracker.leave();
+  await play('quiet', 20000);
+  assert.deepStrictEqual(events, ['answering', 'idle, left']);
+  tracker.leave(); // nothing was going on
+  assert.strictEqual(events.length, 2);
 });
 
 test('leaving a question or a finished answer', async () => {
   const text = track({ question: true });
   await text.play('busy', 4000, 'quiet', 1000);
-  text.tracker.moved();
+  text.tracker.leave();
   assert.strictEqual(text.events.at(-1), 'idle, left');
 
   const card = track();
   await card.play('busy', 4000, 'asking', 1000);
-  card.tracker.moved();
-  await card.play('quiet', 800);
+  card.tracker.leave();
   assert.strictEqual(card.events.at(-1), 'idle, left');
 
   const ready = track();
   await ready.play('busy', 4000, 'quiet', 1000);
-  ready.tracker.moved();
+  ready.tracker.leave();
   assert.strictEqual(ready.tracker.stage, 'idle');
 });
 

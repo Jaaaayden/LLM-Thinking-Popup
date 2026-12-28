@@ -1,8 +1,9 @@
 (function (BT) {
   const { el, seconds } = BT;
   const LEAD_MS = 500; // look at the position before the opponent moves
-  const REPLY_MS = 450;
-  const NEXT_MS = 1600; // look at the solved position
+  const REPLY_MS = 320;
+  const NEXT_MS = 1100; // look at the solved position
+  const BACK_MS = 450; // a wrong move is seen this long
 
   async function mount(root, ctx, saved) {
     let puzzle = null;
@@ -10,50 +11,29 @@
     let board = null;
     let hints = 0;
     let slipped = false; // a mistake or a hint: this puzzle is lost for the level
+    let slips = 0; // the second one ends the streak
+    let wrong = false; // a wrong move is on show and about to be taken back
     let gone = false;
     const timers = new Set();
     const session = { solved: 0, timeMs: 0 };
 
-    const title = el('span', { class: 'soft' });
-    const time = el('span', { class: 'soft', title: 'Time on this puzzle' });
+    const view = BT.play(root, ctx, 'chess');
+    const { space, say } = view;
     const level = el('span', { class: 'rating' });
-    const space = el('div', { class: 'board-space' });
-    const status = el('div', { class: 'status', role: 'status' });
+    view.tag(level);
     const hint = el('button', { onclick: showHint, title: 'Shows the piece, then its target' }, 'Hint');
     const skip = el('button', { onclick: () => load(true) }, 'Skip');
     const next = el('button', { class: 'primary', hidden: true, onclick: () => { ctx.started(); load(); } }, 'Next puzzle');
-    const sound = el('button', { onclick: toggleSound });
-    const score = el('div', { class: 'soft score' });
-    root.append(
-      el('div', { class: 'row' }, title, el('span', { style: 'flex:1' }), level, time), space, status,
-      el('div', { class: 'row' }, hint, skip, next, el('span', { style: 'flex:1' }), sound), score
-    );
+    view.controls(hint, skip, next);
 
     const later = (fn, ms) => {
       const id = setTimeout(() => { timers.delete(id); if (!gone) fn(); }, ms);
       timers.add(id);
     };
-    const say = (text, kind = '') => {
-      status.textContent = text;
-      status.className = `status ${kind}`;
-    };
-
-    function toggleSound() {
-      ctx.settings.sound = ctx.sounds.enabled = !ctx.sounds.enabled;
-      BT.settings.save({ sound: ctx.settings.sound });
-      showSound();
-    }
-    function showSound() {
-      sound.textContent = ctx.sounds.enabled ? 'Sound on' : 'Sound off';
-    }
-
-    function tick() {
-      if (clock) time.textContent = seconds(clock.read());
-      if (session.solved) score.textContent = `${session.solved} solved now · average ${seconds(session.timeMs / session.solved)}`;
-    }
+    const tick = () => { if (clock) view.time(clock.read()); };
 
     const save = () => ctx.save(puzzle && !puzzle.solved
-      ? { data: puzzle.data, played: puzzle.played, elapsed: clock.read(), slipped } : null);
+      ? { data: puzzle.data, played: puzzle.played, elapsed: clock.read(), slipped, slips } : null);
 
     function showLevel(now, change = 0) {
       // The first few move it by hundreds, which would look like a verdict.
@@ -72,8 +52,10 @@
       const change = await BT.puzzles.result(puzzle.data, won);
       if (change && !gone) showLevel(change.after, Math.round(change.after.rating) - Math.round(change.before.rating));
     }
+    // The first mistake or hint costs the rating, the second one the streak.
     function slip() {
-      if (slipped) return;
+      if (++slips === 2) view.result({ how: 'miss', label: puzzle.data.rating });
+      if (slipped) return save();
       slipped = true;
       save();
       rate(false);
@@ -89,29 +71,31 @@
       if (!gone) start(data);
     }
 
-    function start(data, played = 0, elapsed = 0, lost = false) {
+    function start(data, played = 0, elapsed = 0, lost = false, before = lost ? 1 : 0) {
       puzzle = new BT.Puzzle(data, played);
       clock = new BT.ActiveClock({ elapsed });
       if (ctx.paused) clock.pause();
       hints = 0;
       slipped = lost;
+      slips = before;
+      wrong = false;
       if (!board) {
         space.replaceChildren();
         board = new BT.Board(space, {
-          targets: (square) => puzzle.targets(square),
+          targets: (square) => (wrong ? [] : puzzle.targets(square)),
           onMove: play,
           onIllegal: () => ctx.sounds.play('illegal')
         });
       }
       board.reset(puzzle.player);
       show();
-      title.textContent = [data.daily ? 'Daily puzzle' : data.again ? 'Second try' : 'Puzzle', data.rating && `rated ${data.rating}`].filter(Boolean).join(' · ');
+      view.caption([data.daily ? 'Daily puzzle' : data.again ? 'Second try' : 'Puzzle', data.rating && `rated ${data.rating}`].filter(Boolean).join(' · '));
       skip.disabled = hint.disabled = false;
       skip.hidden = hint.hidden = false;
       next.hidden = true;
       tick();
       if (puzzle.playersTurn) {
-        ask(played > 1 ? 'Where you left off. ' : '');
+        ask(played > 1);
       } else {
         say('Watch the move...');
         later(reply, LEAD_MS);
@@ -124,12 +108,15 @@
       board.mark('last', last || []);
       board.mark('hint');
     };
-    const ask = (before = '') => say(`${before}${puzzle.player === 'w' ? 'White' : 'Black'} to play: find the best move`);
+    const ask = (again = false) => {
+      const side = puzzle.player === 'w' ? 'White' : 'Black';
+      say(again ? `Where you left off: ${side} to play` : `${side} to play: find the best move`);
+    };
 
     function reply() {
       const move = puzzle.next();
-      ctx.sounds.playMove(move, { byOpponent: true, check: puzzle.game.in_check() });
       show();
+      ctx.sounds.playMove(move, { byOpponent: true, check: puzzle.game.in_check() });
       save();
       if (puzzle.solved) return win();
       if (puzzle.played > 1) say('Good move. Keep going!', 'good'); else ask();
@@ -145,17 +132,21 @@
       const { result, move, fen, check } = puzzle.try(from, to, promotion);
       if (result === 'illegal') return show();
       if (result === 'wrong') {
-        ctx.sounds.play('error');
-        say('Not that one. Try again!', 'bad');
-        slip();
-        // Let the move be seen, then take it back.
+        // Let the move be seen, then take it back. That comes first: nothing
+        // that goes wrong with saving or sound may leave it on the board.
+        wrong = true;
+        later(() => { wrong = false; show(); }, BACK_MS);
         show(fen, [from, to]);
-        later(() => show(), 400);
+        board.flash(to, 'wrong');
+        say('Not that one. Try again!', 'bad');
+        ctx.sounds.play('error');
+        slip();
         return;
       }
       hints = 0;
-      ctx.sounds.playMove(move, { check });
       show();
+      board.flash(to, 'right');
+      ctx.sounds.playMove(move, { check });
       save();
       if (result === 'solved') return win();
       say('Good move!', 'good');
@@ -168,6 +159,7 @@
       session.solved++;
       session.timeMs += ms;
       BT.stats.update((s) => BT.stats.addSolve(s, ms, session.solved));
+      if (slips < 2) view.result({ how: slips ? 'helped' : 'clean', ms, label: puzzle.data.rating });
       const saved = Promise.all([BT.puzzles.done(puzzle.data), slipped || rate(true)]);
       tick();
       ctx.sounds.play('success');
@@ -181,7 +173,7 @@
     }
 
     function showHint() {
-      if (!puzzle?.playersTurn) return;
+      if (!puzzle?.playersTurn || wrong) return;
       hints = Math.min(2, hints + 1);
       slip();
       board.mark('hint', puzzle.answer.slice(0, hints));
@@ -193,10 +185,9 @@
     root.addEventListener('pointerdown', touch);
     document.addEventListener('visibilitychange', onHide);
     const ticker = setInterval(tick, 1000);
-    showSound();
     showLevel(await BT.level.load());
 
-    if (saved) start(saved.data, saved.played, saved.elapsed, saved.slipped); else await load();
+    if (saved) start(saved.data, saved.played, saved.elapsed, saved.slipped, saved.slips); else await load();
 
     return {
       onKey: (e) => {

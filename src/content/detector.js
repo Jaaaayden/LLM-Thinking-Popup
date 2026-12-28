@@ -1,12 +1,20 @@
 // Watches one chat page and reports waits. Knows nothing about what is shown.
+// onChat({ from, to, renamed }) says that another chat is on screen now, or that
+// this one got another address: a new chat has none until its first answer has
+// begun, and some sites give it a temporary one before the real one.
 (function (BT) {
   const POLL_MS = 500; // for changes a MutationObserver does not see
   const COALESCE_MS = 100; // a streaming reply changes the page many times a second
   const BOX = 'textarea, [contenteditable="true"]';
+  const RENAMED_MS = 1500; // the old messages are still there by then: same chat
+  const LOADING_MS = 1000; // a chat being opened may still show the last one's Stop button
+  const SENT_MS = 15000; // a prompt this fresh with no answer yet: the chat is getting its address
+  const START = 60; // letters that tell one reply from another
 
   class Detector {
-    constructor(adapter, { onStart, onStage, delayMs }) {
+    constructor(adapter, { onStart, onStage, onChat, delayMs }) {
       this.adapter = adapter;
+      this.onChat = onChat;
       this.tracker = new BT.WaitTracker({ delayMs, onStart, onStage, isQuestion: () => this.isQuestion() });
       this.guess = new BT.Guess({
         size: () => (document.querySelector('main') || document.body).textContent.length,
@@ -14,6 +22,11 @@
       });
       this.pending = null;
       this.chat = BT.chatId(adapter, location.pathname);
+      this.move = null; // { from, until } while an address change is being judged
+      this.loadingUntil = 0;
+      this.seen = null; // the last reply on screen: { node, start }
+      this.sentAt = 0; // when a prompt went out here
+      this.clicked = null; // the chat whose link was clicked last
     }
 
     init() {
@@ -38,12 +51,57 @@
       clearTimeout(this.pending);
       this.pending = null;
       const chat = BT.chatId(this.adapter, location.pathname);
-      // A new chat has no id until its first answer has begun: same chat.
-      if (this.chat && chat !== this.chat) this.tracker.moved();
-      this.chat = chat;
       const busy = BT.isBusy(this.adapter, document);
+      const reply = BT.lastReply(this.adapter, document);
+      if (chat !== this.chat) {
+        this.move ||= { from: this.chat };
+        this.move.until = Date.now() + RENAMED_MS;
+        this.chat = chat;
+      }
       const guessed = this.guess.isBusy(busy);
-      this.tracker.update(BT.isAsking(this.adapter, document) ? 'asking' : busy || guessed ? 'busy' : 'quiet');
+      if (this.move) this.judge(reply, busy || guessed);
+      if (!this.move) this.seen = null;
+      if (!this.move) this.remember(reply);
+
+      if (!busy) this.loadingUntil = 0;
+      const quiet = Date.now() < this.loadingUntil || !(busy || guessed);
+      this.tracker.update(BT.isAsking(this.adapter, document) ? 'asking' : quiet ? 'quiet' : 'busy');
+    }
+
+    // The address changed. A click on that chat's link means another chat, and a
+    // prompt just sent with no answer yet the same one. Otherwise the last reply
+    // tells: still on screen a while later means the same chat; a different one,
+    // or none, another.
+    judge(reply, busy) {
+      const { from, until } = this.move;
+      const left = this.clicked !== null && this.clicked === this.chat;
+      const sent = !this.seen && Date.now() - this.sentAt < SENT_MS;
+      if (!left && (sent || this.isSame(reply, busy))) {
+        this.remember(reply); // it may begin, grow and end meanwhile
+        if (!sent && Date.now() < until) return;
+        this.move = null;
+        if (this.chat !== from) this.onChat?.({ from, to: this.chat, renamed: true });
+        return;
+      }
+      this.move = null;
+      this.loadingUntil = Date.now() + LOADING_MS;
+      this.guess.reset();
+      this.sentAt = 0;
+      this.clicked = null;
+      this.seen = null;
+      this.onChat?.({ from, to: this.chat, renamed: false });
+      this.tracker.leave();
+    }
+    remember(reply) {
+      if (reply) this.seen = { node: reply, start: reply.textContent.trim().slice(0, START) };
+    }
+    isSame(reply, busy) {
+      if (!this.seen) return busy; // the first answer has not begun
+      if (!reply) return false;
+      const now = reply.textContent.trim().slice(0, START);
+      const { node, start } = this.seen;
+      if (start.length < 12) return reply === node;
+      return now.startsWith(start) || (reply === node && start.startsWith(now));
     }
 
     isQuestion() {
@@ -54,17 +112,23 @@
     onKey(e) {
       if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
       const box = e.target.closest?.(BOX);
-      if (box) this.guess.trySend(box);
+      if (box) this.trySend(box);
+    }
+    trySend(box) {
+      if ((box.value ?? box.textContent).trim()) this.sentAt = Date.now();
+      this.guess.trySend(box);
     }
 
     // Any button near the box may be Send: its own label is not trusted.
     onClick(e) {
+      const link = e.target.closest?.('a[href]');
+      if (link) this.clicked = BT.chatId(this.adapter, link.pathname);
       const button = e.target.closest?.('button, [role="button"]');
       if (!button) return;
       const send = this.adapter.send.map((s) => s.selector).join(', ');
       const near = button.closest('form, fieldset') || (button.matches(send) ? document : null);
       const box = near && [...near.querySelectorAll(BOX)].at(-1);
-      if (box) this.guess.trySend(box);
+      if (box) this.trySend(box);
     }
 
     reportStale() {

@@ -2,12 +2,12 @@
 :root {
   color-scheme: light dark;
   --bg: #fff; --text: #1f2328; --soft: #656d76; --line: #0000001a; --button: #f1f2f4; --hover: #e4e6e9;
-  --good: #1f7a3d; --bad: #c0342b; --accent: #1f7a3d;
+  --panel: #f6f7f8; --good: #1f7a3d; --bad: #c0342b; --accent: #1f7a3d;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #202225; --text: #e8e8ea; --soft: #a0a4ab; --line: #ffffff1f; --button: #303338; --hover: #3c4046;
-    --good: #6cc486; --bad: #ff8a80; --accent: #2f8f50;
+    --panel: #282a2e; --good: #6cc486; --bad: #ff8a80; --accent: #2f8f50;
   }
 }
 * { box-sizing: border-box; }

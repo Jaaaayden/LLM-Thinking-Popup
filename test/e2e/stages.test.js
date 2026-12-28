@@ -21,7 +21,7 @@ beforeEach(() => t.inExtension(async (puzzle) => {
 
 const finish = (page, answer) => page.evaluate((a) => chat.finish(a), answer);
 const count = (page) => page.locator('#braintease-card').count();
-const time = (card) => card.locator('[title="Time on this puzzle"]').textContent();
+const time = (card) => card.locator('.time').textContent();
 
 for (const [id, site] of Object.entries(sites)) {
   test(`${NAMES[id]}: answering, question, answering again, ready, closed`, async () => {
@@ -71,7 +71,10 @@ for (const [id, site] of Object.entries(sites)) {
     const card = await t.card(page);
     await card.locator('[data-square=a1]').click();
     await page.evaluate(() => chat.open('another'));
-    await t.says(page, 'You left that chat|Closes after this puzzle');
+    await t.closed(page); // it waits in its own chat, see chats.test.js
+    await page.waitForTimeout(1500);
+    assert.strictEqual(await count(page), 0);
+    assert.strictEqual(await t.pill(page).count(), 0);
     await page.close();
   });
 
@@ -103,7 +106,7 @@ test('a question card pauses in the middle of a reply, a choice goes on', async 
   }
 });
 
-test('Esc closes the card and never reaches the site, where it could stop the answer', async () => {
+test('Esc asks, then closes the card, and never reaches the site, where it could stop the answer', async () => {
   const page = await t.openChat(sites.perplexity.url);
   await t.send(page);
   await t.card(page);
@@ -111,6 +114,13 @@ test('Esc closes the card and never reaches the site, where it could stop the an
   // With the focus on the page, outside the message box.
   await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.press('Escape');
+  await t.says(page, 'Close it?|Esc again closes');
+  await page.locator('#braintease-card').getByText('Keep playing').click();
+  await t.says(page, 'BrainTease|Perplexity is answering');
+  await page.keyboard.press('Escape');
+  await t.says(page, 'Close it?|Esc again closes');
+  await t.says(page, 'BrainTease|Perplexity is answering', 7000); // no answer means no
+  await t.escape(page);
   await t.closed(page);
   assert.deepStrictEqual(await keys(), []);
 
@@ -119,6 +129,11 @@ test('Esc closes the card and never reaches the site, where it could stop the an
   await page.waitForTimeout(1000);
   await t.send(page);
   await t.card(page).then((c) => c.locator('.status').click());
+  await page.keyboard.down('Escape');
+  for (let i = 0; i < 5; i++) await page.keyboard.down('Escape'); // held down is one press
+  await page.waitForTimeout(300);
+  assert.strictEqual(await count(page), 1);
+  await page.keyboard.up('Escape');
   await page.keyboard.down('Escape');
   await t.closed(page);
   await page.keyboard.down('Escape'); // repeats
@@ -137,14 +152,14 @@ test('a question while the card is closed: nothing opens until the AI goes on', 
   await t.card(page);
   await page.evaluate(() => chat.ask());
   await t.says(page, 'Question for you|Your puzzle is paused');
-  await page.locator('#braintease-card .close').click();
+  await t.shut(page);
   await t.closed(page);
   await page.waitForTimeout(1000);
   assert.strictEqual(await count(page), 0);
   await page.evaluate(() => chat.resume());
   await t.card(page);
   // Closed while it writes: it stays away for that reply, also after a card.
-  await page.locator('#braintease-card .close').click();
+  await t.shut(page);
   await page.evaluate(() => chat.ask());
   await page.waitForTimeout(600);
   await page.evaluate(() => chat.resume());
@@ -189,10 +204,10 @@ test('a video pauses for a question, and the card closes when it ends', async ()
   assert.strictEqual(await state(), 1);
 
   // One that ends during the wait makes room for the next.
-  const first = await card.locator('.soft').first().textContent();
+  const first = await card.locator('.video-text').textContent();
   await (await player()).evaluate(() => video.end());
   await page.waitForTimeout(600);
-  assert.notStrictEqual(await card.locator('.soft').first().textContent(), first);
+  assert.notStrictEqual(await card.locator('.video-text').textContent(), first);
   await page.evaluate(() => chat.finish());
   await t.says(page, 'Answer ready|Closes after this video');
   await (await player()).evaluate(() => video.end());
@@ -264,7 +279,7 @@ test('full screen and back: same puzzle, same stage, always a way out', async ()
   await page.evaluate(() => chat.finish());
   await t.says(page, 'Answer ready|Closes after this puzzle');
   await page.keyboard.press('Escape'); // drops the picked piece
-  await page.keyboard.press('Escape');
+  await t.escape(page);
   await t.closed(page);
 
   // The next one opens full screen, and shrinks for good.

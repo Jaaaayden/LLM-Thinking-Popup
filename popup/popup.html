@@ -12,7 +12,14 @@
     <button id="open" title="Try it on this tab without waiting for a reply">Open now</button>
   </header>
   <p id="openNote" class="bad" hidden></p>
+  <nav role="tablist" aria-label="Settings">
+    <button role="tab" id="tab-general" aria-controls="general">General</button>
+    <button role="tab" id="tab-levels" aria-controls="levels">Difficulty</button>
+    <button role="tab" id="tab-stats" aria-controls="stats">Stats</button>
+    <i id="thumb"></i>
+  </nav>
 
+  <div role="tabpanel" id="general" aria-labelledby="tab-general">
   <section>
     <label class="field">While waiting, show
       <select data-setting="activity">
@@ -27,20 +34,8 @@
       </select>
     </label>
 
-    <div data-for="chess">
-      <label class="field">Difficulty
-        <select data-setting="puzzleDifficulty">
-          <option value="auto">Match my level</option>
-          <option value="easiest">Easiest, below 1000</option>
-          <option value="easier">Easier, 1000–1300</option>
-          <option value="normal">Normal, 1300–1600</option>
-          <option value="harder">Harder, 1600–1900</option>
-          <option value="hardest">Hardest, above 1900</option>
-        </select>
-      </label>
-      <div id="level" class="field"></div>
-      <div id="account"></div>
-      <label class="field">Daily puzzle from Lichess <input type="checkbox" data-setting="daily"></label>
+    <div data-for="chess sudoku meander parcels">
+      <div class="field"><span class="soft" id="howHard"></span> <button id="toLevels">Difficulty</button></div>
     </div>
     <div data-for="cards">
       <div class="field"><span id="cardCount" class="soft"></span> <button id="notes">Decks and import</button></div>
@@ -109,6 +104,70 @@
   </section>
 
   <section>
+    <div class="field"><span>Not showing up? </span><button id="check">Check this site</button></div>
+    <div id="result" hidden></div>
+  </section>
+  </div>
+
+  <div role="tabpanel" id="levels" aria-labelledby="tab-levels" hidden>
+  <section>
+    <label class="field"><span><b>Harder on a streak</b><br><span class="soft">Quick, clean solves raise it a step; mistakes and hints lower it</span></span>
+      <input type="checkbox" class="switch" role="switch" data-setting="harder"></label>
+  </section>
+  <section>
+    <h2>Chess</h2>
+    <label class="field">Puzzles
+      <select data-setting="puzzleDifficulty">
+        <option value="auto">Match my level</option>
+        <option value="easiest">Easiest, below 1000</option>
+        <option value="easier">Easier, 1000–1300</option>
+        <option value="normal">Normal, 1300–1600</option>
+        <option value="harder">Harder, 1600–1900</option>
+        <option value="hardest">Hardest, above 1900</option>
+      </select>
+    </label>
+    <div id="level" class="field"></div>
+    <div id="account"></div>
+    <label class="field">Daily puzzle from Lichess <input type="checkbox" class="switch" role="switch" data-setting="daily"></label>
+  </section>
+  <section>
+    <h2>Starting difficulty</h2>
+    <fieldset>
+      <legend>Sudoku <span class="soft">4×4 or 6×6</span></legend>
+      <div class="choices">
+        <label><input type="radio" name="baseSudoku" value="easy" data-setting="baseSudoku"><span>Easy</span></label>
+        <label><input type="radio" name="baseSudoku" value="medium" data-setting="baseSudoku"><span>Medium</span></label>
+        <label><input type="radio" name="baseSudoku" value="hard" data-setting="baseSudoku"><span>Hard</span></label>
+      </div>
+      <p class="soft now" data-game="sudoku"></p>
+    </fieldset>
+    <fieldset>
+      <legend>Meander <span class="soft">the path puzzle</span></legend>
+      <div class="choices">
+        <label><input type="radio" name="baseMeander" value="easy" data-setting="baseMeander"><span>Easy</span></label>
+        <label><input type="radio" name="baseMeander" value="medium" data-setting="baseMeander"><span>Medium</span></label>
+        <label><input type="radio" name="baseMeander" value="hard" data-setting="baseMeander"><span>Hard</span></label>
+      </div>
+      <p class="soft now" data-game="meander"></p>
+    </fieldset>
+    <fieldset>
+      <legend>Parcels <span class="soft">the map puzzle</span></legend>
+      <div class="choices">
+        <label><input type="radio" name="baseParcels" value="easy" data-setting="baseParcels"><span>Easy</span></label>
+        <label><input type="radio" name="baseParcels" value="medium" data-setting="baseParcels"><span>Medium</span></label>
+        <label><input type="radio" name="baseParcels" value="hard" data-setting="baseParcels"><span>Hard</span></label>
+      </div>
+      <p class="soft now" data-game="parcels"></p>
+    </fieldset>
+  </section>
+  </div>
+
+  <div role="tabpanel" id="stats" aria-labelledby="tab-stats" hidden>
+  <section>
+    <dl class="big">
+      <div><dd id="run"></dd><dt>in a row now</dt></div>
+      <div><dd id="bestRun"></dd><dt>best run</dt></div>
+    </dl>
     <dl>
       <div><dd id="streak"></dd><dt>day streak</dt></div>
       <div><dd id="solved"></dd><dt>puzzles solved</dt></div>
@@ -117,15 +176,13 @@
     </dl>
     <button id="reset" class="link">Reset stats</button>
   </section>
-
-  <section>
-    <div class="field"><span>Not showing up? </span><button id="check">Check this site</button></div>
-    <div id="result" hidden></div>
-  </section>
+  </div>
 
   <script src="../src/shared/dom.js"></script>
   <script src="../src/shared/settings.js"></script>
   <script src="../src/shared/stats.js"></script>
+  <script src="../src/shared/run.js"></script>
+  <script src="../src/shared/ramp.js"></script>
   <script src="../src/adapters/registry.js"></script>
   <script src="../src/adapters/chatgpt.js"></script>
   <script src="../src/adapters/gemini.js"></script>

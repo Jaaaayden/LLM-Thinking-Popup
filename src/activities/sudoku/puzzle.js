@@ -1,25 +1,50 @@
-// 4x4 sudoku: each row, column and 2x2 block holds 1 to 4 once.
-// A grid is 16 numbers, 0 for empty.
+// Small sudokus: 4 by 4 in blocks of 2 by 2, and 6 by 6 in blocks of 3 by 2.
+// A grid is a list of 16 or 36 numbers, 0 for empty.
 (function (BT) {
-  const UNITS = [];
-  for (let i = 0; i < 4; i++) {
-    UNITS.push([0, 1, 2, 3].map((j) => i * 4 + j), [0, 1, 2, 3].map((j) => j * 4 + i));
-    const corner = (i >> 1) * 8 + (i % 2) * 2;
-    UNITS.push([corner, corner + 1, corner + 4, corner + 5]);
+  // From easy to hard: the size, and how many numbers are given.
+  const LEVELS = {
+    easy: { size: 4, clues: 8 },
+    easy2: { size: 4, clues: 6 },
+    medium: { size: 4, clues: 4 },
+    medium2: { size: 6, clues: 20 },
+    hard: { size: 6, clues: 14 },
+    hard2: { size: 6, clues: 10 }
+  };
+  const sizeOf = (grid) => Math.sqrt(grid.length);
+  const blockOf = (size) => (size === 6 ? [3, 2] : [2, 2]); // wide, high
+
+  const boards = {};
+  // For each cell, the others in its row, column and block.
+  function peers(size) {
+    if (boards[size]) return boards[size];
+    const [wide, high] = blockOf(size);
+    const at = (i) => { const r = Math.floor(i / size); const c = i % size; return [r, c, Math.floor(r / high) * high + Math.floor(c / wide)]; };
+    const all = Array.from({ length: size * size }, (_, i) => at(i));
+    return boards[size] = all.map((a, i) => all.flatMap((b, j) => (i !== j && a.some((x, k) => x === b[k]) ? [j] : [])));
   }
 
-  const fits = (grid, at, n) => UNITS.every((u) => !u.includes(at) || !u.some((i) => i !== at && grid[i] === n));
+  const fits = (grid, at, n) => peers(sizeOf(grid))[at].every((i) => grid[i] !== n);
+  function choices(grid, at) {
+    const out = [];
+    for (let n = 1; n <= sizeOf(grid); n++) if (fits(grid, at, n)) out.push(n);
+    return out;
+  }
 
-  // Solutions of a grid, up to a limit.
+  // Solutions of a grid, up to a limit. The cell with the fewest choices first.
   function count(grid, limit = 2) {
-    const at = grid.indexOf(0);
-    if (at < 0) return 1;
+    let best = null;
+    grid.forEach((n, i) => {
+      if (n || best?.can.length === 0) return;
+      const can = choices(grid, i);
+      if (!best || can.length < best.can.length) best = { i, can };
+    });
+    if (!best) return 1;
     let found = 0;
-    for (let n = 1; n <= 4 && found < limit; n++) {
-      if (!fits(grid, at, n)) continue;
+    for (const n of best.can) {
       const next = [...grid];
-      next[at] = n;
+      next[best.i] = n;
       found += count(next, limit - found);
+      if (found >= limit) break;
     }
     return found;
   }
@@ -34,9 +59,10 @@
   }
 
   // A grid with exactly one solution and at least `clues` numbers.
-  function generate(clues = 6, random = Math.random) {
-    let grid = Array(16).fill(0);
-    const fill = (at) => at === 16 || shuffle([1, 2, 3, 4], random).some((n) => {
+  function generate(clues = 6, random = Math.random, size = 4) {
+    let grid = Array(size * size).fill(0);
+    const numbers = Array.from({ length: size }, (_, i) => i + 1);
+    const fill = (at) => at === grid.length || shuffle(numbers, random).some((n) => {
       if (!fits(grid, at, n)) return false;
       grid[at] = n;
       if (fill(at + 1)) return true;
@@ -52,10 +78,11 @@
     }
     return grid;
   }
+  const make = (level, random = Math.random) => generate(LEVELS[level].clues, random, LEVELS[level].size);
 
   // Cells that repeat a number in their row, column or block.
   const clashes = (grid) => [...grid.keys()].filter((i) => grid[i] && !fits(grid, i, grid[i]));
   const solved = (grid) => grid.every(Boolean) && !clashes(grid).length;
 
-  BT.sudoku = { generate, count, clashes, solved };
+  BT.sudoku = { LEVELS, sizeOf, blockOf, generate, make, count, clashes, solved };
 })(globalThis.BrainTease = globalThis.BrainTease || {});

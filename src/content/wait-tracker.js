@@ -9,7 +9,7 @@
 //   'busy'     the AI is working
 //   'asking'   a question card or permission prompt is up (wins over busy)
 //   'quiet'    neither
-// moved() says that the user went to another chat.
+// leave() says that the user went to another chat.
 //
 // A change must hold for a moment before it counts; steps() has the times.
 // onStage(stage, { from, left }) fires on every change. `left` means the wait
@@ -22,8 +22,7 @@
     settle: 800, // gaps between two tools, or between thinking and writing
     ask: 300, // a card being drawn
     resume: 300, // a card being redrawn
-    dismissed: 3000, // the card is gone and nothing happens
-    moved: 2000 // a new chat gets its address while its first answer goes on
+    dismissed: 3000 // the card is gone and nothing happens
   };
 
   class WaitTracker {
@@ -39,7 +38,7 @@
       this.reply = 0;
       this.delayOver = false;
       this.started = false;
-      this.stepTimer = this.startTimer = this.movedTimer = null;
+      this.stepTimer = this.startTimer = null;
     }
 
     // What the signal leads to from this stage, and how long it must hold.
@@ -52,7 +51,7 @@
         return [stage === 'question' ? resume : 0, () => this.go('answering')];
       }
       if (stage === 'answering') return [settle, () => this.finish()];
-      if (stage === 'question' && !this.byText) return [this.movedTimer ? settle : dismissed, () => this.finish()];
+      if (stage === 'question' && !this.byText) return [dismissed, () => this.finish()];
       return null;
     }
 
@@ -76,7 +75,6 @@
     }
 
     finish() {
-      if (this.movedTimer) return this.go('idle', { left: true });
       if (this.stage === 'answering' && this.isQuestion()) return this.go('question', { byText: true });
       this.go('ready');
     }
@@ -87,7 +85,6 @@
       this.stage = stage;
       this.byText = byText;
       this.clear('startTimer');
-      this.clear('movedTimer');
       if (from !== stage) this.onStage?.(stage, { from, left });
       if (stage === 'answering') {
         if (!sameReply) this.reply++;
@@ -108,12 +105,10 @@
       this.onStart?.({ reply: this.reply });
     }
 
-    moved() {
-      if (this.stage === 'ready' || (this.stage === 'question' && this.byText)) return this.go('idle', { left: true });
-      if (this.stage === 'idle') return;
-      this.clear('movedTimer');
-      this.movedTimer = this.clock.setTimeout(() => { this.movedTimer = null; }, this.times.moved);
-      if (this.stage === 'question') this.plan();
+    leave() {
+      this.signal = 'quiet';
+      this.clear('stepTimer');
+      if (this.stage !== 'idle') this.go('idle', { left: true });
     }
 
     clear(name) {

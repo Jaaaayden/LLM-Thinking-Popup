@@ -8,6 +8,12 @@
   let page = null; // { source, origin, id } once it said hello
   const wanted = new Set();
   let state = -1;
+  // Plays from ?start=, and tells the time four times a second.
+  const DURATION = 200;
+  let time = Number(new URLSearchParams(location.search).get('start')) || 0;
+  let muted = true;
+  const info = () => ({ currentTime: time, duration: DURATION, muted, videoData: { video_id: location.pathname.split('/').pop() } });
+  setInterval(() => { if (state === 1) { time += 0.25; send('infoDelivery', info()); } }, 250);
   window.commands = [];
   const send = (event, info) => page?.source.postMessage(JSON.stringify({ event, info, channel: 'widget', id: page.id }), page.origin);
   window.go = (next) => {
@@ -15,7 +21,7 @@
     if (wanted.has('onStateChange')) send('onStateChange', state);
     send('infoDelivery', { playerState: state });
   };
-  window.video = { end: () => go(0), set: go, get state() { return state; } };
+  window.video = { end: () => go(0), seek(to) { time = to; send('infoDelivery', info()); }, get time() { return time; }, get muted() { return muted; }, set: go, get state() { return state; } };
   setTimeout(() => addEventListener('message', ({ data, source, origin }) => {
     const message = JSON.parse(data);
     if (message.event === 'listening' && !page) {
@@ -30,6 +36,7 @@
         wanted.add(message.args[0]);
         if (dead && message.args[0] === 'onError') send('onError', 150);
       }
+      if (message.func === 'unMute' || message.func === 'mute') { muted = message.func === 'mute'; send('infoDelivery', { muted }); }
       if (message.func === 'pauseVideo') go(2);
       if (message.func === 'playVideo') go(1);
     }

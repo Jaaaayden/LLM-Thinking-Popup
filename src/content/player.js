@@ -12,8 +12,9 @@
   const GIVE_UP = 80; // 20 seconds
 
   class Player {
-    constructor(frame, onState) {
-      Object.assign(this, { frame, onState, state: null, timer: null });
+    // onAt gets { time, duration, video, muted } while it plays.
+    constructor(frame, onState, onAt) {
+      Object.assign(this, { frame, onState, onAt, state: null, timer: null, at: {} });
       this.listen = (e) => this.onMessage(e);
       addEventListener('message', this.listen);
       frame.addEventListener('load', () => this.greet());
@@ -23,6 +24,7 @@
     load(url) {
       clearInterval(this.timer);
       this.state = null;
+      this.at = {};
       this.active = !!url;
       this.frame.src = url || 'about:blank';
     }
@@ -56,8 +58,21 @@
         this.command('addEventListener', 'onError');
       }
       if (event === 'onError') return this.tell(DEAD.includes(Number(info)) ? 'dead' : 'failed');
+      if (info && typeof info === 'object') this.note(info);
       const code = event === 'onStateChange' ? info : info?.playerState;
       if (code in STATES) this.tell(STATES[code]);
+    }
+
+    // YouTube sends only what changed, several times a second.
+    note({ currentTime: time, duration, muted, videoData }) {
+      const at = { ...this.at };
+      if (Number.isFinite(time)) at.time = time;
+      if (duration > 0) at.duration = duration;
+      if (typeof muted === 'boolean') at.muted = muted;
+      if (videoData?.video_id) at.video = videoData.video_id;
+      const told = Math.abs(at.time - this.at.told) < 1 && at.muted === this.at.muted && at.video === this.at.video;
+      this.at = told ? { ...at, told: this.at.told } : { ...at, told: at.time };
+      if (!told && Number.isFinite(at.time)) this.onAt?.(at);
     }
 
     tell(state) {

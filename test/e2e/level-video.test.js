@@ -21,10 +21,11 @@ beforeEach(async () => {
 afterEach(() => page.close());
 const send = () => t.send(page);
 
-async function popup() {
+async function popup(tab = 'General') {
   const p = await t.context.newPage();
   await p.goto(await t.inExtension(() => location.href));
-  await p.locator('#sites input').first().waitFor();
+  await p.locator('#sites input').first().waitFor({ state: 'attached' });
+  await p.getByRole('tab', { name: tab }).click();
   return p;
 }
 
@@ -40,7 +41,7 @@ const until = async (what, isTrue) => {
 async function solve(card) {
   for (;;) {
     await card.getByText(/find the best move|Keep going/).waitFor();
-    const { data, played } = (await t.stored('resume')).chess;
+    const { data, played } = await t.saved('chess');
     const move = data.moves[played];
     await t.click(card, move.slice(0, 2), move.slice(2, 4));
     if (move[4]) await card.locator('.promotion button').nth('qrbn'.indexOf(move[4])).click();
@@ -51,7 +52,7 @@ async function solve(card) {
 
 test('link Chess.com, solve a puzzle, and see the level change', async () => {
   t.state.accounts['https://api.chess.com/pub/player/erik/stats'] = { status: 200, json: reply('chesscom-erik') };
-  let p = await popup();
+  let p = await popup('Difficulty');
   await p.fill('#account input', 'Erik');
   await p.getByText('Link', { exact: true }).click();
   await p.getByText('on Chess.com').waitFor();
@@ -78,7 +79,7 @@ test('link Chess.com, solve a puzzle, and see the level change', async () => {
 
   await p.close();
   await t.store({ chessLevel: { ...(await t.stored('chessLevel')), played: 12 } });
-  p = await popup();
+  p = await popup('Difficulty');
   await p.getByText('Your 12 puzzles here count for more than these.').waitFor();
   await p.getByText('Unlink').click();
   await p.locator('#account input').waitFor();
@@ -95,11 +96,11 @@ test('a mistake lowers the level once, and the puzzle comes back another day', a
   await card.getByText('Hint').click();
   await card.getByText(/^Level \d+ −\d+$/).waitFor();
   const low = await t.stored('chessLevel');
-  const failed = (await t.stored('resume')).chess;
+  const failed = await t.saved('chess');
   assert.strictEqual(failed.slipped, true);
 
   // Closed and opened again, the same puzzle does not count twice.
-  await page.locator('#braintease-card .close').click();
+  await t.shut(page);
   await page.evaluate(() => window.endReply());
   await page.waitForTimeout(1200);
   await send();
@@ -123,7 +124,7 @@ test('a mistake lowers the level once, and the puzzle comes back another day', a
 
 test('linking: an unknown name and no network are explained, and puzzles still work', async () => {
   t.state.accounts['https://lichess.org/api/user/nobody-here'] = { status: 404, json: { error: 'Not found' } };
-  const p = await popup();
+  const p = await popup('Difficulty');
   await p.getByLabel('Site', { exact: true }).selectOption('lichess');
   await p.fill('#account input', 'nobody-here');
   await p.locator('#account input').press('Enter');

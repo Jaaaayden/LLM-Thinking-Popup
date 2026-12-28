@@ -62,14 +62,16 @@ test('cards: with no notes, a button opens the notes page, and cards appear', as
 
 test('sudoku: solve it with keys after coming back to it', async () => {
   await t.settings({ activity: 'sudoku' });
-  await t.store({ resume: { sudoku: {
-    given: [1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 0, 0], grid: [1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 0, 0], elapsed: 4000
-  } } });
+  await t.seed('chatgpt/one', { sudoku: {
+    given: [1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 0, 0], grid: [1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 0, 0], step: 'easy', elapsed: 4000
+  } });
+  await page.close();
+  page = await t.openChat('https://chatgpt.com/c/one');
   await send();
   let card = await t.card(page);
   await card.locator('.sudoku button').nth(14).click();
   await page.keyboard.press('2');
-  await page.locator('#braintease-card .close').click();
+  await t.shut(page);
   await page.evaluate(() => window.endReply());
   await page.waitForTimeout(1200);
   await send();
@@ -81,7 +83,8 @@ test('sudoku: solve it with keys after coming back to it', async () => {
   await page.keyboard.press('1');
   await card.getByText(/^Solved in/).waitFor();
   await card.getByText('New grid').click();
-  await card.getByText('Fill the empty cells').waitFor();
+  await card.getByText('Rows, columns, blocks: 1 to 4').waitFor();
+  assert.strictEqual((await t.stored('run')).streak, 1);
 });
 
 test('video: plays my links in turn, even where the site forbids frames', async () => {

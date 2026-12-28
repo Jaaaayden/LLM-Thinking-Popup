@@ -9,9 +9,11 @@
 //           card already covers root and takes no keys. onResume undoes it
 //   onPlayer the video shown with ctx.stage is now 'playing', 'paused', 'ended',
 //           'dead' (removed or not embeddable) or 'failed'
+//   onPlayerAt where it is: { time, duration, video, muted }, about every second
 // unit names one of them in "Closes after this puzzle": puzzle, sudoku, card, video...
 // ctx = { settings, sounds, answerReady, paused,
-//   save(state)   keep state for the next wait; null forgets it
+//   save(state)   keep state for the next wait in this chat; null forgets it
+//   shared, saveShared(state)   the same for all chats together
 //   touched()     the user is busy with this, so do not close it. The card says
 //                 it by itself on every key press and click
 //   finished()    one puzzle or card is done: counts today for the streak. With
@@ -20,7 +22,9 @@
 //   started()     another one was begun on purpose (that button), or something
 //                 began that needs no click, such as a video: do not close
 //   nothing()     there is nothing to do here, e.g. no card is due: do not wait
-//   stage(url)    show a YouTube embed above the activity; null hides it }
+//   stage(url)    show a YouTube embed; null hides it
+//   hole(rect)    where in this page to show it
+//   unmute()      turn its sound on }
 (function (BT) {
   BT.activities = [];
 })(globalThis.BrainTease = globalThis.BrainTease || {});

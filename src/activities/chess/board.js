@@ -69,7 +69,9 @@
       return this.side === 'w' ? [file, 7 - rank] : [7 - file, rank];
     }
 
+    // Every piece ends up where the position says, also one that is being held.
     show(position) {
+      this.drag = null;
       const old = this.shown;
       const now = new Map();
       const spare = new Map([...old].filter(([sq, { piece }]) => position[sq] !== piece));
@@ -106,6 +108,17 @@
 
     mark(kind, squares = []) {
       for (const [name, square] of Object.entries(this.squares)) square.classList.toggle(kind, squares.includes(name));
+    }
+
+    // A short tint: 'right' or 'wrong'. A wrong move also shakes the piece.
+    flash(square, kind) {
+      const at = this.squares[square];
+      if (!at) return;
+      at.animate([{ boxShadow: `inset 0 0 0 100px ${kind === 'right' ? '#2ea043b0' : '#e5484dc0'}` }, { boxShadow: 'inset 0 0 0 100px #0000' }],
+        { duration: kind === 'right' ? 420 : 520, easing: 'ease-out' });
+      const node = this.shown.get(square)?.node;
+      if (kind === 'right' || !node || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      node.animate([-6, 5, -4, 2, 0].map((x) => ({ translate: `${x}% 0` })), { duration: 280 });
     }
 
     pick(square) {
@@ -158,7 +171,8 @@
         drag.moved = true;
         this.pick(drag.square);
       }
-      const { node } = this.shown.get(drag.square);
+      const node = this.shown.get(drag.square)?.node;
+      if (!node) { this.drag = null; return; } // the position changed under it
       const box = this.el.getBoundingClientRect();
       node.classList.add('held');
       node.style.left = `${((e.clientX - box.left) / box.width) * 100 - 6.25}%`;
@@ -169,20 +183,22 @@
       const { drag } = this;
       if (!drag || e.pointerId !== drag.id) return;
       this.drag = null;
-      if (!drag.moved) return;
+      const node = this.shown.get(drag.square)?.node;
+      if (!drag.moved || !node) return;
       const to = this.squareAt(e);
       if (to && to !== drag.square && this.targets(drag.square).includes(to)) {
-        this.put(this.shown.get(drag.square).node, to);
+        this.put(node, to);
         this.pick(null);
         this.onMove(drag.square, to);
         return;
       }
-      this.put(this.shown.get(drag.square).node, drag.square);
+      this.put(node, drag.square);
       if (to && to !== drag.square) this.onIllegal();
     }
 
     dropBack() {
-      if (this.drag) this.put(this.shown.get(this.drag.square).node, this.drag.square);
+      const node = this.drag && this.shown.get(this.drag.square)?.node;
+      if (node) this.put(node, this.drag.square);
       this.drag = null;
     }
 

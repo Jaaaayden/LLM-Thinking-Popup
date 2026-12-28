@@ -42,7 +42,7 @@ module.exports = { BT, checkLevels };
 if (require.main === module) {
   const many = Number(process.argv[2]) || 1000;
   for (const game of ['meander', 'parcels']) {
-    for (const difficulty of ['easy', 'medium', 'hard']) {
+    for (const difficulty of Object.keys(BT[game].LEVELS)) {
       if (process.argv[3] && process.argv[3] !== `${game}-${difficulty}`) continue;
       const { bad, repeats, ms, effort } = checkLevels(game, difficulty, many, 1e6);
       console.log(`${game} ${difficulty}: ${many} levels, not unique ${bad.notUnique.length}, not a solution ${bad.notSolution.length}, ` +

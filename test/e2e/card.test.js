@@ -57,7 +57,7 @@ test('click-to-move solves, saves the time and marks the day', async () => {
   assert.ok(stats.timeMs < 5000);
   assert.strictEqual(stats.streak, 1);
   // Closing and the end of the reply add nothing.
-  await page.locator('#braintease-card .close').click();
+  await t.shut(page);
   await endReply();
   await page.waitForTimeout(1200);
   assert.strictEqual((await t.stored('statsV2')).solved, 1);
@@ -81,6 +81,67 @@ test('a wrong move is taken back', async () => {
   await t.click(card, 'a1', 'a7');
   assert.match(await status(card), /Try again/);
   await page.waitForTimeout(700);
+  await t.click(card, 'a1', 'a8');
+  await card.getByText(/^Solved in/).waitFor();
+});
+
+// Where every piece is, in squares.
+const pieces = (card) => card.evaluate(() => {
+  const board = document.querySelector('.board').getBoundingClientRect();
+  return [...document.querySelectorAll('.piece')].map((p) => {
+    const at = p.getBoundingClientRect();
+    return [(at.left - board.left) / board.width, (at.top - board.top) / board.height].map((n) => (n * 8).toFixed(1)).join(',');
+  }).sort();
+});
+async function drag(card, from, to, ms = 0) {
+  const middle = async (square) => {
+    const b = await card.locator(`[data-square=${square}]`).boundingBox();
+    return [b.x + b.width / 2, b.y + b.height / 2];
+  };
+  await page.mouse.move(...await middle(from));
+  await page.mouse.down();
+  await page.mouse.move(...await middle(to), { steps: 4 });
+  if (ms) await page.waitForTimeout(ms);
+  await page.mouse.up();
+}
+const errors = () => page.warnings.filter((w) => w.startsWith('error'));
+
+test('wrong moves go back, whatever is grabbed meanwhile', async () => {
+  await send();
+  const card = await t.card(page);
+  await page.waitForTimeout(300);
+  const first = await pieces(card);
+  const back = async (what) => {
+    await page.waitForTimeout(900);
+    assert.deepStrictEqual(await pieces(card), first, what);
+  };
+  await drag(card, 'a1', 'a7');
+  await back('dragged');
+  await drag(card, 'a1', 'a7');
+  await drag(card, 'a7', 'a6', 600); // the wrong piece, held until after it went back
+  await back('grabbed while it goes back');
+  await drag(card, 'a1', 'a7');
+  await drag(card, 'b1', 'b5', 600); // another piece at once
+  await back('another piece at once');
+  await t.click(card, 'a1', 'a7');
+  await card.getByRole('button', { name: 'Hint' }).click();
+  await back('a hint at once');
+  assert.deepStrictEqual(errors(), []);
+});
+
+test('a wrong move goes back even when saving fails, as after an update of the extension', async () => {
+  await send();
+  const card = await t.card(page);
+  await page.waitForTimeout(300);
+  const first = await pieces(card);
+  await card.evaluate(() => {
+    const fail = () => { throw new Error('Extension context invalidated.'); };
+    for (const name of ['set', 'get', 'remove']) Object.defineProperty(chrome.storage.local, name, { value: fail });
+  });
+  await drag(card, 'a1', 'a7');
+  await page.waitForTimeout(900);
+  assert.deepStrictEqual(await pieces(card), first);
+  await card.getByText('BrainTease was updated. Reload this tab to keep saving.').waitFor();
   await t.click(card, 'a1', 'a8');
   await card.getByText(/^Solved in/).waitFor();
 });
@@ -165,9 +226,9 @@ test('"Stay open" stays', async () => {
   assert.strictEqual(await cards(), 1);
 });
 
-test('Close and Esc close, and the card stays away for that reply', async () => {
+test('Close, and Esc twice, close, and the card stays away for that reply', async () => {
   await send();
-  await page.locator('#braintease-card .close').click(); // before the frame has loaded
+  await t.shut(page); // before the frame has loaded
   await page.waitForTimeout(1200);
   assert.strictEqual(await cards(), 0);
   await endReply();
@@ -176,7 +237,7 @@ test('Close and Esc close, and the card stays away for that reply', async () => 
   await send();
   let card = await t.card(page);
   await card.locator('.status').click();
-  await page.keyboard.press('Escape');
+  await t.escape(page);
   await page.waitForTimeout(400);
   assert.strictEqual(await cards(), 0);
   await endReply();
@@ -200,14 +261,14 @@ test('an unfinished puzzle is back at the next wait, with its time', async () =>
   await t.click(card, 'c4', 'g8');
   await card.getByText('Keep going').waitFor();
   await page.waitForTimeout(2000);
-  await page.locator('#braintease-card .close').click();
+  await t.shut(page);
   await endReply();
   await page.waitForTimeout(1000);
   await setPuzzle(DAILY);
-  await send();
+  await send(); // in the same chat
   card = await t.card(page);
   assert.match(await status(card), /Where you left off/);
-  assert.match(await card.locator('[title="Time on this puzzle"]').textContent(), /^[2-9]s/);
+  assert.match(await card.locator('.time').textContent(), /^[2-9]s/);
   await t.click(card, 'h6', 'f7');
   await card.getByText(/^Solved in/).waitFor();
 });
@@ -269,7 +330,7 @@ test('the video plays in a frame that sends YouTube a referrer', async () => {
   await page.waitForTimeout(500);
   const request = t.requests.find((r) => r.url.startsWith('https://www.youtube.com/embed/'));
   assert.strictEqual(request.headers.referer, 'https://chatgpt.com/');
-  await page.locator('#braintease-card .close').click();
+  await t.shut(page);
   await page.waitForTimeout(400);
   assert.ok(!page.frames().some((f) => f.url().includes('youtube')));
 });

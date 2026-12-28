@@ -7,6 +7,10 @@
     view: 'small', // small (corner card) or full (whole page)
     sitesOff: [], // adapter ids
     puzzleDifficulty: 'auto', // auto follows the level; or a band in choose.js
+    baseSudoku: 'easy', // easy, medium or hard: where ramp.js starts
+    baseMeander: 'easy',
+    baseParcels: 'easy',
+    harder: true, // a streak of quick solves makes the next one harder
     daily: true,
     sound: true,
     videoTopics: null, // ids in topics.js, 'mine' for own links; null: not chosen yet

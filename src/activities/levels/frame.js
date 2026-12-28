@@ -1,5 +1,6 @@
-// What the level games share: three difficulties, levels made ahead in a
-// worker, the clock, Undo, Clear, Hint, and picking up where the user stopped.
+// What the level games share: the difficulty, levels made ahead in a worker, the
+// clock, Undo, Clear, Hint, and picking up where the user stopped. The user
+// picks a base (easy, medium, hard); ramp.js says which step to play from there.
 //   BT.levelGame({ id, label,
 //     help(level)          the first line under the board
 //     start(level)         an empty board, as plain data
@@ -9,8 +10,7 @@
 //     View })              draws the board and turns input into api.change()
 (function (BT) {
   const { el, seconds } = BT;
-  const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
-  const FORMAT = 1; // of what is saved; other formats are dropped
+  const FORMAT = 2; // of what is saved; other formats are dropped
   const UNDO = 60;
   const SEEN = 500; // levels remembered, so that none comes back
   const fingerprint = ({ stones, walls, clues }) => {
@@ -19,52 +19,56 @@
   };
 
   function mount(game, root, ctx, saved) {
-    // boards and ahead: one per difficulty, so changing it loses nothing.
-    const store = saved?.format === FORMAT ? saved : {
-      format: FORMAT, player: crypto.randomUUID(), made: 0, difficulty: 'easy', boards: {}, ahead: {}, seen: []
-    };
+    // This chat's boards, one per step, so changing it loses nothing; and what
+    // all chats share: the levels made ahead and those already played.
+    const store = saved?.format === FORMAT ? saved : { format: FORMAT, step: null, boards: {} };
+    const pool = ctx.shared?.format === FORMAT ? ctx.shared : { format: FORMAT, player: crypto.randomUUID(), made: 0, ahead: {}, seen: [] };
+    const setting = `base${game.label}`; // baseMeander, baseParcels
+    let form = BT.ramp.empty();
     let board = null; // { level, drawn, undo, hints, elapsed }
     let clock = new BT.ActiveClock();
     let view = null;
     let done = false;
     let gone = false;
     let solves = 0;
+    let rated = null; // the last result, on its way to storage
     const making = {};
 
-    const time = el('span', { class: 'soft', title: 'Time on this level' });
-    const choices = Object.entries(LEVELS).map(([id, name]) => el('button', { 'data-level': id, onclick: () => choose(id) }, name));
-    const space = el('div', { class: 'board-space' });
-    const status = el('div', { class: 'status level-status', role: 'status' });
-    const tools = el('div', { class: 'row pad' });
+    const play = BT.play(root, ctx, game.id);
+    const { space, say } = play;
+    const base = el('select', { class: 'base', 'aria-label': 'Difficulty', onchange: () => choose(base.value) },
+      ...Object.entries(BT.ramp.BASES).map(([id, name]) => el('option', { value: id }, name)));
+    const raised = el('span', { class: 'raised', title: BT.play.RAISED });
+    play.caption(base, raised);
     const undo = el('button', { onclick: undoOne, title: 'Undo (U or Ctrl+Z)' }, 'Undo');
     const clear = el('button', { onclick: clearAll, title: 'Start this level again' }, 'Clear');
     const hint = el('button', { onclick: showHint, title: 'Hint (H)' }, 'Hint');
     const skip = el('button', { onclick: () => nextLevel(), title: 'Try another level' }, 'Skip');
     const next = el('button', { class: 'primary', onclick: () => nextLevel(), title: 'Next level (Enter)' }, 'Next level');
-    root.append(el('div', { class: 'row spread' }, el('div', { class: 'levels', role: 'group', 'aria-label': 'Difficulty' }, ...choices), time),
-      space, status, tools);
 
     const worker = new Worker('/src/activities/levels/maker.js');
     const waiting = {};
     worker.onmessage = ({ data }) => waiting[data.difficulty]?.(data.level);
-    const make = (difficulty) => making[difficulty] ||= new Promise((resolve) => {
-      waiting[difficulty] = resolve;
-      worker.postMessage({ game: game.id, difficulty, seed: `${store.player} ${store.made++}` });
+    const make = (step) => making[step] ||= new Promise((resolve) => {
+      waiting[step] = resolve;
+      worker.postMessage({ game: game.id, difficulty: step, seed: `${pool.player} ${pool.made++}` });
     }).then((level) => {
-      delete making[difficulty];
+      delete making[step];
       // Two seeds in a few thousand give the same small board: skip it.
       const mark = fingerprint(level);
-      if (store.seen.includes(mark)) return make(difficulty);
-      store.seen = [...store.seen, mark].slice(-SEEN);
-      if (!gone) { store.ahead[difficulty] = level; save(); }
+      if (pool.seen.includes(mark)) return make(step);
+      pool.seen = [...pool.seen, mark].slice(-SEEN);
+      if (!gone) { pool.ahead[step] = level; ctx.saveShared?.(pool); }
       return level;
     });
 
-    // One more of this difficulty while it is played, then one of the others.
+    // One more of this step while it is played, then the ones likely to follow.
     async function makeAhead(first) {
-      for (const difficulty of [first, ...Object.keys(LEVELS)]) {
-        if (gone || store.difficulty !== first) return;
-        if (!store.ahead[difficulty]) await make(difficulty);
+      const steps = BT.ramp.STEPS[game.id];
+      const at = steps.indexOf(first);
+      for (const step of [first, steps[at + 1], ctx.settings[setting]]) {
+        if (gone || store.step !== first) return;
+        if (step && !pool.ahead[step]) await make(step);
       }
     }
 
@@ -72,38 +76,40 @@
       if (board && !done) board.elapsed = clock.read();
       ctx.save(store);
     }
-    const say = (text, kind = '') => {
-      status.textContent = text;
-      status.className = `status level-status ${kind}`;
-    };
 
-    // Shows this difficulty's board: the one begun before, or a new one.
-    async function show(difficulty) {
-      store.difficulty = difficulty;
-      choices.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.level === difficulty)));
-      if (!store.boards[difficulty]) {
-        if (!store.ahead[difficulty]) {
+    const wanted = () => BT.ramp.step(game.id, ctx.settings[setting], form, ctx.settings.harder);
+
+    // Shows this step's board: the one begun before, or a new one.
+    async function show(step) {
+      store.step = step;
+      store.base = ctx.settings[setting];
+      base.value = ctx.settings[setting];
+      const { step: now, raised: up } = wanted();
+      raised.textContent = now === step && up > 0 ? `+${up}` : '';
+      if (!store.boards[step]) {
+        if (!pool.ahead[step]) {
           close();
-          tools.replaceChildren();
+          play.controls();
           say('Making a level...');
-          await make(difficulty);
-          if (gone || store.difficulty !== difficulty || store.boards[difficulty]) return;
+          await make(step);
+          if (gone || store.step !== step || store.boards[step]) return;
         }
-        const level = store.ahead[difficulty];
-        delete store.ahead[difficulty];
-        store.boards[difficulty] = { level, drawn: game.start(level), undo: [], hints: 0, elapsed: 0 };
+        const level = pool.ahead[step];
+        delete pool.ahead[step];
+        ctx.saveShared?.(pool);
+        store.boards[step] = { level, drawn: game.start(level), undo: [], hints: 0, elapsed: 0 };
       }
       close();
-      board = store.boards[difficulty];
+      board = store.boards[step];
       done = false;
       clock = new BT.ActiveClock({ elapsed: board.elapsed });
       view = new game.View(space, { level: board.level, get drawn() { return board.drawn; }, change, say, sounds: ctx.sounds });
-      tools.replaceChildren(undo, clear, hint, skip);
+      play.controls(undo, clear, hint, skip);
       say(game.begun(board.level, board.drawn) ? 'Where you left off' : game.help(board.level));
       draw();
       onHide();
       save();
-      makeAhead(difficulty);
+      makeAhead(step);
     }
     function close() {
       view?.remove();
@@ -114,7 +120,7 @@
       view.draw(marks);
       undo.disabled = !board.undo.length;
       clear.disabled = !game.begun(board.level, board.drawn);
-      time.textContent = seconds(clock.read());
+      play.time(clock.read());
     }
 
     // joined: part of the same stroke as the change before, so one Undo takes
@@ -159,41 +165,54 @@
       const ms = clock.read();
       clock.pause();
       const { hints } = board;
-      store.boards[store.difficulty] = null;
+      store.boards[store.step] = null;
       save();
       solves++;
       BT.stats.update((s) => BT.stats.addSolve(s, ms, solves));
       ctx.sounds.play('success');
       say(`Solved in ${seconds(ms)}${hints ? ` with ${hints} ${hints === 1 ? 'hint' : 'hints'}` : ''}!`, 'good');
-      tools.replaceChildren(next);
+      play.controls(next);
       view.celebrate();
+      const how = hints ? 'helped' : 'clean';
+      play.result({ how, ms });
+      rated = BT.ramp.record(game.id, { how, ms, step: store.step }).then((now) => { form = now; });
       ctx.finished();
     }
-    function nextLevel() {
+    async function nextLevel() {
       ctx.started?.();
-      store.boards[store.difficulty] = null;
-      show(store.difficulty);
+      store.boards[store.step] = null;
+      await rated;
+      if (!gone) show(wanted().step);
     }
-    function choose(difficulty) {
-      if (difficulty === store.difficulty && !done) return;
+    async function choose(next) {
       if (board && !done) save();
       ctx.started?.();
-      show(difficulty);
+      ctx.settings[setting] = next;
+      BT.settings.save({ [setting]: next });
+      form = { ...form, lift: 0 };
+      await BT.ramp.reset(game.id);
+      if (!gone) show(next);
     }
 
     const touch = () => { if (board && !done && !ctx.paused) clock.touch(); };
     const onHide = () => {
       if (!board || done) return;
       if (document.hidden || ctx.paused) clock.pause(); else clock.resume();
-      time.textContent = seconds(clock.read());
+      play.time(clock.read());
     };
     // A button pressed with the mouse should not catch the keys that follow.
     const onClick = (e) => { if (e.detail && e.target.closest('button')) view?.focus(); };
     root.addEventListener('pointerdown', touch);
     root.addEventListener('click', onClick);
     document.addEventListener('visibilitychange', onHide);
-    const ticker = setInterval(() => { if (board) time.textContent = seconds(clock.read()); }, 1000);
-    show(store.difficulty);
+    const ticker = setInterval(() => { if (board) play.time(clock.read()); }, 1000);
+    BT.ramp.load(game.id).then((loaded) => {
+      form = loaded;
+      // One that was not begun follows a change of the difficulty.
+      const last = store.boards[store.step];
+      const goOn = last && (store.base === ctx.settings[setting] || game.begun(last.level, last.drawn));
+      if (!gone) show(goOn ? store.step : wanted().step);
+    });
 
     return {
       onKey(e) {

@@ -121,7 +121,25 @@ async function start({ lichess = DAILY, colorScheme = 'light', csp, reducedMotio
   const stored = (key) => inExtension(async (k) => (await chrome.storage.local.get([k]))[k], key);
   const store = (values) => inExtension((v) => chrome.storage.local.set(v), values);
 
-  return { context, requests, state, openChat, send, says, closed, card, click, inExtension, settings, stored, store, close: () => context.close() };
+  // What the chat used last has saved, or one of its activities: see card/card.js.
+  const place = () => inExtension(async () => {
+    const { places } = await chrome.storage.local.get(['places']);
+    const key = `place:${places?.at(-1)?.[0]}`;
+    return (await chrome.storage.local.get([key]))[key];
+  });
+  const saved = async (activity) => (await place())?.states[activity];
+  // Puts something into a chat before it is opened, e.g. ('chatgpt/one', { sudoku: {...} }).
+  const seed = (chat, states) => store({ [`place:${chat}`]: { states } });
+  const pill = (page) => page.locator('#braintease-pill button');
+  // The first Esc asks, the second one closes.
+  async function escape(page) {
+    await page.keyboard.press('Escape');
+    await says(page, 'Close it?|Esc again closes');
+    await page.keyboard.press('Escape');
+  }
+  const shut = (page) => page.locator('#braintease-card button.close').click();
+
+  return { context, requests, state, openChat, send, says, closed, card, click, inExtension, settings, stored, store, place, saved, seed, pill, escape, shut, close: () => context.close() };
 }
 
 module.exports = { start, DAILY };
