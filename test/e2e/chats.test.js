@@ -113,6 +113,16 @@ test('a new chat that asks before it writes, and one left by a link before its a
   await t.closed(page, 1000);
   await page.waitForTimeout(1500);
   assert.strictEqual(await count(), 0);
+
+  // "New chat", pressed before the answer has begun.
+  await t.send(page);
+  await t.card(page);
+  await page.evaluate(() => {
+    chat.finish('<p></p>');
+    document.querySelectorAll('[data-testid="assistant-message"]').forEach((e) => e.remove());
+    history.pushState({}, '', '/new');
+  });
+  await t.closed(page, 1000);
 });
 
 test('a new chat whose answer is done at once is not taken for another chat', async () => {

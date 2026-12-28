@@ -68,13 +68,14 @@
       this.tracker.update(BT.isAsking(this.adapter, document) ? 'asking' : quiet ? 'quiet' : 'busy');
     }
 
-    // The address changed. A click on that chat's link means another chat, and a
-    // prompt just sent with no answer yet the same one. Otherwise the last reply
-    // tells: still on screen a while later means the same chat; a different one,
-    // or none, another.
+    // The address changed. None at all (New chat) or a click on that chat's link
+    // means another chat, and a prompt just sent with no answer yet the same one.
+    // Seen live on 2026-12-28: ChatGPT goes from none to local-chat... to the real
+    // one in 2.5 s, Gemini has none for 6 s. Otherwise the last reply tells: still
+    // on screen a while later means the same chat; a different one, or none, another.
     judge(reply, busy) {
       const { from, until } = this.move;
-      const left = this.clicked !== null && this.clicked === this.chat;
+      const left = !this.chat || this.clicked === this.chat;
       const sent = !this.seen && Date.now() - this.sentAt < SENT_MS;
       if (!left && (sent || this.isSame(reply, busy))) {
         this.remember(reply); // it may begin, grow and end meanwhile
