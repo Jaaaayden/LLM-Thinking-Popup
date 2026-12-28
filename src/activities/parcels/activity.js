@@ -22,7 +22,7 @@
       this.land = svg('g');
       this.extra = svg('g');
       this.spot = svg('rect', { class: 'spot', x: 7, y: 7, width: 86, height: 86, rx: 12 });
-      this.root = svg('svg', { viewBox: `0 0 ${size * 100} ${size * 100}`, class: 'level parcels', tabindex: 0, role: 'application' },
+      this.root = svg('svg', { viewBox: `0 0 ${size * 100} ${size * 100}`, class: 'level-board parcels', tabindex: 0, role: 'application' },
         svg('defs', {}, ...PATTERNS.map((d, i) => svg('pattern', { id: `field-${i}`, width: 20, height: 20, patternUnits: 'userSpaceOnUse' }, svg('path', { d })))),
         ...Array.from({ length: size * size }, (_, i) => svg('rect', { ...this.box([i % size, Math.floor(i / size), 1, 1], 3), rx: 8, class: 'tile' })),
         this.land, ...clues.map((clue) => this.clue(clue)), this.extra, this.spot);

@@ -2,7 +2,7 @@
 // A place is stored as distances from the nearest edges, so that a card left in
 // the bottom right corner is still there in a window of another size.
 (function (BT) {
-  const MIN = { width: 280, height: 300 };
+  const MIN = { width: 280, height: 360 };
   const DEFAULT_PLACE = { edgeX: 'right', x: 16, edgeY: 'bottom', y: 120, width: 360, height: 520 };
   const between = (n, low, high) => Math.max(low, Math.min(n, Math.max(low, high)));
 

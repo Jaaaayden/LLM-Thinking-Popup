@@ -21,7 +21,7 @@
           svg('g', {}, svg('rect', { x: -31, y: -29, width: 62, height: 58, rx: 25 }), svg('text', {}, String(i + 1))));
       });
       this.head = svg('g', { class: 'head' }, svg('circle', { r: 27 }), svg('circle', { r: 9, class: 'eye' }));
-      this.root = svg('svg', { viewBox: `0 0 ${size * 100} ${size * 100}`, class: 'level meander', tabindex: 0, role: 'application' },
+      this.root = svg('svg', { viewBox: `0 0 ${size * 100} ${size * 100}`, class: 'level-board meander', tabindex: 0, role: 'application' },
         ...cells.map((i) => svg('rect', { ...this.box(i, 4), rx: 14, class: 'tile' })), ...this.water,
         this.trail, this.under, this.head, ...this.stones,
         ...walls.map(([a, b]) => this.wall(Math.min(a, b), Math.max(a, b))), this.extra);

@@ -18,6 +18,14 @@ button:disabled { opacity: .45; cursor: default; }
 /* In the full view, or a very wide card, the activity stays in the middle. */
 @media (min-width: 760px) { #tabs, #space { width: 720px; margin-inline: auto; } #tabs { padding-top: 14px; } }
 @media (prefers-reduced-motion: reduce) { #root, .piece { transition: none; } }
+/* A low card: the board gets the room. */
+@media (max-height: 380px) {
+  #tabs { padding-top: 3px; } #tabs button { padding: 2px; }
+  #root { gap: 4px; padding: 4px 10px 8px; }
+  #root .status { min-height: 0; font-size: 12px; line-height: 1.3; }
+  #root .pad button, #root .row > button { padding-block: 5px; }
+  #root .score { display: none; }
+}
 .row { display: flex; align-items: center; gap: 8px; flex: none; }
 .spread { justify-content: space-between; }
 .status { min-height: 20px; font-weight: 600; flex: none; }
@@ -57,7 +65,7 @@ button:disabled { opacity: .45; cursor: default; }
 .promotion button:hover { background: #fff; }
 .promotion kbd { position: absolute; bottom: 1px; right: 4px; font: 600 10px system-ui; }
 
-.level { font-weight: 600; transition: color .25s; }
+.rating { font-weight: 600; white-space: nowrap; transition: color .25s; }
 .video-text { min-width: 0; font-weight: 600; } .video-text .soft { font-weight: 400; font-size: 12px; }
 .video-text + button { flex: none; }
 .topic { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -74,7 +82,7 @@ code { font: 12.5px ui-monospace, Consolas, monospace; background: var(--button)
 .card-links .link:hover { background: none; text-decoration: underline; }
 .actions button, .pad button { flex: 1; padding: 9px 0; }
 
-.sudoku { width: min(92cqw, 92cqh, 320px); aspect-ratio: 1; display: grid; grid-template-columns: repeat(4, 1fr); border: 2px solid var(--text); border-radius: 6px; overflow: hidden; }
+.sudoku { width: min(92cqw, 92cqh, 460px); aspect-ratio: 1; display: grid; grid-template: repeat(4, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); border: 2px solid var(--text); border-radius: 6px; overflow: hidden; }
 .sudoku button { border-radius: 0; border: 1px solid var(--line); background: none; font-size: 24px; padding: 0; color: #2f7de1; outline-offset: -3px; }
 .sudoku button:nth-child(4n+2) { border-right: 2px solid var(--text); }
 .sudoku button:nth-child(n+5):nth-child(-n+8) { border-bottom: 2px solid var(--text); }

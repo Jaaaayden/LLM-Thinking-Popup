@@ -28,7 +28,7 @@ test('each corner resizes and leaves the opposite one alone', () => {
 
 test('resizing stops at the minimum and at the window edge', () => {
   const small = cardRect.resize(RECT, 'tl', 900, 900, VIEW);
-  assert.deepStrictEqual([small.width, small.height, small.left + small.width], [280, 300, 460]);
+  assert.deepStrictEqual([small.width, small.height, small.left + small.width], [280, 360, 460]);
   const large = cardRect.resize(RECT, 'br', 5000, 5000, VIEW);
   assert.deepStrictEqual([large.left + large.width, large.top + large.height], [1280, 800]);
 });

@@ -134,7 +134,7 @@ test('Esc drops a marked corner, and otherwise is left to the card', async () =>
 
 // A pointer over the board, in cells: [2.5, 0.5] is the middle of the third.
 function pointer(size) {
-  const board = root.querySelector('.level');
+  const board = root.querySelector('.level-board');
   board.getBoundingClientRect = () => ({ left: 0, top: 0, width: size * 100, height: size * 100 });
   const at = ([x, y]) => ({ button: 0, pointerId: 1, clientX: x * 100, clientY: y * 100 });
   return {

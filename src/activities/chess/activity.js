@@ -16,7 +16,7 @@
 
     const title = el('span', { class: 'soft' });
     const time = el('span', { class: 'soft', title: 'Time on this puzzle' });
-    const level = el('span', { class: 'level' });
+    const level = el('span', { class: 'rating' });
     const space = el('div', { class: 'board-space' });
     const status = el('div', { class: 'status', role: 'status' });
     const hint = el('button', { onclick: showHint, title: 'Shows the piece, then its target' }, 'Hint');

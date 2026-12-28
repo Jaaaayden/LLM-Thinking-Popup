@@ -27,7 +27,7 @@ async function open(activity) {
   page = await t.openChat();
   await send();
   card = await t.card(page);
-  await card.locator('.level').waitFor();
+  await card.locator('.level-board').waitFor();
   await settled();
 }
 // The board as saved: { level, drawn, hints, ... }.
@@ -37,7 +37,7 @@ async function saved(game) {
   return store.boards[store.difficulty];
 }
 async function middle(size, cell) {
-  const { x, y, width } = await card.locator('.level').boundingBox();
+  const { x, y, width } = await card.locator('.level-board').boundingBox();
   const step = width / size;
   return [x + (cell % size + 0.5) * step, y + (Math.floor(cell / size) + 0.5) * step];
 }
@@ -133,7 +133,7 @@ test('meander: solved with the keyboard, after closing the card halfway', async 
   await open('meander');
   const { level: { size, path } } = await saved('meander');
   const keys = path.slice(1).map((cell, i) => arrow(size, path[i], cell));
-  await card.locator('.level').focus();
+  await card.locator('.level-board').focus();
   await press(...keys.slice(0, 10));
   const back = { ArrowUp: 'ArrowDown', ArrowDown: 'ArrowUp', ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft' };
   await press(back[keys[9]]); // the way it came: one cell back
@@ -148,7 +148,7 @@ test('meander: solved with the keyboard, after closing the card halfway', async 
   await card.getByText('Where you left off').waitFor();
   const again = await saved('meander');
   assert.deepStrictEqual([again.level.path, again.drawn], [path, path.slice(0, 11)]);
-  await card.locator('.level').focus();
+  await card.locator('.level-board').focus();
   await press(...keys.slice(10));
   await card.getByText(/^Solved in/).waitFor();
   await press('Enter');
@@ -205,7 +205,7 @@ test('each difficulty keeps its own board, and the next level is there at once',
   const { level: easy } = await saved('parcels');
   await drag(easy.size, corners(easy.size, easy.parcels[0]));
   await card.getByRole('button', { name: 'Hard' }).click();
-  await card.locator('.level').waitFor();
+  await card.locator('.level-board').waitFor();
   assert.strictEqual((await saved('parcels')).level.difficulty, 'hard');
   await card.getByRole('button', { name: 'Easy' }).click();
   assert.deepStrictEqual((await saved('parcels')).drawn, [easy.parcels[0]]);
@@ -214,7 +214,7 @@ test('each difficulty keeps its own board, and the next level is there at once',
   const ms = await card.evaluate(async () => {
     const start = performance.now();
     [...document.querySelectorAll('button')].find((b) => b.textContent === 'Skip').click();
-    while (!document.querySelector('.level')) await new Promise(requestAnimationFrame);
+    while (!document.querySelector('.level-board')) await new Promise(requestAnimationFrame);
     return performance.now() - start;
   });
   assert.ok(ms < 100, `${ms} ms`);
