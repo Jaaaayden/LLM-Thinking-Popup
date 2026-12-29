@@ -8,12 +8,12 @@ after(() => t.close());
 
 // Opens the popup as a page while the chat stays the active tab, as it is
 // under the real popup.
-async function popup(chat) {
+async function popup(chat, tab = 'General') {
   const url = await t.inExtension(() => location.href);
   const page = await t.context.newPage();
   await page.goto(url);
   await page.locator('#sites input').first().waitFor({ state: 'attached' });
-  await page.getByRole('tab', { name: 'General' }).click(); // it opens on the last one used
+  await page.getByRole('tab', { name: tab }).click(); // it opens on the last one used
   await chat?.bringToFront();
   return page;
 }
@@ -21,10 +21,10 @@ async function popup(chat) {
 test('settings are saved, and the page follows at once', async () => {
   const chat = await t.openChat('https://claude.ai/new');
   const p = await popup();
-  assert.deepStrictEqual(await p.locator('[data-for]:visible').evaluateAll((l) => l.map((e) => e.dataset.for)), ['chess sudoku meander parcels']);
   await p.getByLabel('Right away').check();
-  await p.locator('[data-setting=activity]').selectOption('sudoku');
   await p.getByLabel('Grok').uncheck();
+  await p.getByRole('tab', { name: 'Activities' }).click();
+  await p.locator('[data-setting=activity]').selectOption('sudoku');
   assert.deepStrictEqual(await p.evaluate(() => chrome.storage.sync.get(['startDelay', 'activity', 'sitesOff'])),
     { startDelay: 0, activity: 'sudoku', sitesOff: ['grok'] });
   await chat.bringToFront();
@@ -51,7 +51,8 @@ test('1.1 settings carry over', async () => {
 });
 
 test('video links: a bad one is named', async () => {
-  const p = await popup();
+  const p = await popup(null, 'Activities');
+  await p.locator('[data-activity=video] summary').click();
   await p.fill('#videos', 'https://youtu.be/dQw4w9WgXcQ\nhttps://vimeo.com/1');
   assert.match(await p.locator('#videoNote').textContent(), /vimeo\.com\/1/);
   await p.fill('#videos', 'https://youtu.be/dQw4w9WgXcQ');
@@ -99,18 +100,48 @@ test('Open now shows the card without a reply; elsewhere it says why not', async
   await p.close();
 });
 
-test('Difficulty: the base for each game, chess on its own, and what the streak makes of it', async () => {
+test('Activities: each one has its settings, whichever is shown while waiting', async () => {
+  await t.inExtension(async () => {
+    await chrome.storage.sync.clear();
+    await chrome.storage.sync.set({ activity: 'meander' });
+  });
+  const p = await popup(null, 'Activities');
+  const open = () => p.locator('[data-activity][open]').evaluateAll((l) => l.map((e) => e.dataset.activity));
+  assert.deepStrictEqual(await open(), ['meander']);
+  // A row for everything that can be picked, except Nothing.
+  const ids = await p.locator('[data-setting=activity] option').evaluateAll((l) => l.map((o) => o.value));
+  assert.deepStrictEqual(await p.locator('[data-activity]').evaluateAll((l) => l.map((e) => e.dataset.activity)), ids.filter((id) => id !== 'off'));
+  const state = (id) => p.locator(`[data-activity=${id}] .state`);
+  for (const id of ids.slice(0, -1)) assert.ok(await state(id).textContent(), id);
+  // Changed without switching to it.
+  await p.locator('[data-activity=parcels] summary').click();
+  assert.deepStrictEqual(await open(), ['parcels']);
+  await p.locator('[name=baseParcels][value=medium]').check();
+  await p.locator('[data-activity=parcels] .state', { hasText: 'Medium' }).waitFor();
+  await p.locator('[data-activity=feed] summary').click();
+  await p.locator('[data-setting=feedSite]').selectOption('instagram');
+  assert.strictEqual(await state('feed').textContent(), 'Instagram Reels');
+  await p.locator('[data-activity=chess] summary').click();
+  await p.locator('[data-setting=puzzleDifficulty]').selectOption('hardest');
+  assert.strictEqual(await state('chess').textContent(), 'Hardest');
+  assert.deepStrictEqual(await p.evaluate(() => chrome.storage.sync.get(['activity', 'baseParcels', 'feedSite', 'puzzleDifficulty'])),
+    { activity: 'meander', baseParcels: 'medium', feedSite: 'instagram', puzzleDifficulty: 'hardest' });
+  // Picking one opens its row; Nothing closes them all.
+  await p.locator('[data-setting=activity]').selectOption('cards');
+  assert.deepStrictEqual(await open(), ['cards']);
+  await p.locator('[data-setting=activity]').selectOption('off');
+  assert.deepStrictEqual(await open(), []);
+  await p.close();
+});
+
+test('Activities: the base for each game, and what the streak makes of it', async () => {
   await t.inExtension(async () => {
     await chrome.storage.sync.clear();
     await chrome.storage.sync.set({ startDelay: 0, activity: 'sudoku' });
     await chrome.storage.local.set({ form: { sudoku: { lift: 1.2, at: Date.now(), usual: {} } } });
   });
-  const p = await popup();
-  await p.getByText('Easy', { exact: true }).first().waitFor();
-  await p.locator('#toLevels').click();
-  assert.strictEqual(await p.getByRole('tab', { name: 'Difficulty' }).getAttribute('aria-selected'), 'true');
+  const p = await popup(null, 'Activities');
   assert.strictEqual(await p.locator('#general').isVisible(), false);
-  await p.locator('#account input').waitFor();
   await p.getByText('Now at Easy +, from your last ones').waitFor();
   await p.getByLabel('Harder on a streak').uncheck();
   await p.getByText('Now at Easy +').waitFor({ state: 'hidden' });
@@ -125,9 +156,9 @@ test('Difficulty: the base for each game, chess on its own, and what the streak 
   assert.strictEqual(await card.locator('.raised').count(), 0);
   // It opens where it was closed.
   await p.reload();
-  await p.locator('#levels').waitFor();
+  await p.locator('[data-activity=sudoku][open]').waitFor();
   await p.getByRole('tab', { name: 'General' }).click();
-  for (const tab of ['General', 'Difficulty', 'Stats']) {
+  for (const tab of ['General', 'Activities', 'Stats']) {
     await p.getByRole('tab', { name: tab }).click();
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${tab} scrolls sideways`);
   }
@@ -144,7 +175,7 @@ test('an activity picked in the popup is used in a chat that had another one', a
   await (await t.card(chat)).locator('.board').waitFor();
   await chat.evaluate(() => chat.finish());
   await t.closed(chat);
-  const p = await popup();
+  const p = await popup(null, 'Activities');
   await p.locator('[data-setting=activity]').selectOption('meander');
   await chat.bringToFront();
   await chat.waitForTimeout(1000);

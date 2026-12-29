@@ -29,6 +29,12 @@ async function popup(tab = 'General') {
   return p;
 }
 
+async function chessSettings() {
+  const p = await popup('Activities');
+  if (!await p.locator('[data-activity=chess][open]').count()) await p.locator('[data-activity=chess] summary').click();
+  return p;
+}
+
 const until = async (what, isTrue) => {
   for (let i = 0; i < 100; i++) {
     if (await isTrue()) return;
@@ -52,7 +58,7 @@ async function solve(card) {
 
 test('link Chess.com, solve a puzzle, and see the level change', async () => {
   t.state.accounts['https://api.chess.com/pub/player/erik/stats'] = { status: 200, json: reply('chesscom-erik') };
-  let p = await popup('Difficulty');
+  let p = await chessSettings();
   await p.fill('#account input', 'Erik');
   await p.getByText('Link', { exact: true }).click();
   await p.getByText('on Chess.com').waitFor();
@@ -79,7 +85,7 @@ test('link Chess.com, solve a puzzle, and see the level change', async () => {
 
   await p.close();
   await t.store({ chessLevel: { ...(await t.stored('chessLevel')), played: 12 } });
-  p = await popup('Difficulty');
+  p = await chessSettings();
   await p.getByText('Your 12 puzzles here count for more than these.').waitFor();
   await p.getByText('Unlink').click();
   await p.locator('#account input').waitFor();
@@ -124,7 +130,7 @@ test('a mistake lowers the level once, and the puzzle comes back another day', a
 
 test('linking: an unknown name and no network are explained, and puzzles still work', async () => {
   t.state.accounts['https://lichess.org/api/user/nobody-here'] = { status: 404, json: { error: 'Not found' } };
-  const p = await popup('Difficulty');
+  const p = await chessSettings();
   await p.getByLabel('Site', { exact: true }).selectOption('lichess');
   await p.fill('#account input', 'nobody-here');
   await p.locator('#account input').press('Enter');
@@ -189,7 +195,7 @@ test('video: when none will play, it says so instead of going round', async () =
 });
 
 test('popup: topics for videos and the feed are kept', async () => {
-  const p = await popup();
+  const p = await popup('Activities');
   await p.locator('[data-setting=activity]').selectOption('video');
   const chips = p.locator('#videoTopics button');
   await chips.first().waitFor();

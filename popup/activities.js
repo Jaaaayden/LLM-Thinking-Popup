@@ -3,12 +3,15 @@
   const { el } = BT;
   const $ = (id) => document.getElementById(id);
   const settings = await BT.settings.load();
+  const state = (id, text) => { document.querySelector(`[data-activity=${id}] .state`).textContent = text; };
 
   // Chess: the level, and a linked Chess.com or Lichess account.
   async function drawLevel() {
     const level = await BT.level.load();
     const known = level.played || level.from;
     const from = level.from && `from ${BT.accounts.SITES[level.from].name}`;
+    const { value, selectedOptions } = $('puzzleLevel');
+    state('chess', value !== 'auto' ? selectedOptions[0].textContent.split(',')[0] : known ? `Level ${Math.round(level.rating)}` : 'Matches my level');
     $('level').replaceChildren(
       el('span', {}, el('b', {}, known ? `Level ${Math.round(level.rating)}` : 'Level not known yet'),
         el('span', { class: 'soft' }, level.played ? `± ${Math.round(level.rd)} · ${level.played} ${level.played === 1 ? 'puzzle' : 'puzzles'}`
@@ -71,11 +74,14 @@
   }
 
   drawLevel();
+  $('puzzleLevel').addEventListener('input', drawLevel);
   chrome.storage.onChanged.addListener((changes) => { if (changes[BT.level.KEY]) drawLevel(); });
   drawAccount(await BT.accounts.load());
-  if (settings.activity === 'chess') {
-    BT.accounts.refresh().then((account) => { if (account) drawAccount(account); });
-  }
+  // Fresh ratings are asked for only when the chess settings are looked at.
+  const row = document.querySelector('[data-activity=chess]');
+  const refresh = () => BT.accounts.refresh().then((account) => { if (account) drawAccount(account); });
+  if (row.open) refresh();
+  else row.addEventListener('toggle', refresh, { once: true });
 
   // Topics as buttons that are on or off.
   function chips(root, topics, isOn, toggle) {
@@ -106,6 +112,7 @@
   function count() {
     const topics = picked();
     const n = videos.filter((v) => topics.includes(v[1])).length + (topics.includes('mine') ? links() : 0);
+    state('video', n ? `${n} videos` : 'Every topic');
     $('videoCount').textContent = n ? `${n} videos, last checked ${new Date(`${checked}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
       : 'Nothing picked, so every topic plays.';
   }

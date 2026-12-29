@@ -30,9 +30,9 @@ The top of the card says where the AI is:
 
 - Solve puzzles in a row, in any game, for a streak. The first mistake or hint in a puzzle keeps it, the second ends it.
   Skipping and closing cost nothing.
-- The popup's **Difficulty** tab sets where each game starts, e.g. sudoku on Medium. Quick, clean solves raise it by up to
-  three steps from there and mistakes lower it by one at most; chess goes up to 200 points above your level. A switch
-  turns that off.
+- The popup's **Activities** tab picks what to show and has the settings of each activity, e.g. your video topics, or
+  sudoku starting at Medium. Quick, clean solves raise a puzzle by up to three steps from its start and mistakes lower
+  it by one at most; chess goes up to 200 points above your level. A switch turns that off.
 
 ## Try it
 

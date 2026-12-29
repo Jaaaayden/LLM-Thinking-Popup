@@ -17,14 +17,24 @@
     else control.value = settings[name];
     const number = typeof settings[name] === 'number';
     control.oninput = () => {
-      if (name === 'activity') chrome.storage.local.set({ activityPicked: Date.now() }); // also in chats that had another
+      if (name === 'activity') {
+        chrome.storage.local.set({ activityPicked: Date.now() }); // also in chats that had another
+        unfold(control.value);
+      }
       if (name.startsWith('base')) BT.ramp.reset(name.slice(4).toLowerCase()).then(drawSteps);
       set(name, control.type === 'checkbox' ? control.checked : number ? Number(control.value) : control.value);
     };
   }
+  // Each activity's settings fold out of its row; the one in use is open.
+  function unfold(id) {
+    for (const row of document.querySelectorAll('[data-activity]')) row.open = row.dataset.activity === id;
+  }
+  unfold(settings.activity);
+  const state = (id, text) => { document.querySelector(`[data-activity=${id}] .state`).textContent = text; };
+
   function draw() {
     drawSteps();
-    for (const part of document.querySelectorAll('[data-for]')) part.hidden = !part.dataset.for.split(' ').includes(settings.activity);
+    state('feed', document.querySelector('[data-setting=feedSite]').selectedOptions[0].textContent);
     for (const part of document.querySelectorAll('[data-not-for]')) part.hidden = part.dataset.notFor === settings.activity;
     $('delayHint').textContent = settings.startDelay
       ? `Skips quick replies, such as one done in ${settings.startDelay - 1} s.` : 'Shows for every reply, even a quick one.';
@@ -51,7 +61,6 @@
     };
   });
   show(tabs.some((tab) => tab.id === `tab-${localStorage.popupTab}`) ? localStorage.popupTab : 'general', false);
-  $('toLevels').onclick = () => show('levels');
 
   // What the streak has made of each base.
   async function drawSteps() {
@@ -60,9 +69,8 @@
       const base = settings[`base${game[0].toUpperCase()}${game.slice(1)}`];
       const { step, raised } = BT.ramp.step(game, base, await BT.ramp.load(game), settings.harder);
       at.textContent = raised ? `Now at ${STEP_NAMES[step]}, from your last ones` : '';
+      state(game, STEP_NAMES[step]);
     }
-    $('howHard').textContent = settings.activity === 'chess' ? 'Puzzles near your level'
-      : BT.ramp.BASES[settings[`base${settings.activity[0].toUpperCase()}${settings.activity.slice(1)}`]] || '';
   }
 
   $('sites').append(...BT.adapters.map(({ id, name }) => el('label', {}, el('input', {
@@ -73,6 +81,7 @@
 
   const cards = (await BT.decks.cards()).length;
   $('cardCount').textContent = cards === 1 ? '1 card' : cards ? `${cards} cards` : 'For example “Capital of Peru :: Lima”';
+  state('cards', cards ? $('cardCount').textContent : 'None yet');
   $('notes').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('src/notes/notes.html') });
 
   $('videos').value = await BT.videos.loadText();

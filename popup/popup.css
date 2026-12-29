@@ -34,6 +34,22 @@ input[type=checkbox] { width: 16px; height: 16px; }
 .chips button { padding: 4px 11px; border-radius: 99px; font-size: 12px; transition: transform .2s cubic-bezier(.3, 1.6, .5, 1); }
 .chips button:active { transform: scale(.94); }
 .chips button[aria-pressed=true] { background: var(--accent); color: #fff; }
+/* One row per activity. Its settings fold out. */
+:root { interpolate-size: allow-keywords; }
+.rows { padding: 0; }
+details + details { border-top: 1px solid var(--line); }
+summary { display: flex; align-items: baseline; gap: 7px; padding: 10px 0; cursor: pointer; list-style: none; border-radius: 6px; }
+summary::-webkit-details-marker { display: none; }
+summary b { font-weight: 600; }
+summary .state { margin-left: auto; color: var(--soft); font-variant-numeric: tabular-nums; }
+summary::after { content: ''; flex: none; align-self: center; width: 6px; height: 6px; margin: 0 3px 3px 2px; border: solid var(--soft); border-width: 0 1.5px 1.5px 0; rotate: 45deg; transition: rotate .25s, margin .25s; }
+[open] > summary::after { rotate: 225deg; margin-bottom: -3px; }
+summary:hover b { color: var(--accent); }
+summary:focus-visible { outline: 2px solid #2f7de1; outline-offset: 2px; }
+details::details-content { height: 0; opacity: 0; overflow: clip; transition: height .28s cubic-bezier(.3, .9, .3, 1), opacity .2s, content-visibility .28s allow-discrete; }
+details[open]::details-content { height: auto; opacity: 1; }
+.inside { padding: 0 0 12px; }
+.inside .choices { flex: 0 1 210px; }
 #level .link { flex: none; }
 #level b { font-size: 18px; font-weight: 650; margin-right: 6px; }
 #account { background: var(--button); border-radius: 10px; padding: 8px 10px; margin: 4px 0; }
@@ -45,7 +61,7 @@ input[type=checkbox] { width: 16px; height: 16px; }
 .ratings div { display: flex; flex-direction: column; }
 .ratings b { font-size: 15px; }
 .ratings span { font-size: 11px; }
-@media (prefers-reduced-motion: reduce) { .chips button, #thumb, .switch, .switch::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .chips button, #thumb, summary::after, details::details-content, .switch, .switch::after { transition: none; } }
 dl.big { grid-template-columns: 1fr 1fr; padding-bottom: 10px; }
 dl { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; margin: 2px 0 6px; }
 dl div { display: flex; flex-direction: column; }
