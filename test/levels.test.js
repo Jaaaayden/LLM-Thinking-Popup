@@ -237,7 +237,7 @@ test('parcels: drag either way, tap to take away, tap two corners', async () => 
   drag([1.5, 1.5], [1.5, 1.5]); // a tap
   assert.deepStrictEqual(drawn(), []);
   drag([0.5, 0.5], [1.5, 0.5]);
-  assert.strictEqual(says(), 'The clue says 4');
+  assert.strictEqual(says(), 'The clue says 4. Drag on, or tap it to clear');
   drag([2.5, 0.5], [9, 9]); // off the board: as far as the last cell
   assert.deepStrictEqual(drawn(), [[2, 0, 1, 3]]);
   for (const corner of [[0.5, 0.5], [1.5, 1.5]]) { p.down(corner); p.up(); }
@@ -247,5 +247,59 @@ test('parcels: drag either way, tap to take away, tap two corners', async () => 
   p.down([0.5, 0.5]); // and then the board is at rest
   p.up();
   assert.match(says(), /^Solved in/);
+  activity.unmount();
+});
+
+test('parcels: from the middle to both sides, in one stroke or in two', async () => {
+  // The middle row is one parcel of 3, and so are the other two.
+  const rows = () => ({ size: 3, clues: [{ cell: 1, area: 3, shape: 'wide' }, { cell: 4, area: 3, shape: 'wide' }, { cell: 6, area: 0, shape: '' }],
+    parcels: [[0, 0, 3, 1], [0, 1, 3, 1], [0, 2, 3, 1]] });
+  made = [rows(), rows()];
+  const activity = await mount('parcels');
+  const p = pointer(3);
+  const stroke = (...cells) => { p.down(cells[0]); p.move(...cells.slice(1)); p.up(); };
+  const says = () => root.querySelector('.status').textContent;
+  const plan = () => root.querySelector('.plan');
+  const [undo, clear] = ['Undo', 'Clear'].map((name) => [...root.querySelectorAll('button')].find((b) => b.textContent === name));
+  stroke([1.5, 1.5], [0.5, 1.5], [1.5, 1.5], [2.5, 1.5]);
+  assert.deepStrictEqual(drawn(), [[0, 1, 3, 1]]);
+
+  stroke([1.5, 0.5], [0.5, 0.5]); // let go halfway: it stays, dashed
+  assert.deepStrictEqual(drawn(), [[0, 1, 3, 1]]);
+  assert.ok(plan() && !plan().classList.contains('fits'));
+  assert.match(says(), /^The clue says 3\. Drag on/);
+  stroke([1.5, 0.5], [2.5, 0.5]); // and goes on from there
+  assert.deepStrictEqual(drawn(), [[0, 1, 3, 1], [0, 0, 3, 1]]);
+  assert.strictEqual(plan(), null);
+
+  // A parcel taken by its side gets smaller, and one Undo brings it back.
+  stroke([2.5, 0.5], [1.5, 0.5]);
+  assert.deepStrictEqual([drawn(), !!plan()], [[[0, 1, 3, 1]], true]);
+  undo.click();
+  assert.deepStrictEqual([drawn(), !!plan()], [[[0, 1, 3, 1], [0, 0, 3, 1]], false]);
+
+  // A tap clears a draft, and so do Undo, Clear and Esc, without touching the rest.
+  for (const drop of [() => stroke([0.5, 2.5]), () => undo.click(), () => activity.press('Escape')]) {
+    stroke([0.5, 2.5], [1.5, 1.5]); // two clues in it
+    assert.match(says(), /^More than one clue in it\. Drag on/);
+    assert.strictEqual(undo.disabled, false);
+    drop();
+    assert.deepStrictEqual([drawn(), plan()], [[[0, 1, 3, 1], [0, 0, 3, 1]], null]);
+  }
+  stroke([0.5, 2.5], [1.5, 1.5]);
+  clear.click();
+  assert.deepStrictEqual([drawn(), plan()], [[], null]);
+  activity.unmount();
+});
+
+test('parcels: a draft and two taps, and a new one on another clue', async () => {
+  made = [{ size: 3, clues: [{ cell: 0, area: 4, shape: '' }, { cell: 2, area: 3, shape: 'tall' }, { cell: 6, area: 0, shape: '' }],
+    parcels: [[0, 0, 2, 2], [2, 0, 1, 3], [0, 2, 2, 1]] }];
+  const activity = await mount('parcels');
+  const p = pointer(3);
+  const tap = (at) => { p.down(at); p.up(); };
+  p.down([0.5, 0.5]); p.move([1.5, 0.5]); p.up();
+  tap([1.5, 1.5]); // right beside the draft: it takes that cell in
+  assert.deepStrictEqual(drawn(), [[0, 0, 2, 2]]);
   activity.unmount();
 });

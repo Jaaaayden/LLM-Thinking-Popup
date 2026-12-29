@@ -103,7 +103,7 @@
       board = store.boards[step];
       done = false;
       clock = new BT.ActiveClock({ elapsed: board.elapsed });
-      view = new game.View(space, { level: board.level, get drawn() { return board.drawn; }, change, say, sounds: ctx.sounds });
+      view = new game.View(space, { level: board.level, get drawn() { return board.drawn; }, change, redraw: () => draw(), say, sounds: ctx.sounds });
       play.controls(undo, clear, hint, skip);
       say(game.begun(board.level, board.drawn) ? 'Where you left off' : game.help(board.level));
       draw();
@@ -118,8 +118,8 @@
 
     function draw(marks) {
       view.draw(marks);
-      undo.disabled = !board.undo.length;
-      clear.disabled = !game.begun(board.level, board.drawn);
+      undo.disabled = !board.undo.length && !view.unfinished;
+      clear.disabled = !game.begun(board.level, board.drawn) && !view.unfinished;
       play.time(clock.read());
     }
 
@@ -134,17 +134,21 @@
       if (done) finish(); else save();
     }
     function undoOne() {
-      if (done || !board?.undo.length) return;
-      view.cancel();
+      if (done || !board) return;
+      if (view.cancel() || !board.undo.length) {
+        say('');
+        return draw();
+      }
       board.drawn = board.undo.pop();
       say('');
       draw();
       save();
     }
     function clearAll() {
-      if (done || !board || !game.begun(board.level, board.drawn)) return;
+      if (done || !board) return;
       view.cancel();
       say(game.help(board.level));
+      if (!game.begun(board.level, board.drawn)) return draw();
       change(game.start(board.level));
     }
     function showHint() {

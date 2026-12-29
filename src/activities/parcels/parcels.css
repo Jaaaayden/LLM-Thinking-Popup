@@ -11,9 +11,12 @@
 .parcels .look-3 { --field: #ecaa93; --edge: #98452a; }
 .parcels .look-4 { --field: #c9b8e4; --edge: #64499a; }
 .parcels .look-5 { --field: #9ad6c6; --edge: #1f7462; }
-.parcels .clue rect, .parcels .clue circle { fill: #fffdf6; stroke: #2a2a22; stroke-width: 5; }
+.parcels .clue rect { fill: #fffdf6; stroke: #2a2a22; stroke-width: 5; }
+.parcels .clue .back { stroke: #fffdf6; stroke-width: 6; }
+.parcels .clue .any { fill: none; stroke-width: 3.6; stroke-dasharray: 8 6; stroke-linecap: round; }
 .parcels .clue text { fill: #1d1d18; }
 .parcels .plan { fill: #2f6fde22; stroke: var(--soft); stroke-width: 7; stroke-dasharray: 16 11; pointer-events: none; }
+.parcels .been { fill: none; stroke: var(--soft); stroke-width: 4; stroke-dasharray: 4 12; stroke-linecap: round; opacity: .7; pointer-events: none; }
 .parcels .plan.fits { stroke: var(--good); stroke-width: 9; stroke-dasharray: none; fill: #2f8f5033; }
 .parcels .spot { fill: none; stroke: var(--ring); stroke-width: 6; transition: transform .14s ease-out, opacity .14s; pointer-events: none; }
 .parcels .mistake { fill: #b3261e1f; stroke: var(--mistake); stroke-width: 7; stroke-dasharray: 14 10; animation: level-appear .2s; }

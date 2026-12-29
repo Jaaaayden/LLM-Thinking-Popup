@@ -25,7 +25,7 @@ function extensionId(dir) {
 
 async function start({ lichess = DAILY, colorScheme = 'light', csp, reducedMotion } = {}) {
   const context = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'braintease-')), {
-    channel: 'chromium',
+    ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: 'chromium' }),
     headless: true,
     viewport: { width: 1280, height: 800 },
     colorScheme,

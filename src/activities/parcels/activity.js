@@ -2,6 +2,7 @@
   const { svg, parcels } = BT;
   const FIELDS = 6; // looks in parcels.css
   const SHAPES = { square: [58, 58], tall: [44, 74], wide: [74, 44] };
+  const ANY = [[36, 78], [78, 36], [55, 55]]; // the square lies over the other two
   const WORDS = { square: 'a square', tall: 'taller than wide', wide: 'wider than tall', '': 'any shape' };
 
   // Furrows and dots, so that two fields differ in more than colour.
@@ -12,7 +13,9 @@
       this.api = api;
       const { size, clues } = api.level;
       this.size = size;
-      this.drag = null; // { from, to, moved } while the pointer is down
+      this.drag = null; // { path, base, moved } while the pointer is down: see stroke()
+      this.draft = null; // a parcel that does not fit yet: the next drag goes on with it
+      this.taken = false; // the draft was a parcel before: Undo brings that back
       this.corner = null; // the first corner, when drawing by taps or keys
       this.cursor = clues[0].cell;
       this.keys = false; // the cursor shows once a key is used
@@ -20,12 +23,13 @@
       this.nodes = new Map(); // parcel -> its drawing
 
       this.land = svg('g');
+      this.clues = svg('g', {}, ...clues.map((clue) => this.clue(clue)));
       this.extra = svg('g');
       this.spot = svg('rect', { class: 'spot', x: 7, y: 7, width: 86, height: 86, rx: 12 });
       this.root = svg('svg', { viewBox: `0 0 ${size * 100} ${size * 100}`, class: 'level-board parcels', tabindex: 0, role: 'application' },
         svg('defs', {}, ...PATTERNS.map((d, i) => svg('pattern', { id: `field-${i}`, width: 20, height: 20, patternUnits: 'userSpaceOnUse' }, svg('path', { d })))),
         ...Array.from({ length: size * size }, (_, i) => svg('rect', { ...this.box([i % size, Math.floor(i / size), 1, 1], 3), rx: 8, class: 'tile' })),
-        this.land, ...clues.map((clue) => this.clue(clue)), this.extra, this.spot);
+        this.land, this.clues, this.extra, this.spot);
       this.root.onpointerdown = (e) => this.down(e);
       this.root.onpointermove = (e) => this.move(e);
       this.root.onpointerup = () => this.up();
@@ -35,12 +39,13 @@
 
     box([left, top, w, h], gap) { return { x: left * 100 + gap, y: top * 100 + gap, width: w * 100 - 2 * gap, height: h * 100 - 2 * gap }; }
 
-    // The frame around a clue is the shape it asks for, and round means any.
+    // The frame around a clue is the shape it asks for. Any shape is all three,
+    // dashed, because it could be each of them.
     clue({ cell, area, shape }) {
-      const [w, h] = SHAPES[shape] || [];
-      const frame = shape ? svg('rect', { x: -w / 2, y: -h / 2, width: w, height: h, rx: 7 }) : svg('circle', { r: 34 });
+      const frame = ([w, h], look = {}) => svg('rect', { x: -w / 2, y: -h / 2, width: w, height: h, rx: 7, ...look });
+      const frames = shape ? [frame(SHAPES[shape])] : ANY.flatMap((size) => [frame(size, { class: 'back' }), frame(size, { class: 'any' })]);
       return svg('g', { class: 'clue', transform: `translate(${(cell % this.size) * 100 + 50} ${Math.floor(cell / this.size) * 100 + 50})` },
-        frame, svg('text', {}, area ? String(area) : '?'));
+        ...frames, svg('text', {}, area ? String(area) : '?'));
     }
 
     // One of six looks per clue; neighbours in the finished map differ.
@@ -83,20 +88,32 @@
       return [...wrong, svg('rect', { ...this.box(ring, 6), rx: 14, class: 'ring' })];
     }
 
-    // The rectangle being drawn: solid when it fits, dashed when it does not.
+    // What is being drawn: { rect, all, live }. live: it follows the pointer or the keys.
+    plans() {
+      const { drag, draft, corner, keys, cursor, size } = this;
+      if (drag?.moved) return { ...parcels.stroke(this.api.level, drag.base, drag.path), live: true };
+      if (corner !== null) return { rect: parcels.between(size, corner, keys ? cursor : corner), live: true };
+      return draft && { rect: draft };
+    }
+
+    // Solid when it fits, dashed when it does not. When the pointer has come back
+    // in, a faint line shows how far it has been: going on to the other side
+    // takes that along again.
     preview() {
-      const from = this.drag?.moved ? this.drag.from : this.corner;
       this.plan?.remove();
       this.plan = null;
       this.spot.style.opacity = this.keys ? 1 : 0;
       this.spot.style.transform = `translate(${(this.cursor % this.size) * 100}px, ${Math.floor(this.cursor / this.size) * 100}px)`;
       this.root.setAttribute('aria-label', this.describe());
-      if (from === null || from === undefined) return;
-      const rect = parcels.between(this.size, from, this.drag?.moved ? this.drag.to : this.keys ? this.cursor : from);
+      const now = this.plans();
+      if (!now) return;
+      const { rect, all, live } = now;
       const fit = parcels.check(this.api.level, rect);
-      this.plan = svg('rect', { ...this.box(rect, 6), rx: 14, class: `plan ${fit === 'fits' ? 'fits' : ''}` });
-      this.root.insertBefore(this.plan, this.spot);
-      this.api.say(`${rect[2]} × ${rect[3]} = ${rect[2] * rect[3]} ${rect[2] * rect[3] === 1 ? 'cell' : 'cells'} · ${fit === 'fits' ? '✓ fits' : this.why(fit, rect)}`);
+      this.plan = svg('g', {},
+        all && !parcels.same(all, rect) ? svg('rect', { ...this.box(all, 6), rx: 14, class: 'been' }) : '',
+        svg('rect', { ...this.box(rect, 6), rx: 14, class: `plan ${fit === 'fits' ? 'fits' : ''}` }));
+      this.root.insertBefore(this.plan, this.clues);
+      if (live) this.api.say(`${rect[2]} × ${rect[3]} = ${rect[2] * rect[3]} ${rect[2] * rect[3] === 1 ? 'cell' : 'cells'} · ${fit === 'fits' ? '✓ fits' : this.why(fit, rect)}`);
     }
 
     clueText({ area, shape }) { return `${area ? `${area} cells` : 'any size'}, ${WORDS[shape]}`; }
@@ -115,32 +132,45 @@
       }[fit];
     }
 
-    // Takes the rectangle if it fits.
-    settle(from, to) {
+    // Takes the rectangle if it fits. Otherwise it stays as a draft.
+    // was: the parcel it was made from, which it takes the place of
+    settle(rect, was = null) {
       const { level, drawn, change, say, sounds } = this.api;
-      this.corner = this.drag = null;
-      const rect = parcels.between(this.size, from, to);
-      const next = parcels.place(level, drawn, rect);
-      if (next === drawn) {
-        this.preview();
+      this.corner = this.drag = this.draft = null;
+      if (was && parcels.same(was, rect)) return this.preview();
+      const rest = was ? parcels.remove(drawn, was) : drawn;
+      const next = parcels.place(level, rest, rect);
+      if (next === rest) {
+        this.draft = rect;
+        this.taken = !!was;
+        if (was) change(rest); else this.api.redraw();
         const why = this.why(parcels.check(level, rect), rect);
-        say(`${why[0].toUpperCase()}${why.slice(1)}`, 'bad');
-        sounds.play('illegal');
-        return;
+        return say(`${why[0].toUpperCase()}${why.slice(1)}. Drag on, or tap it to clear`);
       }
       const cells = level.size ** 2 - next.reduce((sum, [, , w, h]) => sum + w * h, 0);
       say(`${cells} ${cells === 1 ? 'cell' : 'cells'} left`);
       sounds.play('moveSelf');
       change(next);
     }
-    // Marks a corner, finishes at the other one, or takes a parcel away.
+    // Clears a draft, takes a parcel away, or marks a corner and finishes at the
+    // other one. Right beside a draft it adds to it.
     tap(cell) {
       const { level, drawn, change, say } = this.api;
-      if (this.corner !== null) {
-        if (cell !== this.corner || parcels.check(level, parcels.between(this.size, cell, cell)) === 'fits') return this.settle(this.corner, cell);
+      const { size, corner, draft } = this;
+      if (corner !== null) {
+        const one = parcels.between(size, cell, cell);
+        if (cell !== corner || parcels.check(level, one) === 'fits') return this.settle(parcels.between(size, corner, cell));
         this.corner = null;
         say('');
         return this.preview();
+      }
+      if (draft) {
+        this.draft = null;
+        if (parcels.holds(draft, size, cell)) {
+          say('Cleared');
+          return this.api.redraw();
+        }
+        if (parcels.joins(level, draft, cell)) return this.settle(parcels.stroke(level, draft, [cell]).rect);
       }
       const there = parcels.at(level, drawn, cell);
       if (there) {
@@ -149,7 +179,7 @@
       }
       this.corner = cell;
       this.extra.replaceChildren();
-      this.preview();
+      this.api.redraw();
       const clue = level.clues.find((c) => c.cell === cell);
       const how = this.keys ? 'Stretch with the arrows, then Enter' : 'Now tap the opposite corner, or drag';
       say(clue ? `Wants ${this.clueText(clue)}. ${how}` : how);
@@ -166,28 +196,41 @@
       if (this.keys) this.corner = null;
       this.keys = false;
       const cell = this.cell(e);
-      this.drag = { from: cell, to: cell, moved: false };
+      this.drag = { path: [cell], base: null, moved: false };
       this.preview();
     }
+    // Goes on with what is under the pointer: the draft, or a parcel drawn before.
+    grab(cell) {
+      const { level, drawn } = this.api;
+      if (this.draft && parcels.joins(level, this.draft, cell)) return { base: this.draft };
+      const was = parcels.at(level, drawn, cell);
+      return was ? { base: was, was } : { base: null };
+    }
     move(e) {
-      if (!this.drag) return;
+      const { drag } = this;
+      if (!drag) return;
       const to = this.cell(e);
-      if (to === this.drag.to) return;
-      if (!this.drag.moved) this.extra.replaceChildren();
-      Object.assign(this.drag, { to, moved: true });
-      this.corner = null;
+      if (to === drag.path.at(-1)) return;
+      if (!drag.moved) {
+        this.extra.replaceChildren();
+        const from = this.corner === null ? {} : { base: null };
+        Object.assign(drag, { moved: true, ...this.grab(drag.path[0]), ...from });
+        this.corner = this.draft = null;
+      }
+      drag.path.push(to);
       this.preview();
     }
     up() {
       const { drag } = this;
       if (!drag) return;
+      this.cursor = drag.path.at(-1);
+      if (drag.moved) return this.settle(parcels.stroke(this.api.level, drag.base, drag.path).rect, drag.was);
       this.drag = null;
-      this.cursor = drag.to;
-      if (drag.moved) this.settle(drag.from, drag.to); else this.tap(drag.to);
+      this.tap(this.cursor);
     }
 
     onKey(key) {
-      if ((key === 'Backspace' || key === 'Escape') && this.corner !== null) {
+      if ((key === 'Backspace' || key === 'Escape') && (this.corner !== null || this.draft)) {
         this.cancel();
         this.api.say('');
         return true;
@@ -219,9 +262,14 @@
       order.forEach((rect, i) => this.nodes.get(rect.join()).animate([{}, { transform: 'scale(.9)' }, {}],
         { duration: 340, delay: 60 + i * 35, easing: 'cubic-bezier(.3, 1.35, .5, 1)' }));
     }
+    // Drops what is not finished. True if that was all there is to take back.
+    get unfinished() { return this.corner !== null || !!this.draft; }
     cancel() {
-      this.drag = this.corner = null;
+      const only = this.unfinished && !this.taken;
+      this.taken = false;
+      this.drag = this.corner = this.draft = null;
       this.preview();
+      return only;
     }
     focus() { this.root.focus({ preventScroll: true }); }
     remove() { this.root.remove(); }
@@ -230,7 +278,7 @@
   BT.levelGame({
     id: 'parcels',
     label: 'Parcels',
-    help: () => 'One parcel per clue: 6 is six cells, ? any size. The frame is its shape, a circle means any',
+    help: () => 'One parcel per clue: 6 is six cells, ? any size. The frame is its shape, dashed means any',
     start: () => [],
     begun: (_level, drawn) => drawn.length > 0,
     solved: parcels.solved,

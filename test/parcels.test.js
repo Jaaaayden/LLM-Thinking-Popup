@@ -89,3 +89,54 @@ for (const [difficulty, limit] of [['easy', 100], ['medium', 100], ['hard', 1000
     assert.ok(ms.p99 < limit, `p99 ${ms.p99} ms`);
   });
 }
+
+// Cells of a 5 x 5 board, row by row: 10 to 14 is the middle row.
+const five = (...clues) => ({ size: 5, clues });
+const made = (level, path, base) => BT.parcels.stroke(level, base || null, path).rect;
+
+test('a stroke grows over all it passes, first one way and then the other', () => {
+  const level = five(clue(12, 5), clue(0, 1));
+  assert.deepStrictEqual(made(level, [12, 11, 10]), [0, 2, 3, 1]);
+  assert.deepStrictEqual(made(level, [12, 11, 10, 11, 12, 13, 14]), [0, 2, 5, 1]);
+  assert.deepStrictEqual(made(level, [12, 13, 14, 13, 12, 11, 10]), [0, 2, 5, 1]);
+  // Up and down as well, and both at once.
+  assert.deepStrictEqual(made(five(clue(12)), [12, 7, 2, 7, 12, 17, 22]), [2, 0, 1, 5]);
+  assert.deepStrictEqual(made(five(clue(12, 9)), [12, 6, 12, 18]), [1, 1, 3, 3]);
+  // A fast mouse skips cells.
+  assert.deepStrictEqual(made(level, [12, 10, 14]), [0, 2, 5, 1]);
+});
+
+test('coming back in shrinks it, and shows how far it has been', () => {
+  const { stroke } = BT.parcels;
+  const level = five(clue(10, 2));
+  assert.deepStrictEqual(stroke(level, null, [10, 11, 12, 11]), { rect: [0, 2, 2, 1], all: [0, 2, 3, 1] });
+  // One cell too far on the first side does not spoil the other corner.
+  assert.deepStrictEqual(made(five(clue(12, 4)), [12, 7, 12, 17, 18]), [2, 2, 2, 2]);
+});
+
+test('a stroke that begins in a parcel moves its nearest side', () => {
+  const level = five(clue(11));
+  const base = [0, 2, 3, 1]; // cells 10, 11, 12
+  assert.deepStrictEqual(made(level, [12, 13], base), [0, 2, 4, 1]);
+  assert.deepStrictEqual(made(level, [12, 11], base), [0, 2, 2, 1]);
+  assert.deepStrictEqual(made(level, [10, 11], base), [1, 2, 2, 1]);
+  assert.deepStrictEqual(made(level, [11, 16], base), [0, 2, 3, 2]); // the middle: only out
+  assert.deepStrictEqual(made(level, [10, 11, 12, 13], base), [0, 2, 4, 1]); // right across: it was meant to grow
+  assert.deepStrictEqual(made(level, [13, 14], base), [0, 2, 5, 1]); // from right beside it
+});
+
+test('any rectangle can be made from any of its cells in one stroke', () => {
+  const random = BT.random.seeded('strokes');
+  const pick = (n) => Math.floor(random() * n);
+  for (let i = 0; i < 2000; i++) {
+    const [left, top] = [pick(5), pick(5)];
+    const [w, h] = [1 + pick(5 - left), 1 + pick(5 - top)];
+    const at = (x, y) => (top + y) * 5 + left + x;
+    // Start anywhere inside, go to one corner and then to the opposite one.
+    const [x, y] = [pick(w), pick(h)];
+    const [cx, cy] = [pick(2) * (w - 1), pick(2) * (h - 1)];
+    const path = [at(x, y), at(cx, cy), at(w - 1 - cx, h - 1 - cy)];
+    const level = five({ cell: at(pick(w), pick(h)), area: w * h, shape: '' });
+    assert.deepStrictEqual(made(level, path), [left, top, w, h], path.join());
+  }
+});

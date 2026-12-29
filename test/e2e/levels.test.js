@@ -174,8 +174,10 @@ test('parcels: drag, take away, refuse, and solve', async () => {
   await page.mouse.click(...await middle(size, corners(size, parcels[0])[0]));
   assert.deepStrictEqual((await saved('parcels')).drawn, []);
   await drag(size, [0, size * size - 1]);
-  assert.strictEqual(await card.locator('.status').textContent(), 'More than one clue in it');
+  assert.strictEqual(await card.locator('.status').textContent(), 'More than one clue in it. Drag on, or tap it to clear');
   assert.deepStrictEqual((await saved('parcels')).drawn, []);
+  await press('u'); // the draft
+  assert.strictEqual(await card.locator('.plan').count(), 0);
   await press('u');
   assert.deepStrictEqual((await saved('parcels')).drawn, [parcels[0]]);
 
@@ -186,6 +188,25 @@ test('parcels: drag, take away, refuse, and solve', async () => {
   for (const rect of parcels.slice(3)) await drag(size, corners(size, rect));
   await card.getByText(/^Solved in/).waitFor();
   assert.strictEqual((await t.stored('statsV2')).solved, 1);
+});
+
+test('parcels: every parcel from a middle cell to one side and then the other', async () => {
+  await open('parcels');
+  const { level: { size, parcels } } = await saved('parcels');
+  for (const [i, [left, top, w, h]] of parcels.entries()) {
+    const cell = (x, y) => (top + y) * size + left + x;
+    const middle = cell(Math.floor((w - 1) / 2), Math.floor((h - 1) / 2));
+    const path = [middle, cell(0, 0), middle, cell(w - 1, h - 1)];
+    if (i % 2 || w * h === 1) {
+      await drag(size, w * h === 1 ? [middle] : path);
+      if (w * h === 1) await drag(size, [middle]); // two taps
+    } else { // let go in between
+      await drag(size, path.slice(0, 2));
+      await drag(size, path.slice(2));
+    }
+    if (i < parcels.length - 1) assert.deepStrictEqual((await saved('parcels')).drawn.at(-1), parcels[i], `${i}: ${parcels[i]}`);
+  }
+  await card.getByText(/^Solved in/).waitFor();
 });
 
 test('parcels: solved with the keyboard and one hint', async () => {

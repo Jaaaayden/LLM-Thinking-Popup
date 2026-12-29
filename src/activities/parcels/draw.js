@@ -15,6 +15,48 @@
     return [left, top, right - left + 1, bottom - top + 1];
   }
 
+  // One side to side (or top to bottom) of a stroke. from, to: what was there when
+  // it began. press, now: where the pointer went down and is. low, high: the
+  // farthest it has been. Going out on one side and then the other covers both;
+  // coming back in takes the last side along again.
+  function along({ from, to, press, now, low, high }) {
+    if (now < from) return [now, high > to ? high : to];
+    if (now > to) return [low < from ? low : from, now];
+    if (from === to) return [from, to];
+    if (press === from) return [now, to];
+    if (press === to) return [from, now];
+    return [from, to];
+  }
+
+  // The rectangle a stroke makes. base: the one it began in, or null for a new
+  // one; path: the cells passed, first to last.
+  //   -> { rect, all }   all: everything passed, when that is more
+  function stroke(level, base, path) {
+    const { size } = level;
+    const xs = path.map((cell) => cell % size);
+    const ys = path.map((cell) => Math.floor(cell / size));
+    const [left, top, w, h] = base || [xs[0], ys[0], 1, 1];
+    const side = (list, from, to) => along({ from, to, press: list[0], now: list.at(-1), low: Math.min(...list), high: Math.max(...list) });
+    const make = ([a, b], [c, d]) => [a, c, b - a + 1, d - c + 1];
+    const rect = make(side(xs, left, left + w - 1), side(ys, top, top + h - 1));
+    const all = make([Math.min(left, ...xs), Math.max(left + w - 1, ...xs)], [Math.min(top, ...ys), Math.max(top + h - 1, ...ys)]);
+    if (base) return { rect, all: rect };
+    // A new one takes what fits its clue: all of it, or from corner to corner.
+    const fit = [rect, all, between(size, path[0], path.at(-1))].find((r) => check(level, r) === 'fits');
+    return { rect: fit || rect, all };
+  }
+
+  // Does a stroke that begins in this cell go on with that draft? In it or right
+  // beside it, unless that brings in a second clue: then it is a new parcel.
+  function joins(level, draft, cell) {
+    const { size } = level;
+    if (holds(draft, size, cell)) return true;
+    const [left, top, w, h] = draft;
+    const out = (n, from, length) => Math.max(from - n, n - from - length + 1, 0);
+    if (out(cell % size, left, w) + out(Math.floor(cell / size), top, h) > 1) return false;
+    return check(level, stroke(level, draft, [cell]).rect) !== 'many';
+  }
+
   // 'fits', or what is wrong: 'none' or 'many' clues inside, 'size' or 'shape'.
   function check(level, rect) {
     const inside = level.clues.filter((c) => holds(rect, level.size, c.cell));
@@ -46,5 +88,5 @@
     return { drawn: kept, removed: drawn.filter((rect) => !right(rect)), next, sure };
   }
 
-  Object.assign(BT.parcels, { same, overlap, at, clueOf, between, check, place, remove, solved, hint });
+  Object.assign(BT.parcels, { same, overlap, at, clueOf, between, stroke, joins, check, place, remove, solved, hint });
 })(globalThis.BrainTease);
