@@ -84,6 +84,7 @@
       store.step = step;
       store.base = ctx.settings[setting];
       base.value = ctx.settings[setting];
+      play.level(step);
       const { step: now, raised: up } = wanted();
       raised.textContent = now === step && up > 0 ? `+${up}` : '';
       if (!store.boards[step]) {
@@ -178,8 +179,7 @@
       play.controls(next);
       view.celebrate();
       const how = hints ? 'helped' : 'clean';
-      play.result({ how, ms });
-      rated = BT.ramp.record(game.id, { how, ms, step: store.step }).then((now) => { form = now; });
+      rated = play.solved({ how, ms, step: store.step }).then((now) => { form = now; });
       ctx.finished();
     }
     async function nextLevel() {

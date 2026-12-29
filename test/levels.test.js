@@ -160,7 +160,10 @@ test('quick clean solves raise the step, a hint lets it down, and the base stays
   assert.deepStrictEqual(steps, ['easy', 'easy', 'easy2', 'easy2', 'medium', 'easy2']);
   assert.strictEqual(root.querySelector('select').value, 'easy');
   assert.strictEqual(root.querySelector('.raised').textContent, '+1');
-  assert.strictEqual(stats.run.streak, 4); // the one with a hint adds nothing and costs nothing
+  assert.strictEqual(stats.run, undefined); // the streak is for chess
+  const { best, usual, today } = stats.form.meander;
+  assert.deepStrictEqual([best.easy, best.medium, today], [5000, undefined, 5]); // with a hint is no best
+  assert.ok(usual.medium);
   ctx.settings.harder = false;
 });
 

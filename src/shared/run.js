@@ -1,11 +1,10 @@
-// The run: puzzles solved one after another, in any puzzle activity and
-// across waits. The functions down to `next` are pure.
+// The run: chess puzzles solved one after another, across waits. The other
+// puzzles cannot go wrong, so they show times instead: see ramp.js. The functions down to `next` are pure.
 //   run = { streak, best, day, marks: [{ how, ms, game }, ...] latest last }
 //   how: 'clean'  solved: the streak grows
 //        'helped' solved with one hint or one mistake: the streak stays
 //        'miss'   the second one: the streak starts again, once per puzzle
-// Only chess has wrong moves. Elsewhere a number can be put right, so solving is
-// what counts. Closing the card, skipping, or an answer that arrives cost nothing.
+// Closing the card, skipping, or an answer that arrives cost nothing.
 (function (BT) {
   const KEY = 'run';
   const MARKS = 40;
@@ -32,7 +31,11 @@
   }
 
   const day = () => BT.stats.dayKey(new Date());
-  const load = async () => today({ ...empty(), ...(await chrome.storage.local.get([KEY]))[KEY] }, day());
+  // Until 1.5 every puzzle counted: those marks are left out.
+  const load = async () => {
+    const run = today({ ...empty(), ...(await chrome.storage.local.get([KEY]))[KEY] }, day());
+    return { ...run, marks: run.marks.filter(({ game }) => !game || game === 'chess') };
+  };
 
   // One at a time, so that two quick results cannot overwrite each other.
   let queue = Promise.resolve();

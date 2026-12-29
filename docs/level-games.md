@@ -22,7 +22,7 @@ Assumed, because no source says:
 
 Effort is the number of positions to look through to rule out every wrong turn, leaving out turns that are lost at a
 glance (a cell cut off or with one way in). Easy 5-30, medium 70-250, hard 600-2,400; two steps in between, 33-64 and
-270-560, are only used when a streak raises the difficulty. 6x6 is in all five.
+270-560, are only used when quick solves raise the difficulty. 6x6 is in all five.
 Looking through all of them without finding a second solution is also the proof that there is only one.
 
 ## Parcels: rules and choices
@@ -40,7 +40,10 @@ Plays like LinkedIn's Patches, under our own name, look and generated levels. Lo
 Assumed, because the sources are thin:
 - "Freeform" means any rectangle, squares included. LinkedIn does not define it, but an
   [independent guide](https://axeetech.com/puzzles/how-to-play-linkedin-patches/) says so and it fits "rectangles and squares".
-- A rectangle that breaks its clue is refused with the reason; one drawn over others replaces them.
+- A drag covers all it passes, from the middle to both sides too. One that breaks its clue says why and stays as a
+  dashed draft: the next drag goes on with it, a side dragged inward shrinks it, a tap clears it. One that fits
+  replaces what it is drawn over.
+- A clue for any shape is a dashed square over a tall and a wide one.
 - Two taps on opposite corners also draw. Keys: arrows, Enter for each corner, Backspace to undo.
 - No level needs a parcel of 1 cell, but the solver allows for them.
 

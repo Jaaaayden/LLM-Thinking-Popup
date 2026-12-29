@@ -1,11 +1,14 @@
 // What every puzzle looks like: a line of text right above the board, the board,
-// and next to it (or below, in a narrow card) the streak and the controls.
+// and next to it (or below, in a narrow card) the controls and how it is going:
+// the streak in chess, the user's own times in the other puzzles.
 //   const play = BT.play(root, ctx, game)
 //   play.space           put the board here
 //   play.caption(...)    the text above the board; play.time(ms)
 //   play.say(text, kind) the line that also says "Solved": '', 'good' or 'bad'
 //   play.controls(...)   the buttons; play.tag(node) goes next to the text
-//   play.result({ how, ms, label })   see run.js. Returns the run
+//   play.result({ how, ms, label })   chess only, see run.js. Returns the run
+//   play.level(step)                  the others: whose times to show
+//   play.solved({ how, ms, step })    and this one's result, see ramp.js. Returns the form
 (function (BT) {
   const { el, seconds } = BT;
   const ICON = { clean: 'M3.5 8.5l3 3 6-7', helped: 'M4 8h8', miss: 'M4.5 4.5l7 7M11.5 4.5l-7 7' };
@@ -38,14 +41,18 @@
     const bar = el('i');
     const goal = el('span', { class: 'soft goal' });
     const marks = el('ol', { class: 'marks', 'aria-label': 'Puzzles today' });
+    const mine = el('span', { class: 'mine' });
+    const own = Object.fromEntries(['now', 'best', 'usual', 'today'].map((name) => [name, el('dd')]));
+    const TIMES = { now: 'This one', best: 'Your best', usual: 'Your usual', today: 'Solved today' };
     const status = el('div', { class: 'status', role: 'status' });
     const tag = el('div', { class: 'tag' });
     const controls = el('div', { class: 'controls' });
     root.append(el('div', { class: 'play', 'data-game': game },
-      el('div', { class: 'above' }, chip, caption, time, sound),
+      el('div', { class: 'above' }, chip, caption, mine, time, sound),
       space,
       el('div', { class: 'beside' },
-        el('div', { class: 'run' },
+        game !== 'chess' ? el('dl', { class: 'times' }, ...Object.entries(TIMES).map(([name, text]) => el('div', { class: name }, el('dt', {}, text), own[name])))
+          : el('div', { class: 'run' },
           el('div', { class: 'streak' }, icon(FLAME, { class: 'flame' }), count, el('span', { class: 'words' }, el('span', {}, 'in a row'), best)),
           el('div', { class: 'bar' }, bar), goal, marks),
         el('div', { class: 'says' }, status, tag),
@@ -97,13 +104,36 @@
       if (run.streak) for (const node of [count, chip]) node.animate([{}, { transform: 'scale(1.28)' }, {}], { duration: 320, easing: 'ease-out' });
       if (milestone) for (const node of [chip, root.querySelector('.run')]) node.animate([{}, { boxShadow: '0 0 0 4px #f59e0b66, 0 0 28px #f59e0b80', offset: .3 }, {}], { duration: 900, easing: 'ease-out' });
     }
-    BT.run.load().then((run) => { if (!drawn) draw(run); });
+    if (game === 'chess') BT.run.load().then((run) => { if (!drawn) draw(run); });
     showSound();
+
+    // The user's times at this step. fresh: they have just changed.
+    let step = null;
+    function drawTimes(form, fresh = false) {
+      const ms = (list) => (list?.[step] ? seconds(list[step]) : '–');
+      const better = fresh && own.best.textContent !== ms(form.best);
+      own.best.textContent = ms(form.best);
+      own.usual.textContent = ms(form.usual);
+      own.today.textContent = form.today;
+      mine.textContent = form.best?.[step] ? `best ${seconds(form.best[step])}` : '';
+      own.best.parentNode.classList.toggle('new', better);
+      if (better && !calm()) own.best.animate([{}, { transform: 'scale(1.25)' }, {}], { duration: 320, easing: 'ease-out' });
+    }
 
     return {
       space,
       caption: (...parts) => caption.replaceChildren(...parts),
-      time(ms) { time.textContent = seconds(ms); },
+      time(ms) { time.textContent = own.now.textContent = seconds(ms); },
+      async level(at) {
+        step = at;
+        const form = await BT.ramp.load(game);
+        if (step === at) drawTimes(form);
+      },
+      async solved(result) {
+        const form = await BT.ramp.record(game, result);
+        if (root.isConnected && step === result.step) drawTimes(form, true);
+        return form;
+      },
       say(text, kind = '') {
         status.textContent = text;
         status.className = `status ${kind}`;

@@ -84,7 +84,7 @@ test('sudoku: solve it with keys after coming back to it', async () => {
   await card.getByText(/^Solved in/).waitFor();
   await card.getByText('New grid').click();
   await card.getByText('Rows, columns, blocks: 1 to 4').waitFor();
-  assert.strictEqual((await t.stored('run')).streak, 1);
+  assert.strictEqual(await t.stored('run'), undefined); // the streak is for chess
 });
 
 test('video: plays my links in turn, even where the site forbids frames', async () => {

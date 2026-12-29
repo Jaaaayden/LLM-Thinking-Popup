@@ -49,7 +49,8 @@ button:disabled { opacity: .45; cursor: default; }
 .controls { display: flex; gap: 8px; align-items: center; min-height: 34px; }
 .controls > button { flex: 1; padding: 8px 4px; transition: transform .15s; }
 .play button:active:not(:disabled) { transform: scale(.97); }
-.run { display: none; }
+.run, .times { display: none; }
+.mine { white-space: nowrap; margin-right: -4px; } .mine:not(:empty)::after { content: ' ·'; }
 .marks { list-style: none; margin: 0; padding: 0; }
 .base { padding: 1px 4px 1px 7px; font-size: 12px; font-weight: 600; color: var(--text); }
 .raised { margin-left: 6px; color: #d97706; font-weight: 700; }
@@ -72,9 +73,14 @@ button:disabled { opacity: .45; cursor: default; }
     grid-template-columns: var(--board) var(--side); column-gap: 24px; row-gap: 8px;
   }
   .play .board-space { margin: 0; grid-area: 2 / 1; }
-  .above { grid-area: 1 / 1; } .chip { display: none; }
+  .above { grid-area: 1 / 1; } .chip, .mine, .play:not([data-game=chess]) .time { display: none; }
   .beside { grid-column: 2; grid-row: 2; gap: 12px; max-height: var(--board); }
   .run { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px 16px; border-radius: 14px; background: var(--panel); }
+  .times { display: grid; grid-template-columns: auto auto auto; justify-content: space-between; gap: 14px 10px; margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--panel); }
+  .times div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; }
+  .times dt { font-size: 12px; color: var(--soft); } .times dd { margin: 0; font-size: 20px; line-height: 1.15; font-weight: 700; font-variant-numeric: tabular-nums; transform-origin: 0 50%; }
+  .times .now { grid-column: 1 / -1; } .times .now dd { font-size: 40px; line-height: 1; font-weight: 750; }
+  .times .new dd { color: var(--good); }
   .streak { display: flex; align-items: center; gap: 6px; }
   .streak .flame { width: 34px; height: 34px; }
   .count { font-size: 40px; line-height: 1; font-weight: 750; font-variant-numeric: tabular-nums; }
@@ -84,6 +90,7 @@ button:disabled { opacity: .45; cursor: default; }
   .goal { font-size: 12px; }
   .marks { flex: 1; min-height: 0; margin-top: 12px; overflow: hidden; display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 8px 4px; align-content: start; }
   .says { flex-wrap: wrap; } .says .status, .play[data-game] .says .status { flex-basis: 100%; white-space: normal; font-size: 15px; min-height: 22px; line-height: 1.4; -webkit-line-clamp: 4; }
+  .play:is([data-game=meander], [data-game=parcels]) .says { min-height: 44px; }
   .controls { gap: 10px; } .controls > button { padding-block: 12px; font-size: 14px; }
 }
 .marks li { display: grid; justify-items: center; gap: 2px; font-size: 10px; color: var(--soft); font-variant-numeric: tabular-nums; }

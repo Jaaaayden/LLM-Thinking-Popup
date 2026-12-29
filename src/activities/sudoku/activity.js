@@ -53,6 +53,7 @@
       });
       board.replaceChildren(...cells);
       play.caption(`Rows, columns, blocks: 1 to ${size}`, raised > 0 ? el('span', { class: 'raised', title: BT.play.RAISED }, `+${raised}`) : '');
+      play.level(step);
       play.say('');
       pad.dataset.size = size;
       pad.replaceChildren(...Array.from({ length: size }, (_, i) => el('button', { onclick: () => put(i + 1) }, String(i + 1))), clear);
@@ -97,8 +98,7 @@
       play.say(`Solved in ${seconds(ms)}!`, 'good');
       play.controls(next);
       BT.ripple(cells, size, at);
-      play.result({ how: 'clean', ms });
-      BT.ramp.record(GAME, { how: slips > 1 ? 'helped' : 'clean', ms, step });
+      play.solved({ how: slips > 1 ? 'helped' : 'clean', ms, step });
       ctx.finished();
     }
 

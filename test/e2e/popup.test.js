@@ -143,9 +143,9 @@ test('Activities: the base for each game, and what the streak makes of it', asyn
   const p = await popup(null, 'Activities');
   assert.strictEqual(await p.locator('#general').isVisible(), false);
   await p.getByText('Now at Easy +, from your last ones').waitFor();
-  await p.getByLabel('Harder on a streak').uncheck();
+  await p.getByLabel('Harder when it goes well').uncheck();
   await p.getByText('Now at Easy +').waitFor({ state: 'hidden' });
-  await p.getByLabel('Harder on a streak').check();
+  await p.getByLabel('Harder when it goes well').check();
   await p.locator('[name=baseSudoku][value=hard]').check();
   await p.getByText('Now at').first().waitFor({ state: 'hidden' }); // starts at the new base
   const chat = await t.openChat('https://claude.ai/new');
