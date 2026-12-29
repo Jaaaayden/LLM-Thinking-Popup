@@ -10,6 +10,7 @@
   const LOADING_MS = 1000; // a chat being opened may still show the last one's Stop button
   const SENT_MS = 15000; // a prompt this fresh with no answer yet: the chat is getting its address
   const START = 60; // letters that tell one reply from another
+  const TELLING = 12; // fewer say nothing yet
 
   class Detector {
     constructor(adapter, { onStart, onStage, onChat, delayMs }) {
@@ -76,7 +77,8 @@
     judge(reply, busy) {
       const { from, until } = this.move;
       const left = !this.chat || this.clicked === this.chat;
-      const sent = !this.seen && Date.now() - this.sentAt < SENT_MS;
+      const begun = this.seen?.start.length >= TELLING; // before that, sites redraw it
+      const sent = !begun && Date.now() - this.sentAt < SENT_MS;
       if (!left && (sent || this.isSame(reply, busy))) {
         this.remember(reply); // it may begin, grow and end meanwhile
         if (!sent && Date.now() < until) return;
@@ -101,7 +103,7 @@
       if (!reply) return false;
       const now = reply.textContent.trim().slice(0, START);
       const { node, start } = this.seen;
-      if (start.length < 12) return reply === node;
+      if (start.length < TELLING) return reply === node;
       return now.startsWith(start) || (reply === node && start.startsWith(now));
     }
 

@@ -56,6 +56,11 @@ for (const [site, steps] of Object.entries(SITES)) {
   });
 }
 
+test('a reply redrawn before its first words is the same reply', () => {
+  const heard = replay([[100, { busy: true, reply: '' }], [200, { chat: 'a', reply: 'Tides' }], [300, { reply: `+${LONG}` }]]);
+  assert.deepStrictEqual(heard, ['renamed a']);
+});
+
 test('leaving is leaving, however early', () => {
   const answering = [[300, { busy: true }], [700, { chat: 'a' }]];
   assert.deepStrictEqual(replay([...answering, [1500, { chat: null, busy: false }]]), ['renamed a', 'left for null']);
