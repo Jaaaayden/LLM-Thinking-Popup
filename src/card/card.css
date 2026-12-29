@@ -35,8 +35,9 @@ button:disabled { opacity: .45; cursor: default; }
 .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .icon { padding: 3px; margin-right: -3px; background: none; color: var(--soft); display: grid; border-radius: 6px; }
 .icon svg { width: 16px; height: 16px; }
-.play svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.play .flame { fill: currentColor; stroke: none; }
+/* The icons only: a board is an svg too, and would get lines around all it draws. */
+.play svg[aria-hidden] { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.play svg.flame { fill: currentColor; stroke: none; }
 .chip { display: inline-flex; align-items: center; gap: 2px; height: 20px; padding: 0 8px 0 5px; border-radius: 99px; background: var(--button); color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
 .chip[hidden] { display: none; }
 .chip svg { width: 13px; height: 13px; }

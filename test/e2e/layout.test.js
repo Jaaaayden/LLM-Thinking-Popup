@@ -92,3 +92,18 @@ for (const activity of ['sudoku', 'parcels']) {
     await page.close();
   });
 }
+
+test('the boards have no lines of the icons: tiles, paths and numbers are plain', async () => {
+  await t.settings({ activity: 'meander' });
+  const page = await t.openChat('https://chatgpt.com/c/plain');
+  await t.send(page);
+  const card = await t.card(page);
+  for (const id of ['meander', 'parcels']) {
+    await card.locator(`#tabs [data-id=${id}]`).click();
+    await card.locator(`.level-board.${id}`).waitFor();
+    const lines = await card.evaluate(() => [...new Set([...document.querySelectorAll('.level-board .tile, .level-board text')].map((e) => getComputedStyle(e).stroke))]);
+    assert.deepStrictEqual(lines, ['none'], id);
+  }
+  assert.notStrictEqual(await card.evaluate(() => getComputedStyle(document.querySelector('.icon svg path')).stroke), 'none');
+  await page.close();
+});

@@ -7,7 +7,7 @@
 
 :root { --tile: #eef0ec; --ink: #22302f; --mistake: #b3261e; --ring: #2f6fde; }
 @media (prefers-color-scheme: dark) {
-  :root { --tile: #2c3133; --ink: #eef3f2; --mistake: #ff9d94; --ring: #8ab4ff; }
+  :root { --tile: #363d40; --ink: #eef3f2; --mistake: #ff9d94; --ring: #8ab4ff; }
 }
 @keyframes level-breathe { 50% { opacity: .45; } }
 @keyframes level-appear { from { opacity: 0; } }
