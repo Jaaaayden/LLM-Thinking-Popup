@@ -77,7 +77,9 @@
       const spare = new Map([...old].filter(([sq, { piece }]) => position[sq] !== piece));
       for (const [square, piece] of Object.entries(position)) {
         let node;
-        if (old.has(square) && !spare.has(square)) {
+        // Not `!spare.has(square)`: a piece that slid away has left the list, and
+        // the one it had captured there would get its picture.
+        if (old.get(square)?.piece === piece) {
           node = old.get(square).node;
         } else {
           // Slide the same piece over from where it stood, if there is one.
