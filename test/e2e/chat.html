@@ -101,6 +101,20 @@ if (window.renamed) { // the site has changed everything we know it by
     ask(kind = 'question') { clearInterval(timer); state = 'asking'; card = kind; draw(); },
     resume() { state = 'answering'; last().asked = true; draw(); this.write(); }
   };
+  // Loaded again: the chat is there after a moment, and an answer goes on.
+  addEventListener('pagehide', () => {
+    kept[location.pathname.split('/').pop()] = turns;
+    sessionStorage.kept = JSON.stringify(kept);
+  });
+  Object.assign(kept, JSON.parse(sessionStorage.kept || '{}'));
+  if (sessionStorage.kept && kept[location.pathname.split('/').pop()]) {
+    setTimeout(() => {
+      turns = kept[location.pathname.split('/').pop()];
+      state = last()?.writing ? 'answering' : 'idle';
+      draw();
+      if (state === 'answering') chat.write();
+    }, Number(sessionStorage.loadMs || 600));
+  }
   draw();
   box.addEventListener('input', () => { if (state === 'idle') draw(); });
   box.addEventListener('keydown', (e) => {

@@ -207,6 +207,87 @@ test('closed by hand in one chat: it stays away there, also after a look at anot
   await t.card(page);
 });
 
+const reload = () => page.reload();
+const away = async () => { await go('b'); await page.waitForTimeout(600); await go('a'); };
+for (const [name, leave] of [['the page loaded again', reload], ['back from another chat', away]]) {
+  test(`${name}, still answering: a closed card is offered until the answer is there`, async () => {
+    await t.settings({ startDelay: 10 }); // it does not wait for that
+    await t.send(page);
+    await page.waitForTimeout(300);
+    await t.inExtension(() => chrome.storage.sync.set({ startDelay: 0 }));
+    await page.evaluate(() => chat.finish());
+    await page.waitForTimeout(1000);
+    await t.send(page);
+    const was = await begin(await t.card(page));
+    await t.settings({ startDelay: 10 });
+    await t.shut(page);
+    await leave();
+    const pill = t.pill(page);
+    await pill.getByText('Reopen').waitFor({ timeout: 4000 });
+    assert.strictEqual(await pill.textContent(), 'Your sudokuReopen');
+    assert.strictEqual(await count(), 0);
+    await page.waitForTimeout(7000); // longer than the few seconds it has otherwise
+    assert.strictEqual(await pill.count(), 1);
+    await pill.click();
+    assert.strictEqual(await grid(await t.card(page)), was);
+
+    await t.shut(page);
+    await leave();
+    await pill.getByText('Reopen').waitFor({ timeout: 4000 });
+    await page.evaluate(() => chat.finish());
+    await pill.waitFor({ state: 'detached', timeout: 2500 });
+    assert.strictEqual(await count(), 0);
+  });
+
+  test(`${name}, still answering: a card that was open comes back by itself`, async () => {
+    await t.send(page);
+    const was = await begin(await t.card(page));
+    await t.settings({ startDelay: 10 });
+    await leave();
+    await page.waitForTimeout(700); // the old card has gone
+    const card = await t.card(page);
+    await card.locator('.sudoku button').first().waitFor();
+    assert.strictEqual(await grid(card), was);
+    assert.strictEqual(await t.pill(page).count(), 0);
+  });
+
+  test(`${name}, answer there: what was begun is offered for a few seconds, open or closed`, async () => {
+    for (const closed of [false, true]) {
+      await t.send(page);
+      const was = await begin(await t.card(page));
+      if (closed) await t.shut(page);
+      await page.evaluate(() => chat.finish());
+      await page.waitForTimeout(1200);
+      await leave();
+      const pill = t.pill(page);
+      await pill.getByText('Resume sudoku').waitFor({ timeout: 5000 });
+      assert.strictEqual(await count(), 0);
+      await pill.waitFor({ state: 'detached', timeout: 8000 });
+      await leave(); // missed it: there is another chance
+      await pill.getByText('Resume sudoku').click({ timeout: 5000 });
+      const card = await t.card(page);
+      assert.strictEqual(await grid(card), was);
+      await t.shut(page);
+      await t.closed(page);
+      await page.evaluate(() => { document.querySelector('#braintease-pill')?.remove(); });
+    }
+  });
+}
+
+test('loaded again: nothing begun is not offered, and a new prompt gets its card', async () => {
+  await t.send(page);
+  await t.card(page);
+  await t.shut(page);
+  await page.evaluate(() => chat.finish());
+  await page.waitForTimeout(1000);
+  await reload();
+  await page.waitForTimeout(3000);
+  assert.strictEqual(await t.pill(page).count(), 0);
+  await t.send(page);
+  await t.card(page);
+  assert.strictEqual(await t.pill(page).count(), 0);
+});
+
 const player = async (on = page) => {
   for (let i = 0; i < 200; i++) {
     const f = on.frames().find((frame) => frame.url().includes('youtube.com/embed') && !frame.isDetached());
@@ -290,22 +371,24 @@ test('the video stays between the tabs and its title, small and full', async () 
   await card.locator('.sudoku').waitFor();
 });
 
-test('a streak shows, and quick clean solves make the next grid harder', async () => {
+test('sudoku: times instead of a streak, and quick clean solves make the next grid harder', async () => {
   await page.close();
   const full = [1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 2, 1];
   const given = full.map((n, i) => (i === 15 ? 0 : n));
-  await t.store({ run: { streak: 2, best: 2, day: '', marks: [] }, form: { sudoku: { lift: 0.9, at: Date.now(), usual: { easy: 60000 } } } });
+  await t.store({ run: { streak: 2, best: 2, day: '', marks: [] }, form: { sudoku: { lift: 0.9, at: Date.now(), usual: { easy: 60000 }, best: { easy: 40000 } } } });
   await t.seed('claude/a', { sudoku: { given, grid: given, step: 'easy', elapsed: 3000 } });
   page = await t.openChat('https://claude.ai/chat/a');
   await t.send(page);
   const card = await t.card(page);
-  await card.locator('.chip', { hasText: '2' }).waitFor();
+  await card.locator('.mine', { hasText: 'best 40s' }).waitFor();
+  assert.strictEqual(await card.locator('.chip:visible, .flame:visible').count(), 0);
   await card.getByRole('button', { name: '1', exact: true }).click();
   await card.getByText(/^Solved in/).waitFor();
-  await card.locator('.chip', { hasText: '3' }).waitFor();
+  await card.locator('.mine', { hasText: /best [3-9]s/ }).waitFor();
   await page.waitForTimeout(200);
   await page.keyboard.press('Enter');
   await card.locator('.raised', { hasText: '+1' }).waitFor();
   assert.strictEqual((await t.saved('sudoku')).step, 'easy2');
-  assert.strictEqual((await t.stored('run')).streak, 3);
+  assert.strictEqual((await t.stored('run')).streak, 2); // chess only
+  assert.strictEqual((await t.stored('form')).sudoku.today, 1);
 });

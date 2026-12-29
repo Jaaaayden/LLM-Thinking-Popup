@@ -23,12 +23,15 @@ The top of the card says where the AI is:
 - Each chat has its own puzzle. Go to another chat and the card goes with the old one; come back and it is there again,
   or, if the answer is ready by then, a small **Resume** button is.
 - Esc asks first: press it again to close. Closed by accident? **Reopen** sits by the top right buttons for 6 seconds.
+  Reload the page or come back to a chat that is still answering, and it stays until the answer is there. A card you
+  did not close opens again by itself.
 - A video goes on where it was, in any chat or tab.
 - The arrows button switches to full screen and back.
 
 ## Streaks and difficulty
 
-- Solve puzzles in a row, in any game, for a streak. The first mistake or hint in a puzzle keeps it, the second ends it.
+- Solve chess puzzles in a row for a streak. The first mistake or hint in a puzzle keeps it, the second ends it.
+  The other puzzles show your best and usual time instead.
   Skipping and closing cost nothing.
 - The popup's **Activities** tab picks what to show and has the settings of each activity, e.g. your video topics, or
   sudoku starting at Medium. Quick, clean solves raise a puzzle by up to three steps from its start and mistakes lower

@@ -1,6 +1,7 @@
-// A small button that floats next to the chat's own buttons at the top right for
-// a few seconds, such as "Closed · Reopen". It fades away by itself, and waits
-// while the pointer is on it. One at a time.
+// A small button that floats next to the chat's own buttons at the top right,
+// such as "Closed · Reopen". It fades away by itself after a few seconds, and
+// waits while the pointer is on it. With `stay` it is there until hide(). One at
+// a time.
 (function (BT) {
   const STAY_MS = 6000;
   const GAP = 10;
@@ -45,9 +46,10 @@
   let shown = null;
   function hide() {
     if (!shown) return;
-    const { host, timer } = shown;
+    const { host, timer, follow } = shown;
     shown = null;
     clearTimeout(timer);
+    clearInterval(follow);
     host.style.pointerEvents = 'none';
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return host.remove();
     host.animate([{}, { opacity: 0, transform: 'translateY(-4px)' }], { duration: 320, easing: 'ease-in', fill: 'forwards' });
@@ -55,7 +57,7 @@
   }
 
   // text: what happened; action: what the button does
-  function show({ text, action, onAction }) {
+  function show({ text, action, onAction, stay = false }) {
     hide();
     const host = document.createElement('div');
     host.id = 'braintease-pill';
@@ -66,11 +68,19 @@
     button.onclick = (e) => { e.stopPropagation(); hide(); onAction(); };
     document.documentElement.append(host);
     const { offsetWidth: width } = button;
-    const buttons = [...document.querySelectorAll('button, a, [role="button"]')].map((b) => b.getBoundingClientRect());
-    const { top, right } = spot(buttons, { width, height: HEIGHT }, { width: innerWidth, height: innerHeight });
-    Object.assign(host.style, { top: `${top}px`, right: `${right}px` });
-    const now = shown = { host, timer: null };
-    const wait = () => { clearTimeout(now.timer); now.timer = setTimeout(() => { if (shown === now) hide(); }, STAY_MS); };
+    const place = () => {
+      const buttons = [...document.querySelectorAll('button, a, [role="button"]')].map((b) => b.getBoundingClientRect());
+      const { top, right } = spot(buttons, { width, height: HEIGHT }, { width: innerWidth, height: innerHeight });
+      Object.assign(host.style, { top: `${top}px`, right: `${right}px` });
+    };
+    place();
+    const now = shown = { host, timer: null, stay };
+    // A page that is still loading gets its own buttons later.
+    if (stay) now.follow = setInterval(place, 1000);
+    const wait = () => {
+      clearTimeout(now.timer);
+      if (!stay) now.timer = setTimeout(() => { if (shown === now) hide(); }, STAY_MS);
+    };
     host.onpointerenter = () => clearTimeout(now.timer);
     host.onpointerleave = wait;
     wait();
@@ -79,5 +89,5 @@
     }
   }
 
-  BT.pill = { show, hide, spot, STAY_MS };
+  BT.pill = { show, hide, spot, STAY_MS, get stays() { return !!shown?.stay; } };
 })(globalThis.BrainTease = globalThis.BrainTease || {});

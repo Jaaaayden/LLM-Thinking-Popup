@@ -7,14 +7,17 @@
 
   // Every chat has a card of its own. Going to another chat puts this one's away
   // and takes the other one's out, so only one is ever running.
-  //   visits: chat -> { open, begun, unit, dismissed }
+  //   visits: chat -> { open, begun, unit, closed, dismissed }
   //     open       its card was up when the user left
   //     begun      in the middle of something
   //     dismissed  closed by hand: the number of that reply, to stay away from the
   //                rest of it, or 'away' once the user has left in the middle
+  //     closed     closed by hand, so that it can be offered again
+  // visits.js keeps the same for when the page is loaded again.
   const visits = new Map();
   const nameOf = (chat) => `${adapter.id}/${chat || `new-${crypto.randomUUID()}`}`;
   const RETURN_MS = 1200; // long enough to see whether that chat is still answering
+  const LOAD_MS = 10000; // for a page that is loaded again to show its last reply
   let here = null;
   let returning = null; // timer: the chat came back on screen and nothing goes on
 
@@ -31,16 +34,26 @@
       settings.view = full ? 'full' : 'small';
       BT.settings.save({ view: settings.view });
     },
+    onProgress: () => keepOpen(),
     // byHand: with the cross, "Close now" or Esc
     onClosed({ byHand }) {
-      if (!byHand) return;
+      if (!byHand) return BT.visits.save(here, null);
+      const { begun, unit } = card;
+      Object.assign(visit(), { closed: true, begun, unit });
       if (detector.tracker.stage === 'answering') visit().dismissed = detector.tracker.reply;
+      BT.visits.save(here, { closed: true, begun, unit });
       BT.pill.show({ text: 'Closed', action: 'Reopen', onAction: reopen });
     }
   });
+  // Kept as it goes: a page that is being closed has no time to save.
+  const keepOpen = () => BT.visits.save(here, { open: true, begun: card.begun, unit: card.unit });
+  function open(how) {
+    BT.visits.save(here, { open: true, begun: !!how.begun, unit: '' });
+    return card.show(here, how);
+  }
   function reopen() {
-    visit().dismissed = null;
-    card.show(here, { begun: true });
+    visits.delete(here);
+    open({ begun: true });
   }
 
   let feed = 'closed'; // closed, open, or paused while the AI asks something
@@ -50,7 +63,7 @@
 
   function show(how) {
     BT.pill.hide();
-    if (settings.activity !== 'feed') return card.show(here, how);
+    if (settings.activity !== 'feed') return open(how);
     feed = 'open';
     toBackground({
       type: 'feed-open',
@@ -75,13 +88,19 @@
       if (visits.has(before)) visits.set(here, visits.get(before));
       visits.delete(before);
       card.rename(here);
+      const { begun, unit } = card;
+      if (card.isOpen) keepOpen();
+      else if (visits.get(here)?.closed) BT.visits.save(here, { closed: true, begun, unit });
+      BT.visits.save(before, null);
       return;
     }
     clearTimeout(returning);
     BT.pill.hide();
     if (card.isOpen) {
-      Object.assign(visit(), { open: true, begun: card.begun, unit: card.unit });
+      const { begun, unit } = card;
+      Object.assign(visit(), { open: true, closed: false, begun, unit });
       card.close();
+      BT.visits.save(here, { open: true, begun, unit });
     }
     if (visits.get(here)?.dismissed === detector.tracker.reply) visit().dismissed = 'away';
     here = nameOf(to);
@@ -92,30 +111,62 @@
   // small offer to go on with what was begun.
   function settle() {
     if (detector.tracker.stage !== 'idle' || card.isOpen) return;
-    const { open, begun, unit } = visit();
+    const { open: wasOpen, closed, begun, unit } = visit();
     visits.delete(here);
-    if (!open || settings.activity === 'off') return;
-    if (settings.onReady === 'stay') show({ begun });
-    else if (begun) BT.pill.show({ text: 'Answer ready', action: `Resume ${unit || 'it'}`, onAction: () => card.show(here, { begun: true }) });
+    if (!(wasOpen || closed) || settings.activity === 'off') return;
+    if (wasOpen && settings.onReady === 'stay') return show({ begun });
+    if (!begun) return;
+    visits.set(here, { closed: true, begun, unit }); // to be offered again next time
+    BT.visits.save(here, { closed: true, begun, unit });
+    BT.pill.show({ text: 'Answer ready', action: `Resume ${unit || 'it'}`, onAction: reopen });
+  }
+
+  // The page was loaded again, or opened in another tab.
+  async function comeBack() {
+    const { open: wasOpen, closed, begun, unit } = await BT.visits.load(here).catch(() => null) || {};
+    if (!wasOpen && !closed) return;
+    visits.set(here, { open: wasOpen, closed, begun, unit, dismissed: closed ? 'away' : null });
+    const until = Date.now() + LOAD_MS;
+    const chat = here;
+    const look = () => {
+      if (here !== chat || !visits.has(chat)) return;
+      if (BT.lastReply(adapter, document) || Date.now() > until) returning = setTimeout(settle, RETURN_MS);
+      else returning = setTimeout(look, 250);
+    };
+    look();
   }
 
   const detector = new BT.Detector(adapter, {
-    delayMs: () => (visits.get(here)?.open ? 0 : settings.startDelay * 1000),
+    delayMs() {
+      const { open: wasOpen, dismissed } = visits.get(here) || {};
+      return wasOpen || dismissed === 'away' ? 0 : settings.startDelay * 1000;
+    },
     onStart({ reply }) {
-      const { open, begun, dismissed } = visit();
-      if (dismissed === 'away') visit().dismissed = reply;
-      if (visit().dismissed === reply || settings.activity === 'off' || settings.sitesOff.includes(adapter.id)) return;
+      const { open: wasOpen, begun, unit, dismissed } = visit();
+      if (settings.activity === 'off' || settings.sitesOff.includes(adapter.id)) return;
+      // A prompt sent since then: this is another answer.
+      const away = dismissed === 'away' && !detector.sentAt;
+      if (away) visit().dismissed = reply;
+      if (away && settings.activity !== 'feed') {
+        BT.pill.show({ text: unit ? `Your ${unit}` : adapter.name, action: 'Reopen', onAction: reopen, stay: true });
+      }
+      if (visit().dismissed === reply) return;
       visits.delete(here);
-      show({ begun: open && begun });
+      show({ begun: wasOpen && begun });
     },
     onStage(stage, how) {
-      if (stage === 'ready') visits.delete(here);
+      if (stage === 'ready') {
+        const { closed, begun, unit } = visit();
+        if (closed) visits.set(here, { closed, begun, unit }); else visits.delete(here);
+        if (BT.pill.stays) BT.pill.hide();
+      }
       card.setWait(stage, how);
       feedStage(stage);
     },
     onChat
   });
   here = nameOf(detector.chat);
+  await comeBack();
   detector.init();
 
   // From the popup.

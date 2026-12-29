@@ -100,9 +100,10 @@
 
   class Card {
     // closes()     whether it closes by itself once the answer is ready
+    // onProgress() begun or unit has changed
     // fullView()   whether to open in the full view; saveView(full) keeps a change
-    constructor({ site, closes, fullView, saveView, onClosed }) {
-      Object.assign(this, { site, closes, fullView, saveView, onClosed });
+    constructor({ site, closes, fullView, saveView, onProgress, onClosed }) {
+      Object.assign(this, { site, closes, fullView, saveView, onProgress, onClosed });
       this.host = null;
       this.port = null;
       this.wait = 'idle';
@@ -279,8 +280,13 @@
       try { this.port?.postMessage(message); } catch { /* the extension was reloaded */ }
     }
 
-    onMessage({ type, url, hole, unit, chosen }) {
+    onMessage(message) {
       if (!this.host) return;
+      const before = `${this.begun} ${this.unit}`;
+      this.handle(message);
+      if (this.host && before !== `${this.begun} ${this.unit}`) this.onProgress?.();
+    }
+    handle({ type, url, hole, unit, chosen }) {
       if (type === 'close') { // Esc in the frame, maybe still held down
         BT.escGuard.arm();
         return this.ask();

@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 require('./helpers/storage')();
-const BT = require('./helpers/load')('src/shared/stats.js', 'src/shared/run.js', 'src/shared/ramp.js', 'src/activities/sudoku/puzzle.js', 'src/content/pill.js');
+const BT = require('./helpers/load')('src/shared/stats.js', 'src/shared/run.js', 'src/shared/ramp.js', 'src/activities/sudoku/puzzle.js', 'src/content/pill.js', 'src/content/visits.js');
 const { run, ramp, sudoku, pill } = BT;
 
 const after = (hows, start = run.empty()) => hows.reduce((r, how) => run.add(r, { how, ms: 1000 }, 'monday'), start);
@@ -106,4 +106,31 @@ test('pill: left of the buttons at the top right, or under them', () => {
   assert.deepStrictEqual(pill.spot([at(780, 10, 80), at(870, 10), at(20, 10)], size, { width: 1838, height: 900 }), { top: 10, right: 1068 });
   assert.deepStrictEqual(pill.spot([at(20, 10), at(180, 10)], size, view), { top: 12, right: 16 }); // only a sidebar
   assert.deepStrictEqual(pill.spot([], size, view), { top: 12, right: 16 });
+});
+
+test('ramp: the best time without help, and how many today', () => {
+  const form = [['clean', 9000], ['helped', 4000], ['clean', 7000], ['clean', 8000], ['miss', 0]].reduce(
+    (f, [how, ms]) => ramp.after(f, { how, ms, step: 'easy' }, 1e12, 'monday'), ramp.empty());
+  assert.deepStrictEqual([form.best.easy, form.today, form.day], [7000, 4, 'monday']);
+  assert.strictEqual(ramp.after(form, { how: 'clean', ms: 9000, step: 'easy' }, 1e12, 'tuesday').today, 1);
+  // What 1.5 saved has no best yet.
+  assert.strictEqual(ramp.after({ lift: 1, at: 1e12, usual: { easy: 8000 } }, { how: 'clean', ms: 9000, step: 'easy' }, 1e12, 'monday').best.easy, 9000);
+});
+
+test('run: marks of the other puzzles, saved until 1.5, are left out', async () => {
+  const day = BT.stats.dayKey(new Date());
+  await chrome.storage.local.set({ run: { streak: 2, best: 4, day, marks: [{ how: 'clean', game: 'parcels' }, { how: 'miss', game: 'chess' }] } });
+  const loaded = await run.load();
+  assert.deepStrictEqual([loaded.streak, loaded.marks.map((m) => m.game)], [2, ['chess']]);
+});
+
+test('visits: one per chat, the newest 40, none older than half an hour', async () => {
+  const { put, save, load, OLD_MS } = BT.visits;
+  let all = {};
+  for (let i = 0; i < 50; i++) all = put(all, `chat ${i}`, { open: true }, 1e12 + i);
+  assert.deepStrictEqual([Object.keys(all).length, Object.keys(all)[0]], [40, 'chat 10']);
+  assert.deepStrictEqual(put(all, 'chat 12', null, 1e12)['chat 12'], undefined);
+  assert.deepStrictEqual(Object.keys(put(all, 'new', { closed: true }, 1e12 + OLD_MS + 100)), ['new']);
+  await Promise.all([save('a', { open: true }), save('b', { closed: true, begun: true })]);
+  assert.deepStrictEqual([(await load('a')).open, (await load('b')).begun, await load('c')], [true, true, null]);
 });
