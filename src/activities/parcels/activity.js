@@ -32,8 +32,8 @@
         this.land, this.clues, this.extra, this.spot);
       this.root.onpointerdown = (e) => this.down(e);
       this.root.onpointermove = (e) => this.move(e);
-      this.root.onpointerup = () => this.up();
-      this.root.onpointercancel = () => this.letGo();
+      this.root.onpointerup = (e) => { if (e.pointerId === this.drag?.id) this.up(); };
+      this.root.onpointercancel = (e) => { if (e.pointerId === this.drag?.id) this.letGo(); };
       space.append(this.root);
       Object.assign(this, api.kept);
     }
@@ -205,12 +205,12 @@
       return along(e.clientY - top) * this.size + along(e.clientX - left);
     }
     down(e) {
-      if (e.button !== 0 || this.over) return;
+      if (e.button !== 0 || this.over || this.drag) return; // one finger at a time
       this.root.setPointerCapture(e.pointerId);
       if (this.keys) this.corner = null;
       this.keys = false;
       const cell = this.cell(e);
-      this.drag = { path: [cell], base: null, moved: false };
+      this.drag = { id: e.pointerId, path: [cell], base: null, moved: false };
       this.preview();
     }
     // Goes on with what is under the pointer: the draft, or a parcel drawn before.
@@ -222,7 +222,7 @@
     }
     move(e) {
       const { drag } = this;
-      if (!drag) return;
+      if (!drag || e.pointerId !== drag.id) return;
       const to = this.cell(e);
       if (to === drag.path.at(-1)) return;
       if (!drag.moved) {
@@ -248,6 +248,7 @@
       if (key === 'Backspace' && this.taken) return false; // Undo: it brings the parcel back
       if ((key === 'Backspace' || key === 'Escape') && (this.corner !== null || this.draft)) {
         this.cancel();
+        this.api.redraw();
         this.api.say('');
         return true;
       }

@@ -59,6 +59,9 @@ for (const activity of ['sudoku', 'parcels']) {
     const minutes = { medium: 754000, medium2: 754000, hard: 754000 };
     await t.settings({ activity, baseSudoku: 'medium', baseParcels: 'medium' });
     await t.store({ form: { [activity]: { lift: 1, at: Date.now(), usual: minutes, best: minutes, day: null, today: 12 } }, cardPlace: { edgeX: 'right', x: 16, edgeY: 'bottom', y: 60, width: 360, height: 520 } });
+    if (activity === 'sudoku') {
+      await t.seed('chatgpt/times', { sudoku: { given: GRID, grid: GRID.map((n, i) => n || (i === 0 ? 2 : 0)), step: 'medium2', raised: 1, base: 'medium', elapsed: 754000 } });
+    }
     const page = await t.openChat('https://chatgpt.com/c/times');
     await t.send(page);
     const card = await t.card(page);
@@ -73,11 +76,12 @@ for (const activity of ['sudoku', 'parcels']) {
         return {
           out: shown.filter((e) => box(e).right > innerWidth + 1 || box(e).bottom > innerHeight + 1).map((e) => e.className || e.textContent),
           wrapped: shown.filter((e) => e.matches('dd') && box(e).height > parseFloat(getComputedStyle(e).fontSize) * 1.6).map((e) => e.textContent),
+          past: shown.filter((e) => e.matches('dd') && box(e).left + e.scrollWidth > times.right).map((e) => e.textContent),
           over: times.width > 0 && times.bottom > controls.top + 1,
           raised: document.querySelector('.raised').offsetWidth > 8
         };
       });
-      assert.deepStrictEqual(seen, { out: [], wrapped: [], over: false, raised: true }, `${what}: ${JSON.stringify(seen)}`);
+      assert.deepStrictEqual(seen, { out: [], wrapped: [], past: [], over: false, raised: true }, `${what}: ${JSON.stringify(seen)}`);
     };
     await look('small');
     await page.locator('#braintease-card .view').click();

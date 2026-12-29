@@ -13,14 +13,18 @@
   //     dismissed  closed by hand: the number of that reply, to stay away from the
   //                rest of it, or 'away' once the user has left in the middle
   //     closed     closed by hand, so that it can be offered again
+  //     until      when what goes on can no longer be the answer from before
   // visits.js keeps the same for when the page is loaded again.
   const visits = new Map();
   const nameOf = (chat) => `${adapter.id}/${chat || `new-${crypto.randomUUID()}`}`;
   const RETURN_MS = 1200; // long enough to see whether that chat is still answering
+  const LATE_MS = 8000; // an answer that goes on this long after it looked done is another one
   const LOAD_MS = 10000; // for a page that is loaded again to show its last reply
   let here = null;
   let returning = null; // timer: the chat came back on screen and nothing goes on
 
+  // Is what goes on now the answer that was being written when the user left?
+  const sameAnswer = ({ until } = {}) => !detector.sentAt && !(until < Date.now());
   const isOff = () => settings.activity === 'off' || settings.sitesOff.includes(adapter.id);
   const visit = () => {
     if (!visits.has(here)) visits.set(here, {});
@@ -107,6 +111,7 @@
     }
     if (visits.get(here)?.dismissed === detector.tracker.reply) visit().dismissed = 'away';
     here = nameOf(to);
+    delete visits.get(here)?.until;
     if (visits.has(here)) returning = setTimeout(settle, RETURN_MS); else comeBack();
   }
 
@@ -115,6 +120,7 @@
   function settle() {
     if (detector.tracker.stage !== 'idle' || card.isOpen) return;
     // Kept as it is: the page may yet go on with the answer, and there is a next time.
+    visit().until = Date.now() + LATE_MS;
     const { open: wasOpen, closed, begun, unit } = visit();
     if (!(wasOpen || closed) || isOff() || settings.activity === 'feed') return;
     if (wasOpen && settings.onReady === 'stay') return show({ begun });
@@ -139,20 +145,20 @@
   const detector = new BT.Detector(adapter, {
     delayMs() {
       const { open: wasOpen, dismissed } = visits.get(here) || {};
-      return (wasOpen || dismissed === 'away') && !detector.sentAt ? 0 : settings.startDelay * 1000;
+      return (wasOpen || dismissed === 'away') && sameAnswer(visits.get(here)) ? 0 : settings.startDelay * 1000;
     },
     onStart({ reply }) {
       const { open: wasOpen, begun, unit, dismissed } = visit();
       if (isOff()) return;
-      // A prompt sent since then: this is another answer.
-      const away = dismissed === 'away' && !detector.sentAt;
+      const same = sameAnswer(visit());
+      const away = dismissed === 'away' && same;
       if (away) visit().dismissed = reply;
       if (away && settings.activity !== 'feed') {
         BT.pill.show({ text: unit ? `Your ${unit}` : adapter.name, action: 'Reopen', onAction: reopen, stay: true });
       }
       if (visit().dismissed === reply) return;
       visits.delete(here);
-      show({ begun: wasOpen && begun && !detector.sentAt });
+      show({ begun: wasOpen && begun && same });
     },
     onStage(stage, how) {
       if (stage === 'ready') {

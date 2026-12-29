@@ -185,7 +185,7 @@ function pointer(size) {
   return {
     down: (p) => board.onpointerdown(at(p)),
     move: (...points) => points.forEach((p) => board.onpointermove(at(p))),
-    up: () => board.onpointerup({})
+    up: () => board.onpointerup({ pointerId: 1 })
   };
 }
 // 0 1 2 / 3 4 5 / 6 7 8, solved by a zigzag from the top left.
@@ -315,7 +315,7 @@ async function rows(level = { size: 3, clues: [{ cell: 1, area: 3, shape: 'wide'
   const p = pointer(3);
   return {
     activity, p, stroke: (...cells) => { p.down(cells[0]); p.move(...cells.slice(1)); p.up(); },
-    cancel: () => root.querySelector('.level-board').onpointercancel({}),
+    cancel: () => root.querySelector('.level-board').onpointercancel({ pointerId: 1 }),
     undo: () => [...root.querySelectorAll('button')].find((b) => b.textContent === 'Undo').click(),
     says: () => root.querySelector('.status').textContent, plan: () => root.querySelector('.plan')
   };
@@ -344,7 +344,11 @@ test('parcels: a cancelled pointer, a pause and another visit keep the draft', a
   const { activity, p, stroke, cancel, undo, plan, says } = await rows();
   stroke([0.5, 0.5], [2.5, 0.5]);
   stroke([2.5, 0.5], [1.5, 0.5]); // it was a parcel
-  p.down([1.5, 0.5]); p.move([2.5, 0.5]); cancel();
+  p.down([1.5, 0.5]); p.move([2.5, 0.5]);
+  root.querySelector('.level-board').onpointerdown({ button: 0, pointerId: 2, clientX: 150, clientY: 250 }); // another finger
+  root.querySelector('.level-board').onpointerup({ pointerId: 2 });
+  assert.ok(plan().classList.contains('fits'));
+  cancel();
   assert.ok(plan() && !plan().classList.contains('fits'));
   assert.strictEqual(says(), '');
   ctx.paused = true; activity.onPause(); ctx.paused = false; activity.onResume();
@@ -368,4 +372,14 @@ test('parcels: a parcel beside a draft is still a parcel: a tap takes it away, a
   both();
   stroke([1.5, 0.5], [1.5, 1.5]);
   assert.deepStrictEqual(drawn(), [[1, 0, 2, 2]]);
+});
+
+test('parcels: a draft that was cleared does not come back with the next visit', async () => {
+  const { activity, stroke, undo, plan } = await rows();
+  for (const clear of [undo, () => activity.press('Escape'), () => [...root.querySelectorAll('button')].find((b) => b.textContent === 'Clear').click()]) {
+    stroke([1.5, 0.5], [0.5, 0.5]);
+    assert.ok(plan() && store.boards.easy.kept);
+    clear();
+    assert.deepStrictEqual([plan(), store.boards.easy.kept], [null, null]);
+  }
 });

@@ -6,6 +6,7 @@
 (function (BT) {
   const PLACE_KEY = 'cardPlace';
   const LOAD_MS = 4000; // a card without its activity by now says so
+  const BACK = 3; // times it is put back when the page throws it out
   const ASK_MS = 5000; // Esc asks first; without an answer the card stays
   const SPRING = 'linear(0, 0.116, 0.34, 0.562, 0.738, 0.861, 0.938, 0.981, 1.002, 1.01, 1.011, 1.009, 1.007, 1.004, 1.003, 1.001, 1)';
 
@@ -119,7 +120,6 @@
         port.onDisconnect.addListener(() => {
           if (this.port !== port) return;
           this.port = null;
-          if (this.host && !this.host.isConnected) this.close(); // the page threw it out
         });
         clearTimeout(this.loading);
         this.$('.lost').hidden = true;
@@ -179,6 +179,20 @@
           { duration: 340, easing: SPRING });
       }
       if (this.view === 'full') this.$('.app').focus();
+      this.load();
+      // A page that draws itself anew may throw the card out with the rest.
+      let back = 0;
+      this.watch = setInterval(() => {
+        if (host.isConnected) return;
+        if (back++ === BACK) return this.close();
+        this.goesOn = this.begun;
+        document.documentElement.append(host);
+        this.load();
+      }, 1000);
+    }
+    load() {
+      const { host } = this;
+      clearTimeout(this.loading);
       this.loading = setTimeout(() => { if (this.host === host && !this.port) this.$('.lost').hidden = false; }, LOAD_MS);
     }
 
@@ -264,6 +278,7 @@
       this.asking = null;
       this.player.destroy();
       this.finish.stop();
+      clearInterval(this.watch);
       clearTimeout(this.loading);
       this.send({ type: 'closing' }); // the activity saves its state during the fade
       this.resumeVideo = false;

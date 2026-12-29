@@ -157,12 +157,33 @@ test('an answer that ends with a question takes the button away', async () => {
   await t.pill(page).waitFor({ state: 'detached', timeout: 3000 });
 });
 
-test('a page that throws the card out gets a new one with the next prompt', async () => {
+test('a page that throws the card out gets it back, with its puzzle', async () => {
   await begin();
+  const numbers = async () => (await t.card(page)).locator('.sudoku button').allTextContents();
+  const was = await numbers();
   await page.evaluate(() => document.getElementById('braintease-card').remove());
+  await wait(1500);
+  assert.deepStrictEqual(await numbers(), was);
+  // Also when it goes before its frame is there.
+  await page.reload();
+  await page.locator('#braintease-card').waitFor({ state: 'attached' });
+  await page.evaluate(() => document.getElementById('braintease-card').remove());
+  await wait(1500);
+  assert.deepStrictEqual(await numbers(), was);
   await finish();
-  await wait(1200);
-  await t.send(page);
+  await t.says(page, 'Answer ready|Closes after this sudoku'); // it still counts as begun
+});
+
+test('closed, and the answer is there: a new one gets its card, however it was asked for', async () => {
+  await begin();
+  await t.shut(page);
+  await go('b');
+  await wait(300);
+  await page.evaluate(() => { kept.a.at(-1).writing = false; });
+  await go('a');
+  await button('Resume sudoku');
+  await wait(8500);
+  await page.evaluate(() => chat.submit('asked with a button')); // not from the message box
   await t.card(page);
 });
 

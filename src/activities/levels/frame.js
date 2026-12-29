@@ -140,7 +140,8 @@
       if (done || !board) return;
       if (view.cancel() || !board.undo.length) {
         say('');
-        return draw();
+        draw();
+        return save();
       }
       board.drawn = board.undo.pop();
       say('');
@@ -151,7 +152,10 @@
       if (done || !board) return;
       view.cancel();
       say(game.help(board.level));
-      if (!game.begun(board.level, board.drawn)) return draw();
+      if (!game.begun(board.level, board.drawn)) {
+        draw();
+        return save();
+      }
       change(game.start(board.level));
     }
     function showHint() {

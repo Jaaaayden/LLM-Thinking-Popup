@@ -96,7 +96,7 @@ button:disabled { opacity: .45; cursor: default; }
 }
 /* A low window: the times in one line, so that the buttons keep their room. */
 @container root (min-width: 540px) and (min-aspect-ratio: 11/10) and (max-height: 520px) {
-  .times { grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 8px; padding: 8px 12px; }
+  .times { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px 8px; padding: 8px 12px; }
   .times .more { display: none; } .times .now { grid-column: auto; } .times dd, .times .now dd { font-size: 15px; line-height: 1.2; } .times dt { font-size: 10px; }
 }
 .marks li { display: grid; justify-items: center; gap: 2px; font-size: 10px; color: var(--soft); font-variant-numeric: tabular-nums; }
