@@ -124,13 +124,22 @@ test('run: marks of the other puzzles, saved until 1.5, are left out', async () 
   assert.deepStrictEqual([loaded.streak, loaded.marks.map((m) => m.game)], [2, ['chess']]);
 });
 
-test('visits: one per chat, the newest 40, none older than half an hour', async () => {
-  const { put, save, load, OLD_MS } = BT.visits;
-  let all = {};
-  for (let i = 0; i < 50; i++) all = put(all, `chat ${i}`, { open: true }, 1e12 + i);
-  assert.deepStrictEqual([Object.keys(all).length, Object.keys(all)[0]], [40, 'chat 10']);
-  assert.deepStrictEqual(put(all, 'chat 12', null, 1e12)['chat 12'], undefined);
-  assert.deepStrictEqual(Object.keys(put(all, 'new', { closed: true }, 1e12 + OLD_MS + 100)), ['new']);
-  await Promise.all([save('a', { open: true }), save('b', { closed: true, begun: true })]);
-  assert.deepStrictEqual([(await load('a')).open, (await load('b')).begun, await load('c')], [true, true, null]);
+test('visits: saved in one step, forgotten after half an hour, and quiet when the extension is gone', async () => {
+  const { save, load, OLD_MS } = BT.visits;
+  const local = chrome.storage.local;
+  const { get } = local;
+  local.get = () => { throw new Error('read first'); }; // the page may be gone by then
+  await Promise.all([save('claude/a', { open: true }), save('claude/b', { closed: true, begun: true }), save('claude/a', null), save('claude/a', { closed: true })]);
+  local.get = get;
+  assert.deepStrictEqual([(await load('claude/a')).closed, (await load('claude/b')).begun, await load('claude/c')], [true, true, null]);
+  const { now } = Date;
+  Date.now = () => now() + OLD_MS + 1;
+  assert.strictEqual(await load('claude/a'), null);
+  Date.now = now;
+  const { storage } = chrome;
+  for (const gone of [undefined, { local: { set() { throw new Error('Extension context invalidated.'); } } }, { local: { set: async () => { throw new Error('no'); } } }]) {
+    chrome.storage = gone;
+    await save('claude/a', { open: true });
+  }
+  chrome.storage = storage;
 });

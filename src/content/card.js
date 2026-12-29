@@ -116,7 +116,11 @@
         if (!this.host || port.name !== `card:${this.id}`) return;
         this.port = port;
         port.onMessage.addListener((message) => this.onMessage(message));
-        port.onDisconnect.addListener(() => { if (this.port === port) this.port = null; });
+        port.onDisconnect.addListener(() => {
+          if (this.port !== port) return;
+          this.port = null;
+          if (this.host && !this.host.isConnected) this.close(); // the page threw it out
+        });
         clearTimeout(this.loading);
         this.$('.lost').hidden = true;
         this.sendWait();
@@ -266,6 +270,7 @@
       if (document.activeElement === host) this.lastFocus?.focus?.({ preventScroll: true });
       host.classList.remove('open');
       host.style.pointerEvents = 'none';
+      if (!host.isConnected) return this.onClosed?.({ byHand });
       const { opacity, transform } = getComputedStyle(host); // from wherever it is now
       host.getAnimations().forEach((a) => a.cancel());
       if (!still()) {

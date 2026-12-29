@@ -75,7 +75,7 @@ if (window.renamed) { // the site has changed everything we know it by
       kept[location.pathname.split('/').pop()] = turns;
       history.pushState({}, '', site.chatUrl(chatId));
       const was = kept[chatId];
-      turns = was || [{ you: 'An older question', answer: `<p>An older answer of the chat ${chatId}.</p>` }];
+      turns = was?.length ? was : [{ you: 'An older question', answer: `<p>An older answer of the chat ${chatId}.</p>` }];
       kept[chatId] = turns;
       state = last().writing ? 'answering' : 'idle';
       draw();

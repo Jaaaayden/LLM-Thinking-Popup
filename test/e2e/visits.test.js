@@ -1,0 +1,181 @@
+// What is left of a card when the page, the chat, the tab or the extension
+// changes under it. Each of these once went wrong.
+const { test, before, after, beforeEach, afterEach } = require('node:test');
+const assert = require('node:assert');
+const { start } = require('./browser');
+
+let t;
+let page;
+before(async () => { t = await start(); });
+after(() => t.close());
+beforeEach(async () => {
+  await t.inExtension(async () => {
+    await chrome.storage.local.clear();
+    await chrome.storage.sync.clear();
+    await chrome.storage.sync.set({ startDelay: 0, activity: 'sudoku', daily: false });
+  });
+  page = await t.openChat('https://claude.ai/chat/a');
+});
+afterEach(async () => {
+  assert.deepStrictEqual(page.warnings.filter((w) => w.startsWith('error')), []);
+  await page.close();
+});
+
+const wait = (ms) => page.waitForTimeout(ms);
+const go = (chat) => page.evaluate((c) => chat.open(c), chat);
+const finish = () => page.evaluate(() => chat.finish());
+const cards = (on = page) => on.locator('#braintease-card').count();
+const button = (text) => t.pill(page).getByText(text).waitFor({ timeout: 5000 });
+// Asks something and puts a number into the first empty cell.
+async function begin() {
+  await t.send(page);
+  const card = await t.card(page);
+  await card.locator('.sudoku button:not(.given)').first().click();
+  await page.keyboard.press('1');
+  await wait(200);
+}
+
+test('a second prompt with the puzzle still on: it is begun all the same', async () => {
+  await begin();
+  await finish();
+  await t.says(page, 'Answer ready|Closes after this sudoku');
+  await t.send(page);
+  await wait(800);
+  await page.reload();
+  await t.card(page);
+  await wait(600);
+  await finish();
+  await t.says(page, 'Answer ready|Closes after this sudoku');
+  await wait(3000); // a fresh one would close by now
+  assert.strictEqual(await cards(), 1);
+  await page.reload();
+  await button('Resume sudoku');
+});
+
+test('loaded again in another chat: this one still knows what was going on', async () => {
+  await begin();
+  await t.shut(page);
+  await go('b');
+  await wait(500);
+  await page.reload();
+  await wait(1200);
+  await go('a');
+  await button('Reopen');
+  assert.strictEqual(await cards(), 0);
+  await finish();
+  await wait(1200);
+  await go('b');
+  await wait(500);
+  await page.reload();
+  await wait(1200);
+  await go('a');
+  await button('Resume sudoku');
+});
+
+for (const closed of [true, false]) {
+  test(`loaded again, and the answer goes on only after a while: ${closed ? 'closed stays closed' : 'the card is back'}`, async () => {
+    await begin();
+    if (closed) await t.shut(page);
+    await page.evaluate(() => { clearInterval(timer); last().writing = false; state = 'idle'; });
+    await page.reload();
+    await wait(3000);
+    assert.strictEqual(await cards(), 0);
+    await page.evaluate(() => chat.resume());
+    if (closed) {
+      await button('Reopen');
+      await wait(1500);
+      assert.strictEqual(await cards(), 0);
+      return;
+    }
+    await t.card(page);
+    await finish();
+    await t.says(page, 'Answer ready|Closes after this sudoku');
+  });
+}
+
+test('a site that was switched off shows nothing, whatever was going on', async () => {
+  for (const onReady of ['close', 'stay']) {
+    await t.settings({ onReady, sitesOff: [] });
+    await begin();
+    await finish();
+    await wait(900);
+    await t.settings({ sitesOff: ['claude'] });
+    await page.reload();
+    await wait(3500);
+    assert.deepStrictEqual([await cards(), await t.pill(page).count()], [0, 0], onReady);
+  }
+});
+
+test('a second tab with the same chat does not close it in the first', async () => {
+  await begin();
+  const other = await t.openChat('https://claude.ai/chat/a');
+  await other.evaluate(() => { turns = [{ you: 'q', answer: '<p>An older answer that is long enough.</p>' }]; draw(); });
+  await other.waitForTimeout(3000);
+  assert.strictEqual(await cards(other), 0);
+  await other.close();
+  await page.reload();
+  await t.card(page);
+});
+
+test('closed, opened again from the popup and left open: it comes back by itself', async () => {
+  await begin();
+  await t.shut(page);
+  await t.closed(page);
+  await t.inExtension(async () => { for (const tab of await chrome.tabs.query({})) chrome.tabs.sendMessage(tab.id, { type: 'open' }).catch(() => {}); });
+  await t.card(page);
+  await go('b');
+  await t.closed(page, 1500);
+  await go('a');
+  await t.card(page);
+});
+
+test('a second prompt and at once the Back button: no card and no puzzle of the one chat in the other', async () => {
+  await t.store({ 'place:claude/b': { activity: 'sudoku', at: 1, states: { mark: 'of b' } } });
+  await go('b');
+  await wait(300);
+  await go('a');
+  await wait(1300);
+  await t.send(page);
+  await page.evaluate(() => { clearInterval(timer); last().answer = ''; draw(); });
+  await t.card(page);
+  await page.evaluate(() => {
+    addEventListener('popstate', () => { state = 'idle'; turns = [{ you: 'x', answer: '<p>An older answer of the chat b.</p>' }]; draw(); }, { once: true });
+    history.back();
+  });
+  await t.closed(page, 1500);
+  await wait(1800);
+  assert.strictEqual(await cards(), 0);
+  assert.strictEqual((await t.stored('place:claude/b')).states.mark, 'of b');
+});
+
+test('an answer that ends with a question takes the button away', async () => {
+  await begin();
+  await t.shut(page);
+  await page.reload();
+  await button('Reopen');
+  await page.evaluate(() => chat.finish('<p>Which subject should I explain to you?</p>'));
+  await t.pill(page).waitFor({ state: 'detached', timeout: 3000 });
+});
+
+test('a page that throws the card out gets a new one with the next prompt', async () => {
+  await begin();
+  await page.evaluate(() => document.getElementById('braintease-card').remove());
+  await finish();
+  await wait(1200);
+  await t.send(page);
+  await t.card(page);
+});
+
+test('the extension was updated: the button says so and loads the page again', async () => {
+  await begin();
+  await t.shut(page);
+  await go('b');
+  await wait(600);
+  await go('a');
+  await button('Reopen');
+  await t.inExtension(() => { setTimeout(() => chrome.runtime.reload(), 50); });
+  await wait(1500);
+  await t.pill(page).click();
+  await button('Reload page');
+  await Promise.all([page.waitForNavigation(), t.pill(page).last().click()]); // the first one is fading
+});

@@ -38,8 +38,7 @@
     const { space, say } = play;
     const base = el('select', { class: 'base', 'aria-label': 'Difficulty', onchange: () => choose(base.value) },
       ...Object.entries(BT.ramp.BASES).map(([id, name]) => el('option', { value: id }, name)));
-    const raised = el('span', { class: 'raised', title: BT.play.RAISED });
-    play.caption(base, raised);
+    play.caption(base);
     const undo = el('button', { onclick: undoOne, title: 'Undo (U or Ctrl+Z)' }, 'Undo');
     const clear = el('button', { onclick: clearAll, title: 'Start this level again' }, 'Clear');
     const hint = el('button', { onclick: showHint, title: 'Hint (H)' }, 'Hint');
@@ -73,7 +72,10 @@
     }
 
     function save() {
-      if (board && !done) board.elapsed = clock.read();
+      if (board && !done) {
+        board.elapsed = clock.read();
+        board.kept = view?.kept || null;
+      }
       ctx.save(store);
     }
 
@@ -86,7 +88,7 @@
       base.value = ctx.settings[setting];
       play.level(step);
       const { step: now, raised: up } = wanted();
-      raised.textContent = now === step && up > 0 ? `+${up}` : '';
+      play.raise(now === step ? up : 0);
       if (!store.boards[step]) {
         if (!pool.ahead[step]) {
           close();
@@ -104,7 +106,7 @@
       board = store.boards[step];
       done = false;
       clock = new BT.ActiveClock({ elapsed: board.elapsed });
-      view = new game.View(space, { level: board.level, get drawn() { return board.drawn; }, change, redraw: () => draw(), say, sounds: ctx.sounds });
+      view = new game.View(space, { level: board.level, get drawn() { return board.drawn; }, change, redraw() { draw(); save(); }, say, sounds: ctx.sounds, kept: board.kept });
       play.controls(undo, clear, hint, skip);
       say(game.begun(board.level, board.drawn) ? 'Where you left off' : game.help(board.level));
       draw();
@@ -198,6 +200,8 @@
       if (!gone) show(next);
     }
 
+    // The board is put aside: a stroke ends, but what stands stays.
+    const rest = () => (view?.letGo ? view.letGo() : view?.cancel());
     const touch = () => { if (board && !done && !ctx.paused) clock.touch(); };
     const onHide = () => {
       if (!board || done) return;
@@ -241,10 +245,10 @@
       },
       // True while leaving now would interrupt a level the user has begun.
       inProgress: () => !!board && !done && game.begun(board.level, board.drawn),
-      onPause() { view?.cancel(); onHide(); },
+      onPause() { rest(); onHide(); },
       onResume: onHide,
       unmount() {
-        view?.cancel();
+        rest();
         save();
         gone = true;
         worker.terminate();

@@ -21,6 +21,7 @@
   let here = null;
   let returning = null; // timer: the chat came back on screen and nothing goes on
 
+  const isOff = () => settings.activity === 'off' || settings.sitesOff.includes(adapter.id);
   const visit = () => {
     if (!visits.has(here)) visits.set(here, {});
     return visits.get(here);
@@ -48,12 +49,14 @@
   // Kept as it goes: a page that is being closed has no time to save.
   const keepOpen = () => BT.visits.save(here, { open: true, begun: card.begun, unit: card.unit });
   function open(how) {
+    if (card.isOpen) return;
+    visits.delete(here);
     BT.visits.save(here, { open: true, begun: !!how.begun, unit: '' });
     return card.show(here, how);
   }
   function reopen() {
-    visits.delete(here);
-    open({ begun: true });
+    if (chrome.runtime?.id) return open({ begun: true });
+    BT.pill.show({ text: 'BrainTease was updated', action: 'Reload page', onAction: () => location.reload() });
   }
 
   let feed = 'closed'; // closed, open, or paused while the AI asks something
@@ -98,36 +101,33 @@
     BT.pill.hide();
     if (card.isOpen) {
       const { begun, unit } = card;
-      Object.assign(visit(), { open: true, closed: false, begun, unit });
+      Object.assign(visit(), { open: true, closed: false, dismissed: null, begun, unit });
       card.close();
       BT.visits.save(here, { open: true, begun, unit });
     }
     if (visits.get(here)?.dismissed === detector.tracker.reply) visit().dismissed = 'away';
     here = nameOf(to);
-    if (visits.has(here)) returning = setTimeout(settle, RETURN_MS);
+    if (visits.has(here)) returning = setTimeout(settle, RETURN_MS); else comeBack();
   }
 
   // Back in a chat whose answer is there already: no card in the way, only a
   // small offer to go on with what was begun.
   function settle() {
     if (detector.tracker.stage !== 'idle' || card.isOpen) return;
+    // Kept as it is: the page may yet go on with the answer, and there is a next time.
     const { open: wasOpen, closed, begun, unit } = visit();
-    visits.delete(here);
-    if (!(wasOpen || closed) || settings.activity === 'off') return;
+    if (!(wasOpen || closed) || isOff() || settings.activity === 'feed') return;
     if (wasOpen && settings.onReady === 'stay') return show({ begun });
-    if (!begun) return;
-    visits.set(here, { closed: true, begun, unit }); // to be offered again next time
-    BT.visits.save(here, { closed: true, begun, unit });
-    BT.pill.show({ text: 'Answer ready', action: `Resume ${unit || 'it'}`, onAction: reopen });
+    if (begun) BT.pill.show({ text: 'Answer ready', action: `Resume ${unit || 'it'}`, onAction: reopen });
   }
 
-  // The page was loaded again, or opened in another tab.
+  // The page was loaded again, opened in another tab, or left before that.
   async function comeBack() {
-    const { open: wasOpen, closed, begun, unit } = await BT.visits.load(here).catch(() => null) || {};
-    if (!wasOpen && !closed) return;
-    visits.set(here, { open: wasOpen, closed, begun, unit, dismissed: closed ? 'away' : null });
-    const until = Date.now() + LOAD_MS;
     const chat = here;
+    const { open: wasOpen, closed, begun, unit } = await BT.visits.load(chat).catch(() => null) || {};
+    if ((!wasOpen && !closed) || here !== chat || visits.has(chat) || card.isOpen) return;
+    visits.set(chat, { open: wasOpen, closed, begun, unit, dismissed: closed ? 'away' : null });
+    const until = Date.now() + LOAD_MS;
     const look = () => {
       if (here !== chat || !visits.has(chat)) return;
       if (BT.lastReply(adapter, document) || Date.now() > until) returning = setTimeout(settle, RETURN_MS);
@@ -139,11 +139,11 @@
   const detector = new BT.Detector(adapter, {
     delayMs() {
       const { open: wasOpen, dismissed } = visits.get(here) || {};
-      return wasOpen || dismissed === 'away' ? 0 : settings.startDelay * 1000;
+      return (wasOpen || dismissed === 'away') && !detector.sentAt ? 0 : settings.startDelay * 1000;
     },
     onStart({ reply }) {
       const { open: wasOpen, begun, unit, dismissed } = visit();
-      if (settings.activity === 'off' || settings.sitesOff.includes(adapter.id)) return;
+      if (isOff()) return;
       // A prompt sent since then: this is another answer.
       const away = dismissed === 'away' && !detector.sentAt;
       if (away) visit().dismissed = reply;
@@ -152,13 +152,18 @@
       }
       if (visit().dismissed === reply) return;
       visits.delete(here);
-      show({ begun: wasOpen && begun });
+      show({ begun: wasOpen && begun && !detector.sentAt });
     },
     onStage(stage, how) {
       if (stage === 'ready') {
         const { closed, begun, unit } = visit();
         if (closed) visits.set(here, { closed, begun, unit }); else visits.delete(here);
         if (BT.pill.stays) BT.pill.hide();
+      }
+      // It waits for the user; if it then goes on by itself, so does the offer.
+      if (stage === 'question' && BT.pill.stays) {
+        BT.pill.hide();
+        visit().dismissed = 'away';
       }
       card.setWait(stage, how);
       feedStage(stage);

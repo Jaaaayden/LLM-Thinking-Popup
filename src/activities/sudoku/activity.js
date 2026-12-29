@@ -52,7 +52,8 @@
         });
       });
       board.replaceChildren(...cells);
-      play.caption(`Rows, columns, blocks: 1 to ${size}`, raised > 0 ? el('span', { class: 'raised', title: BT.play.RAISED }, `+${raised}`) : '');
+      play.caption(`Rows, columns, blocks: 1 to ${size}`);
+      play.raise(raised);
       play.level(step);
       play.say('');
       pad.dataset.size = size;

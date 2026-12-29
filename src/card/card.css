@@ -31,7 +31,7 @@ button:disabled { opacity: .45; cursor: default; }
 }
 .play .board-space { width: var(--board); height: var(--board); margin-inline: auto; flex: none; }
 .above { display: flex; align-items: center; gap: 8px; height: 22px; min-width: 0; color: var(--soft); }
-.caption { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.caption { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .icon { padding: 3px; margin-right: -3px; background: none; color: var(--soft); display: grid; border-radius: 6px; }
 .icon svg { width: 16px; height: 16px; }
@@ -53,7 +53,8 @@ button:disabled { opacity: .45; cursor: default; }
 .mine { white-space: nowrap; margin-right: -4px; } .mine:not(:empty)::after { content: ' ·'; }
 .marks { list-style: none; margin: 0; padding: 0; }
 .base { padding: 1px 4px 1px 7px; font-size: 12px; font-weight: 600; color: var(--text); }
-.raised { margin-left: 6px; color: #d97706; font-weight: 700; }
+.gap { flex: 1; } .raised:empty { display: none; }
+.raised { flex: none; color: #d97706; font-weight: 700; }
 @media (prefers-color-scheme: dark) { .raised { color: #fbbf24; } }
 
 .play[data-game=chess] { --rest: 88px; }
@@ -76,9 +77,9 @@ button:disabled { opacity: .45; cursor: default; }
   .above { grid-area: 1 / 1; } .chip, .mine, .play:not([data-game=chess]) .time { display: none; }
   .beside { grid-column: 2; grid-row: 2; gap: 12px; max-height: var(--board); }
   .run { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px 16px; border-radius: 14px; background: var(--panel); }
-  .times { display: grid; grid-template-columns: auto auto auto; justify-content: space-between; gap: 14px 10px; margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--panel); }
+  .times { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 14px 10px; margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--panel); }
   .times div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; }
-  .times dt { font-size: 12px; color: var(--soft); } .times dd { margin: 0; font-size: 20px; line-height: 1.15; font-weight: 700; font-variant-numeric: tabular-nums; transform-origin: 0 50%; }
+  .times dt { font-size: 12px; color: var(--soft); } .times dt::first-letter { text-transform: uppercase; } .times dd { margin: 0; white-space: nowrap; font-size: 20px; line-height: 1.15; font-weight: 700; font-variant-numeric: tabular-nums; transform-origin: 0 50%; }
   .times .now { grid-column: 1 / -1; } .times .now dd { font-size: 40px; line-height: 1; font-weight: 750; }
   .times .new dd { color: var(--good); }
   .streak { display: flex; align-items: center; gap: 6px; }
@@ -92,6 +93,11 @@ button:disabled { opacity: .45; cursor: default; }
   .says { flex-wrap: wrap; } .says .status, .play[data-game] .says .status { flex-basis: 100%; white-space: normal; font-size: 15px; min-height: 22px; line-height: 1.4; -webkit-line-clamp: 4; }
   .play:is([data-game=meander], [data-game=parcels]) .says { min-height: 44px; }
   .controls { gap: 10px; } .controls > button { padding-block: 12px; font-size: 14px; }
+}
+/* A low window: the times in one line, so that the buttons keep their room. */
+@container root (min-width: 540px) and (min-aspect-ratio: 11/10) and (max-height: 520px) {
+  .times { grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 8px; padding: 8px 12px; }
+  .times .more { display: none; } .times .now { grid-column: auto; } .times dd, .times .now dd { font-size: 15px; line-height: 1.2; } .times dt { font-size: 10px; }
 }
 .marks li { display: grid; justify-items: center; gap: 2px; font-size: 10px; color: var(--soft); font-variant-numeric: tabular-nums; }
 .marks li svg { width: 22px; height: 22px; padding: 4px; border-radius: 7px; color: #fff; background: #2f8f50; stroke-width: 2.4; }

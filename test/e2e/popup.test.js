@@ -153,7 +153,7 @@ test('Activities: the base for each game, and what the streak makes of it', asyn
   const card = await t.card(chat);
   await card.getByText('Rows, columns, blocks: 1 to 6').waitFor();
   assert.strictEqual((await t.saved('sudoku')).step, 'hard');
-  assert.strictEqual(await card.locator('.raised').count(), 0);
+  assert.strictEqual(await card.locator('.raised:visible').count(), 0);
   // It opens where it was closed.
   await p.reload();
   await p.locator('[data-activity=sudoku][open]').waitFor();

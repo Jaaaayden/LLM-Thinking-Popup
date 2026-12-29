@@ -52,3 +52,39 @@ for (const [width, height, least] of [[360, 520, 270], [430, 480, 230], [280, 36
     await page.close();
   });
 }
+
+// Long times and "+1" beside the board, in windows from large to low.
+for (const activity of ['sudoku', 'parcels']) {
+  test(`${activity}: long times fit, small and full, down to a low window`, async () => {
+    const minutes = { medium: 754000, medium2: 754000, hard: 754000 };
+    await t.settings({ activity, baseSudoku: 'medium', baseParcels: 'medium' });
+    await t.store({ form: { [activity]: { lift: 1, at: Date.now(), usual: minutes, best: minutes, day: null, today: 12 } }, cardPlace: { edgeX: 'right', x: 16, edgeY: 'bottom', y: 60, width: 360, height: 520 } });
+    const page = await t.openChat('https://chatgpt.com/c/times');
+    await t.send(page);
+    const card = await t.card(page);
+    await card.locator(BOARD).waitFor();
+    await card.locator('.raised', { hasText: '+1' }).waitFor();
+    const look = async (what) => {
+      await page.waitForTimeout(450);
+      const seen = await card.evaluate(() => {
+        const box = (e) => e.getBoundingClientRect();
+        const shown = [...document.querySelectorAll('.above > *, .times, .times dd, .controls button, .says')].filter((e) => box(e).width);
+        const [times, controls] = ['.times', '.controls'].map((s) => box(document.querySelector(s)));
+        return {
+          out: shown.filter((e) => box(e).right > innerWidth + 1 || box(e).bottom > innerHeight + 1).map((e) => e.className || e.textContent),
+          wrapped: shown.filter((e) => e.matches('dd') && box(e).height > parseFloat(getComputedStyle(e).fontSize) * 1.6).map((e) => e.textContent),
+          over: times.width > 0 && times.bottom > controls.top + 1,
+          raised: document.querySelector('.raised').offsetWidth > 8
+        };
+      });
+      assert.deepStrictEqual(seen, { out: [], wrapped: [], over: false, raised: true }, `${what}: ${JSON.stringify(seen)}`);
+    };
+    await look('small');
+    await page.locator('#braintease-card .view').click();
+    for (const [width, height] of [[1280, 800], [800, 600], [620, 420]]) {
+      await page.setViewportSize({ width, height });
+      await look(`full ${width} by ${height}`);
+    }
+    await page.close();
+  });
+}

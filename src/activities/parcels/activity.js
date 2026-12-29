@@ -15,7 +15,7 @@
       this.size = size;
       this.drag = null; // { path, base, moved } while the pointer is down: see stroke()
       this.draft = null; // a parcel that does not fit yet: the next drag goes on with it
-      this.taken = false; // the draft was a parcel before: Undo brings that back
+      this.taken = false; // the draft was a parcel before: one Undo brings that back
       this.corner = null; // the first corner, when drawing by taps or keys
       this.cursor = clues[0].cell;
       this.keys = false; // the cursor shows once a key is used
@@ -33,8 +33,9 @@
       this.root.onpointerdown = (e) => this.down(e);
       this.root.onpointermove = (e) => this.move(e);
       this.root.onpointerup = () => this.up();
-      this.root.onpointercancel = () => this.cancel();
+      this.root.onpointercancel = () => this.letGo();
       space.append(this.root);
+      Object.assign(this, api.kept);
     }
 
     box([left, top, w, h], gap) { return { x: left * 100 + gap, y: top * 100 + gap, width: w * 100 - 2 * gap, height: h * 100 - 2 * gap }; }
@@ -134,15 +135,20 @@
 
     // Takes the rectangle if it fits. Otherwise it stays as a draft.
     // was: the parcel it was made from, which it takes the place of
-    settle(rect, was = null) {
+    // taken: it was a draft that had been a parcel
+    settle(rect, { was = null, taken = false } = {}) {
       const { level, drawn, change, say, sounds } = this.api;
       this.corner = this.drag = this.draft = null;
-      if (was && parcels.same(was, rect)) return this.preview();
+      this.taken = false;
+      if (was && parcels.same(was, rect)) {
+        say('');
+        return this.preview();
+      }
       const rest = was ? parcels.remove(drawn, was) : drawn;
       const next = parcels.place(level, rest, rect);
       if (next === rest) {
         this.draft = rect;
-        this.taken = !!was;
+        this.taken = taken || !!was;
         if (was) change(rest); else this.api.redraw();
         const why = this.why(parcels.check(level, rect), rect);
         return say(`${why[0].toUpperCase()}${why.slice(1)}. Drag on, or tap it to clear`);
@@ -150,13 +156,19 @@
       const cells = level.size ** 2 - next.reduce((sum, [, , w, h]) => sum + w * h, 0);
       say(`${cells} ${cells === 1 ? 'cell' : 'cells'} left`);
       sounds.play('moveSelf');
-      change(next);
+      change(next, taken);
+    }
+    // Does a stroke or a tap here go on with the draft? Not from another parcel.
+    ofDraft(cell) {
+      const { level, drawn } = this.api;
+      const { draft, size } = this;
+      return !!draft && (parcels.holds(draft, size, cell) || (!parcels.at(level, drawn, cell) && parcels.joins(level, draft, cell)));
     }
     // Clears a draft, takes a parcel away, or marks a corner and finishes at the
     // other one. Right beside a draft it adds to it.
     tap(cell) {
       const { level, drawn, change, say } = this.api;
-      const { size, corner, draft } = this;
+      const { size, corner, draft, taken } = this;
       if (corner !== null) {
         const one = parcels.between(size, cell, cell);
         if (cell !== corner || parcels.check(level, one) === 'fits') return this.settle(parcels.between(size, corner, cell));
@@ -165,12 +177,14 @@
         return this.preview();
       }
       if (draft) {
+        const mine = this.ofDraft(cell);
         this.draft = null;
+        this.taken = false;
         if (parcels.holds(draft, size, cell)) {
           say('Cleared');
           return this.api.redraw();
         }
-        if (parcels.joins(level, draft, cell)) return this.settle(parcels.stroke(level, draft, [cell]).rect);
+        if (mine) return this.settle(parcels.stroke(level, draft, [cell]).rect, { taken });
       }
       const there = parcels.at(level, drawn, cell);
       if (there) {
@@ -202,7 +216,7 @@
     // Goes on with what is under the pointer: the draft, or a parcel drawn before.
     grab(cell) {
       const { level, drawn } = this.api;
-      if (this.draft && parcels.joins(level, this.draft, cell)) return { base: this.draft };
+      if (this.ofDraft(cell)) return { base: this.draft, taken: this.taken };
       const was = parcels.at(level, drawn, cell);
       return was ? { base: was, was } : { base: null };
     }
@@ -213,9 +227,10 @@
       if (to === drag.path.at(-1)) return;
       if (!drag.moved) {
         this.extra.replaceChildren();
-        const from = this.corner === null ? {} : { base: null };
-        Object.assign(drag, { moved: true, ...this.grab(drag.path[0]), ...from });
+        const from = this.corner === null ? this.grab(drag.path[0]) : { base: null };
+        Object.assign(drag, { moved: true, ...from, before: { draft: this.draft, taken: this.taken } });
         this.corner = this.draft = null;
+        this.taken = false;
       }
       drag.path.push(to);
       this.preview();
@@ -224,12 +239,13 @@
       const { drag } = this;
       if (!drag) return;
       this.cursor = drag.path.at(-1);
-      if (drag.moved) return this.settle(parcels.stroke(this.api.level, drag.base, drag.path).rect, drag.was);
+      if (drag.moved) return this.settle(parcels.stroke(this.api.level, drag.base, drag.path).rect, drag);
       this.drag = null;
       this.tap(this.cursor);
     }
 
     onKey(key) {
+      if (key === 'Backspace' && this.taken) return false; // Undo: it brings the parcel back
       if ((key === 'Backspace' || key === 'Escape') && (this.corner !== null || this.draft)) {
         this.cancel();
         this.api.say('');
@@ -262,6 +278,17 @@
       order.forEach((rect, i) => this.nodes.get(rect.join()).animate([{}, { transform: 'scale(.9)' }, {}],
         { duration: 340, delay: 60 + i * 35, easing: 'cubic-bezier(.3, 1.35, .5, 1)' }));
     }
+    // The stroke was cut short: everything is as it was before it.
+    letGo() {
+      if (!this.drag) return;
+      const { before } = this.drag;
+      this.drag = null;
+      Object.assign(this, before);
+      if (before) this.api.say('');
+      this.preview();
+    }
+    // A draft is kept with the board, for the next time it is shown.
+    get kept() { return this.draft && { draft: this.draft, taken: this.taken }; }
     // Drops what is not finished. True if that was all there is to take back.
     get unfinished() { return this.corner !== null || !!this.draft; }
     cancel() {

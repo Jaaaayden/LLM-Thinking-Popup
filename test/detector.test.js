@@ -31,6 +31,7 @@ function replay(steps, first = {}) {
       for (const [when, change] of steps) {
         if (when <= at || when > at + 100) continue;
         if (change.click) detector.clicked = change.click;
+        if (change.back) detector.travelled = true;
         if ('reply' in change) node = change.reply === null ? null : change.reply.startsWith('+') ? Object.assign(node, { textContent: change.reply.slice(1) }) : { textContent: change.reply };
         page = { ...page, ...change };
       }
@@ -72,4 +73,16 @@ test('between two old chats, also when the page swaps the answers late', () => {
   const at = { chat: 'a', reply: LONG, noPrompt: true };
   assert.deepStrictEqual(replay([[500, { chat: 'b' }], [1100, { reply: OTHER }]], at), ['left for b']);
   assert.deepStrictEqual(replay([[500, { chat: 'b', reply: null }], [1500, { reply: OTHER }]], at), ['left for b']);
+});
+
+test('a second prompt, and then Back to another chat before it is answered', () => {
+  const first = { chat: 'a', reply: OTHER };
+  for (const begun of [[], [[900, { reply: '' }]], [[900, { reply: 'Sure' }]]]) {
+    assert.deepStrictEqual(replay([[200, { busy: true }], ...begun, [3000, { chat: 'b', busy: false, reply: LONG }]], first), ['left for b']);
+  }
+});
+
+test('the first prompt, and then Back before it is answered', () => {
+  const steps = [[300, { busy: true }], [700, { chat: 'a' }], [1500, { chat: 'b', busy: false, back: true, reply: OTHER }]];
+  assert.deepStrictEqual(replay(steps), ['renamed a', 'left for b']);
 });

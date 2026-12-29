@@ -27,6 +27,8 @@
       this.loadingUntil = 0;
       this.seen = null; // the last reply on screen: { node, start }
       this.sentAt = 0; // when a prompt went out here
+      this.first = false; // and it was the first one, so an address may follow
+      this.travelled = false; // Back or Forward was pressed: never the same chat
       this.clicked = null; // the chat whose link was clicked last
     }
 
@@ -45,6 +47,12 @@
       document.addEventListener('visibilitychange', () => this.look());
       document.addEventListener('keydown', (e) => this.onKey(e), true);
       document.addEventListener('click', (e) => this.onClick(e), true);
+      addEventListener('popstate', (e) => {
+        if (!e.isTrusted) return; // some sites send one themselves
+        this.travelled = true;
+        this.look();
+        this.travelled = false;
+      });
       this.look();
     }
 
@@ -70,15 +78,16 @@
     }
 
     // The address changed. None at all (New chat) or a click on that chat's link
-    // means another chat, and a prompt just sent with no answer yet the same one.
+    // means another chat, and so does Back. The first prompt just sent, with no
+    // answer yet, means the same one.
     // Seen live on 2026-12-28: ChatGPT goes from none to local-chat... to the real
     // one in 2.5 s, Gemini has none for 6 s. Otherwise the last reply tells: still
     // on screen a while later means the same chat; a different one, or none, another.
     judge(reply, busy) {
       const { from, until } = this.move;
-      const left = !this.chat || this.clicked === this.chat;
+      const left = !this.chat || this.clicked === this.chat || this.travelled;
       const begun = this.seen?.start.length >= TELLING; // before that, sites redraw it
-      const sent = !begun && Date.now() - this.sentAt < SENT_MS;
+      const sent = this.first && !begun && Date.now() - this.sentAt < SENT_MS;
       if (!left && (sent || this.isSame(reply, busy))) {
         this.remember(reply); // it may begin, grow and end meanwhile
         if (!sent && Date.now() < until) return;
@@ -90,6 +99,7 @@
       this.loadingUntil = Date.now() + LOADING_MS;
       this.guess.reset();
       this.sentAt = 0;
+      this.first = false;
       this.clicked = null;
       this.seen = null;
       this.onChat?.({ from, to: this.chat, renamed: false });
@@ -118,7 +128,10 @@
       if (box) this.trySend(box);
     }
     trySend(box) {
-      if ((box.value ?? box.textContent).trim()) this.sentAt = Date.now();
+      if ((box.value ?? box.textContent).trim()) {
+        this.sentAt = Date.now();
+        this.first = !BT.lastReply(this.adapter, document);
+      }
       this.guess.trySend(box);
     }
 

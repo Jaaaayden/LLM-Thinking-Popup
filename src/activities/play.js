@@ -41,17 +41,19 @@
     const bar = el('i');
     const goal = el('span', { class: 'soft goal' });
     const marks = el('ol', { class: 'marks', 'aria-label': 'Puzzles today' });
+    const up = el('span', { class: 'raised', title: BT.play.RAISED });
     const mine = el('span', { class: 'mine' });
     const own = Object.fromEntries(['now', 'best', 'usual', 'today'].map((name) => [name, el('dd')]));
-    const TIMES = { now: 'This one', best: 'Your best', usual: 'Your usual', today: 'Solved today' };
+    const more = (text) => el('span', { class: 'more' }, text); // left out where there is little room
+    const TIMES = { now: ['this one'], best: [more('your '), 'best'], usual: [more('your '), 'usual'], today: [more('solved '), 'today'] };
     const status = el('div', { class: 'status', role: 'status' });
     const tag = el('div', { class: 'tag' });
     const controls = el('div', { class: 'controls' });
     root.append(el('div', { class: 'play', 'data-game': game },
-      el('div', { class: 'above' }, chip, caption, mine, time, sound),
+      el('div', { class: 'above' }, chip, caption, up, el('i', { class: 'gap' }), mine, time, sound),
       space,
       el('div', { class: 'beside' },
-        game !== 'chess' ? el('dl', { class: 'times' }, ...Object.entries(TIMES).map(([name, text]) => el('div', { class: name }, el('dt', {}, text), own[name])))
+        game !== 'chess' ? el('dl', { class: 'times' }, ...Object.entries(TIMES).map(([name, text]) => el('div', { class: name }, el('dt', {}, ...text), own[name])))
           : el('div', { class: 'run' },
           el('div', { class: 'streak' }, icon(FLAME, { class: 'flame' }), count, el('span', { class: 'words' }, el('span', {}, 'in a row'), best)),
           el('div', { class: 'bar' }, bar), goal, marks),
@@ -123,6 +125,8 @@
     return {
       space,
       caption: (...parts) => caption.replaceChildren(...parts),
+      // Steps above the user's setting.
+      raise(n) { up.textContent = n > 0 ? `+${n}` : ''; },
       time(ms) { time.textContent = own.now.textContent = seconds(ms); },
       async level(at) {
         step = at;

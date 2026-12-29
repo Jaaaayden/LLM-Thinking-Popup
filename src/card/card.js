@@ -42,7 +42,7 @@
     const next = [...list.filter(([name]) => name !== chat && name !== before), [chat, Date.now()]];
     const old = next.splice(0, Math.max(0, next.length - MOST_PLACES));
     write({ [PLACES_KEY]: next });
-    if (old.length) chrome.storage.local.remove(old.map(([name]) => `place:${name}`));
+    if (old.length) chrome.storage.local.remove(old.flatMap(([name]) => [`place:${name}`, `visit:${name}`])); // visits.js
   }
   function rename(next) {
     const before = chat;

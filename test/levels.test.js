@@ -306,3 +306,66 @@ test('parcels: a draft and two taps, and a new one on another clue', async () =>
   assert.deepStrictEqual(drawn(), [[0, 0, 2, 2]]);
   activity.unmount();
 });
+
+// Three rows of three, with a real pointer.
+async function rows(level = { size: 3, clues: [{ cell: 1, area: 3, shape: 'wide' }, { cell: 4, area: 3, shape: 'wide' }, { cell: 6, area: 0, shape: '' }],
+  parcels: [[0, 0, 3, 1], [0, 1, 3, 1], [0, 2, 3, 1]] }) {
+  made = [level, level];
+  const activity = await mount('parcels');
+  const p = pointer(3);
+  return {
+    activity, p, stroke: (...cells) => { p.down(cells[0]); p.move(...cells.slice(1)); p.up(); },
+    cancel: () => root.querySelector('.level-board').onpointercancel({}),
+    undo: () => [...root.querySelectorAll('button')].find((b) => b.textContent === 'Undo').click(),
+    says: () => root.querySelector('.status').textContent, plan: () => root.querySelector('.plan')
+  };
+}
+const TOP = [0, 0, 3, 1];
+const MIDDLE = [0, 1, 3, 1];
+
+test('parcels: Undo takes back one thing at a time, also around a parcel made smaller', async () => {
+  const { activity, stroke, undo, plan } = await rows();
+  stroke([0.5, 0.5], [2.5, 0.5]);
+  stroke([0.5, 1.5], [2.5, 1.5]);
+  stroke([2.5, 1.5], [1.5, 1.5]); // smaller: a draft
+  stroke([1.5, 1.5], [2.5, 1.5]); // and back
+  assert.deepStrictEqual(drawn(), [TOP, MIDDLE]);
+  stroke([1.5, 2.5]); // only a corner
+  undo();
+  assert.deepStrictEqual(drawn(), [TOP, MIDDLE]);
+  stroke([2.5, 1.5], [1.5, 1.5]);
+  stroke([1.5, 1.5], [1.5, 2.5]); // still none that fits
+  assert.ok(plan());
+  activity.press('Backspace');
+  assert.deepStrictEqual([drawn(), plan()], [[TOP, MIDDLE], null]);
+});
+
+test('parcels: a cancelled pointer, a pause and another visit keep the draft', async () => {
+  const { activity, p, stroke, cancel, undo, plan, says } = await rows();
+  stroke([0.5, 0.5], [2.5, 0.5]);
+  stroke([2.5, 0.5], [1.5, 0.5]); // it was a parcel
+  p.down([1.5, 0.5]); p.move([2.5, 0.5]); cancel();
+  assert.ok(plan() && !plan().classList.contains('fits'));
+  assert.strictEqual(says(), '');
+  ctx.paused = true; activity.onPause(); ctx.paused = false; activity.onResume();
+  assert.ok(plan());
+  const kept = store;
+  activity.unmount();
+  open = [];
+  await mount('parcels', kept);
+  assert.ok(root.querySelector('.plan'));
+  [...root.querySelectorAll('button')].find((b) => b.textContent === 'Undo').click();
+  assert.deepStrictEqual([drawn(), root.querySelector('.plan')], [[TOP], null]);
+});
+
+test('parcels: a parcel beside a draft is still a parcel: a tap takes it away, a drag moves its side', async () => {
+  const level = { size: 3, clues: [{ cell: 0, area: 3, shape: '' }, { cell: 2, area: 0, shape: '' }, { cell: 6, area: 0, shape: '' }], parcels: [[0, 0, 1, 2], [1, 0, 2, 3], [0, 2, 1, 1]] };
+  const { stroke, plan } = await rows(level);
+  const both = () => { stroke([2.5, 0.5], [1.5, 0.5]); stroke([0.5, 0.5], [0.5, 1.5]); assert.ok(plan()); };
+  both();
+  stroke([1.5, 0.5]);
+  assert.deepStrictEqual(drawn(), []);
+  both();
+  stroke([1.5, 0.5], [1.5, 1.5]);
+  assert.deepStrictEqual(drawn(), [[1, 0, 2, 2]]);
+});
