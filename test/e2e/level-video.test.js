@@ -71,14 +71,14 @@ test('link Chess.com, solve a puzzle, and see the level change', async () => {
 
   await send();
   const card = await t.card(page);
-  await card.getByText(`Level ~${before}`, { exact: true }).waitFor();
-  const rating = Number((await card.getByText(/^Puzzle · rated/).textContent()).match(/\d+/)[0]);
+  await card.getByText(`Your ELO: ~${before}`, { exact: true }).waitFor();
+  const rating = Number((await card.getByText(/^Puzzle · ELO:/).textContent()).match(/\d+/)[0]);
   assert.ok(Math.abs(rating - (before - 190)) <= 50, String(rating));
   await solve(card);
   await until('no result', async () => (await t.stored('chessLevel')).played === 1);
   const after = (await t.stored('chessLevel')).rating;
   assert.ok(after > before);
-  await card.getByText(`Level ~${Math.round(after)}`, { exact: true }).waitFor();
+  await card.getByText(`Your ELO: ~${Math.round(after)}`, { exact: true }).waitFor();
   assert.strictEqual(await level(), Math.round(after)); // the open popup follows
   assert.match(await p.locator('#level').textContent(), /1 puzzle/);
   assert.strictEqual(t.requests.filter((r) => r.url.includes('chess.com')).length, 1);
@@ -100,7 +100,7 @@ test('a mistake lowers the level once, and the puzzle comes back another day', a
   const card = await t.card(page);
   await card.getByText(/find the best move/).waitFor();
   await card.getByText('Hint').click();
-  await card.getByText(/^Level \d+ −\d+$/).waitFor();
+  await card.getByText(/^Your ELO: \d+ −\d+$/).waitFor();
   const low = await t.stored('chessLevel');
   const failed = await t.saved('chess');
   assert.strictEqual(failed.slipped, true);
@@ -124,8 +124,8 @@ test('a mistake lowers the level once, and the puzzle comes back another day', a
     chessHistory.sinceRetry = 9;
     await chrome.storage.local.set({ chessHistory });
   }, failed.data.id);
-  await again.getByText(/^Second try · rated/).waitFor({ timeout: 6000 }).catch(() => again.getByText('Skip').click());
-  await again.getByText(/^Second try · rated/).waitFor();
+  await again.getByText(/^Second try · ELO:/).waitFor({ timeout: 6000 }).catch(() => again.getByText('Skip').click());
+  await again.getByText(/^Second try · ELO:/).waitFor();
 });
 
 test('linking: an unknown name and no network are explained, and puzzles still work', async () => {

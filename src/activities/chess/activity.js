@@ -38,7 +38,7 @@
     function showLevel(now, change = 0) {
       // The first few move it by hundreds, which would look like a verdict.
       const about = !BT.level.settled(now);
-      level.textContent = `Level ${about ? '~' : ''}${Math.round(now.rating)}`
+      level.textContent = `Your ELO: ${about ? '~' : ''}${Math.round(now.rating)}`
         + (change && !about ? ` ${change > 0 ? '+' : '−'}${Math.abs(change)}` : '');
       level.title = about ? 'Still finding your puzzle level' : 'Your puzzle level';
       level.classList.toggle('good', change > 0);
@@ -89,7 +89,7 @@
       }
       board.reset(puzzle.player);
       show();
-      view.caption([data.daily ? 'Daily puzzle' : data.again ? 'Second try' : 'Puzzle', data.rating && `rated ${data.rating}`].filter(Boolean).join(' · '));
+      view.caption([data.daily ? 'Daily puzzle' : data.again ? 'Second try' : 'Puzzle', data.rating && `ELO: ${data.rating}`].filter(Boolean).join(' · '));
       skip.disabled = hint.disabled = false;
       skip.hidden = hint.hidden = false;
       next.hidden = true;

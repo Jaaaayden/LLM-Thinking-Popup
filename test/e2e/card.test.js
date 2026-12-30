@@ -315,12 +315,12 @@ test('the daily puzzle is fetched on the side and comes next', async () => {
   await t.inExtension(() => chrome.storage.local.remove(['daily']));
   await send();
   const card = await t.card(page);
-  await card.getByText(/^Puzzle · rated/).waitFor();
+  await card.getByText(/^Puzzle · ELO:/).waitFor();
   await page.waitForTimeout(300);
   await card.getByText('Skip').click();
-  await card.getByText('Daily puzzle · rated 1400').waitFor();
+  await card.getByText('Daily puzzle · ELO: 1400').waitFor();
   await card.getByText('Skip').click();
-  await card.getByText(/^Puzzle · rated/).waitFor();
+  await card.getByText(/^Puzzle · ELO:/).waitFor();
 });
 
 test('the video plays in a frame that sends YouTube a referrer', async () => {

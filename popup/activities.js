@@ -11,9 +11,9 @@
     const known = level.played || level.from;
     const from = level.from && `from ${BT.accounts.SITES[level.from].name}`;
     const { value, selectedOptions } = $('puzzleLevel');
-    state('chess', value !== 'auto' ? selectedOptions[0].textContent.split(',')[0] : known ? `Level ${Math.round(level.rating)}` : 'Matches my level');
+    state('chess', value !== 'auto' ? selectedOptions[0].textContent.split(',')[0] : known ? `ELO: ${Math.round(level.rating)}` : 'Matches my level');
     $('level').replaceChildren(
-      el('span', {}, el('b', {}, known ? `Level ${Math.round(level.rating)}` : 'Level not known yet'),
+      el('span', {}, el('b', {}, known ? `ELO: ${Math.round(level.rating)}` : 'Level not known yet'),
         el('span', { class: 'soft' }, level.played ? `± ${Math.round(level.rd)} · ${level.played} ${level.played === 1 ? 'puzzle' : 'puzzles'}`
           : from || 'solve a few to find it')),
       ...(known ? [el('button', { class: 'link', title: 'Forget the level and find it again', onclick: startOver }, 'Start over')] : []));
