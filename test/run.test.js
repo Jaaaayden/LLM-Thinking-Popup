@@ -6,12 +6,38 @@ const { run, ramp, sudoku, pill } = BT;
 
 const after = (hows, start = run.empty()) => hows.reduce((r, how) => run.add(r, { how, ms: 1000 }, 'monday'), start);
 
-test('run: solved grows it, one slip keeps it, the second one ends it, the best stays', () => {
+test('run: solved grows it, a mistake or a hint ends it, the best stays', () => {
   assert.strictEqual(after(['clean', 'clean', 'clean']).streak, 3);
-  assert.strictEqual(after(['clean', 'clean', 'helped']).streak, 2);
+  assert.strictEqual(after(['clean', 'clean', 'helped']).streak, 0);
   const lost = after(['clean', 'clean', 'helped', 'miss', 'clean']);
   assert.deepStrictEqual([lost.streak, lost.best], [1, 2]);
   assert.deepStrictEqual(lost.marks.map((m) => m.how), ['clean', 'clean', 'helped', 'miss', 'clean']);
+});
+
+test('run: a puzzle keeps one mark, however much goes wrong in it', () => {
+  let now = after(['clean', 'clean']);
+  now = run.add(now, { how: 'helped', key: 'a', mistakes: 1 }, 'monday');
+  now = run.add(now, { how: 'clean', ms: 5 }, 'monday'); // another chat's puzzle in between
+  now = run.add(now, { how: 'miss', key: 'a', mistakes: 1, hints: 2, ms: 9000 }, 'monday');
+  assert.deepStrictEqual([now.streak, now.best, now.marks.length], [1, 2, 4]);
+  const { how, mistakes, hints, ms } = now.marks[2];
+  assert.deepStrictEqual([how, mistakes, hints, ms], ['miss', 1, 2, 9000]);
+});
+
+test('run: one saved until 1.7, when a mistake kept the streak, is counted again', async () => {
+  const day = BT.stats.dayKey(new Date());
+  const marks = ['clean', 'clean', 'clean', 'helped', 'clean', 'clean'].map((how) => ({ how, game: 'chess' }));
+  const at = async (saved) => {
+    await chrome.storage.local.set({ run: { day, marks, ...saved } });
+    const { streak, best } = await run.load();
+    return [streak, best];
+  };
+  assert.deepStrictEqual(await at({ streak: 5, best: 5 }), [2, 3]);
+  assert.deepStrictEqual(await at({ streak: 5, best: 12 }), [2, 12]); // from another day
+  assert.deepStrictEqual(await at({ streak: 45, best: 45, marks: Array(40).fill(marks[0]) }), [45, 45]); // more than there are marks
+  assert.deepStrictEqual(await at({ streak: 5, best: 5, day: 'long ago' }), [0, 3]);
+  assert.deepStrictEqual(await at({ streak: 2, best: 5, strict: true }), [2, 5]); // once
+  await chrome.storage.local.remove(['run']);
 });
 
 test('run: a new day starts at none, the best stays', () => {
@@ -119,7 +145,7 @@ test('ramp: the best time without help, and how many today', () => {
 
 test('run: marks of the other puzzles, saved until 1.5, are left out', async () => {
   const day = BT.stats.dayKey(new Date());
-  await chrome.storage.local.set({ run: { streak: 2, best: 4, day, marks: [{ how: 'clean', game: 'parcels' }, { how: 'miss', game: 'chess' }] } });
+  await chrome.storage.local.set({ run: { streak: 2, best: 4, day, marks: [{ how: 'miss', game: 'parcels' }, { how: 'clean', game: 'chess' }] } });
   const loaded = await run.load();
   assert.deepStrictEqual([loaded.streak, loaded.marks.map((m) => m.game)], [2, ['chess']]);
 });

@@ -9,7 +9,7 @@
 //                             mistakes, what to point at, and what to say
 //     View })              draws the board and turns input into api.change()
 (function (BT) {
-  const { el, seconds } = BT;
+  const { el } = BT;
   const FORMAT = 2; // of what is saved; other formats are dropped
   const UNDO = 60;
   const SEEN = 500; // levels remembered, so that none comes back
@@ -181,7 +181,7 @@
       solves++;
       BT.stats.update((s) => BT.stats.addSolve(s, ms, solves));
       ctx.sounds.play('success');
-      say(`Solved in ${seconds(ms)}${hints ? ` with ${hints} ${hints === 1 ? 'hint' : 'hints'}` : ''}!`, 'good');
+      say(BT.solvedText({ hints }), 'good');
       play.controls(next);
       view.celebrate();
       const how = hints ? 'helped' : 'clean';

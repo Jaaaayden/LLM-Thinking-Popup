@@ -76,7 +76,7 @@ test('meander: drag, drag back, undo, and solve with one long stroke', async () 
 
   await drag(size, [...path, ...path.slice(0, -1).reverse()], 1); // fast: one mouse event per cell, and on after the end
   await page.mouse.click(...await middle(size, path[3]));
-  assert.match(await card.locator('.status').textContent(), /^Solved in/);
+  assert.match(await card.locator('.status').textContent(), /^Solved/);
   const stats = await t.stored('statsV2');
   assert.deepStrictEqual([stats.solved, stats.streak], [1, 1]);
   await card.getByText('Next level').click();
@@ -160,7 +160,7 @@ test('meander: solved with the keyboard, after closing the card halfway', async 
   assert.deepStrictEqual([again.level.path, again.drawn], [path, path.slice(0, 11)]);
   await card.locator('.level-board').focus();
   await press(...keys.slice(10));
-  await card.getByText(/^Solved in/).waitFor();
+  await card.getByText(/^Solved/).waitFor();
   await press('Enter');
   await card.getByText(/^Draw one path/).waitFor();
 });
@@ -186,7 +186,7 @@ test('parcels: drag, take away, refuse, and solve', async () => {
   for (const cell of corners(size, parcels[2])) await page.mouse.click(...await middle(size, cell));
   assert.deepStrictEqual((await saved('parcels')).drawn, parcels.slice(0, 3));
   for (const rect of parcels.slice(3)) await drag(size, corners(size, rect));
-  await card.getByText(/^Solved in/).waitFor();
+  await card.getByText(/^Solved/).waitFor();
   assert.strictEqual((await t.stored('statsV2')).solved, 1);
 });
 
@@ -206,7 +206,7 @@ test('parcels: every parcel from a middle cell to one side and then the other', 
     }
     if (i < parcels.length - 1) assert.deepStrictEqual((await saved('parcels')).drawn.at(-1), parcels[i], `${i}: ${parcels[i]}`);
   }
-  await card.getByText(/^Solved in/).waitFor();
+  await card.getByText(/^Solved/).waitFor();
 });
 
 test('parcels: solved with the keyboard and one hint', async () => {
@@ -228,7 +228,7 @@ test('parcels: solved with the keyboard and one hint', async () => {
     await go(to);
     await press('Enter');
   }
-  await card.getByText(/^Solved in .* with 1 hint!$/).waitFor();
+  await card.getByText(/^Solved with 1 hint!$/).waitFor();
 });
 
 test('each difficulty keeps its own board, and the next level is there at once', async () => {

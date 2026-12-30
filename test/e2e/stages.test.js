@@ -176,7 +176,7 @@ test('a wrong "question" can be waved away', async () => {
   await t.says(page, 'Question for you|Your puzzle is paused');
   await card.getByText('Carry on anyway').click();
   await t.click(card, 'a1', 'a8');
-  await card.getByText(/^Solved in/).waitFor();
+  await card.getByText(/^Solved/).waitFor();
   await page.close();
 });
 
