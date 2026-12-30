@@ -17,9 +17,10 @@
       return done.catch(() => {});
     } catch { return Promise.resolve(); } // the extension was reloaded
   }
-  async function load(chat) {
+  // evenOld: while the AI still waits for an answer, it is the same sitting for as long as that takes
+  async function load(chat, { evenOld = false } = {}) {
     const visit = (await chrome.storage.local.get([keyOf(chat)]))[keyOf(chat)];
-    return visit && Date.now() - visit.at < OLD_MS ? visit : null;
+    return visit && (evenOld || Date.now() - visit.at < OLD_MS) ? visit : null;
   }
 
   BT.visits = { keyOf, OLD_MS, save, load };

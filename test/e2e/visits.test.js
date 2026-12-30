@@ -129,6 +129,66 @@ for (const [closed, kind, how] of [[false, 'letters', 'reload'], [true, 'letters
   });
 }
 
+test('a question card made of plain boxes is seen, and the card is back after a reload', async () => {
+  await begin();
+  await page.evaluate(() => { last().answer = '<p>Round 3.</p>'; chat.ask('plain'); });
+  await t.says(page, 'Question for you|Your sudoku is paused');
+  await page.reload();
+  await page.evaluate(() => setTimeout(() => chat.ask('plain'), 700));
+  await t.card(page);
+  await t.says(page, 'Question for you|Your sudoku is paused');
+});
+
+// Nothing is being written while a question waits, also when the page is loaded again.
+const waiting = () => page.evaluate(() => { clearInterval(timer); last().writing = false; state = 'idle'; return location.href; });
+
+for (const closed of [false, true]) {
+  test(`a question left waiting for hours, ${closed ? 'closed: Reopen is there' : 'not closed: the card is back'}`, async () => {
+    await begin();
+    await page.evaluate(() => chat.ask('letters'));
+    await t.says(page, 'Question for you|Your sudoku is paused');
+    if (closed) await t.shut(page);
+    const url = await waiting();
+    await page.goto('about:blank'); // the tab is closed for hours
+    await t.inExtension(async () => {
+      const all = await chrome.storage.local.get(null);
+      for (const [key, v] of Object.entries(all)) if (key.startsWith('visit:')) await chrome.storage.local.set({ [key]: { ...v, at: v.at - 5 * 36e5 } });
+    });
+    await page.goto(url);
+    await page.evaluate(() => setTimeout(() => chat.ask('letters'), 700));
+    if (closed) return button('Reopen');
+    await t.card(page);
+    await t.says(page, 'Question for you|Your sudoku is paused');
+  });
+}
+
+test('a question in a chat BrainTease had no card in: a button offers one, and is gone once that is over', async () => {
+  await t.send(page);
+  await t.shut(page);
+  await waiting();
+  await t.inExtension(async () => { await chrome.storage.local.clear(); });
+  await page.reload();
+  await page.evaluate(() => setTimeout(() => chat.ask('letters'), 700));
+  await button('Question for you');
+  await wait(7000);
+  assert.deepStrictEqual([await cards(), await t.pill(page).count()], [0, 1]);
+  await finish();
+  await wait(4000); // three seconds, in case the card is only being redrawn
+  assert.strictEqual(await t.pill(page).count(), 0);
+});
+
+test('a question that comes before the card does: the button is there, and the card comes with the rest of the answer', async () => {
+  await t.settings({ startDelay: 3 });
+  await t.send(page);
+  await wait(500);
+  await page.evaluate(() => chat.ask('letters'));
+  await button('Question for you');
+  assert.strictEqual(await cards(), 0);
+  await page.evaluate(() => chat.resume());
+  await t.card(page);
+  assert.strictEqual(await t.pill(page).count(), 0);
+});
+
 test('a site that was switched off shows nothing, whatever was going on', async () => {
   for (const onReady of ['close', 'stay']) {
     await t.settings({ onReady, sitesOff: [] });

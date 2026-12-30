@@ -131,12 +131,23 @@
 
   // Back in a chat that waits for the user's answer: its own answer is not done
   // yet, so the card is back, or can be had again.
-  function atQuestion() {
-    if (card.isOpen || !visits.has(here) || isOff() || settings.activity === 'feed') return;
+  async function atQuestion() {
+    const chat = here;
+    const gone = () => here !== chat || card.isOpen || isOff() || settings.activity === 'feed' || detector.tracker.stage !== 'question';
+    if (gone()) return;
+    if (!visits.has(chat)) {
+      const old = await BT.visits.load(chat, { evenOld: true }).catch(() => null);
+      if (gone()) return;
+      // Never a card here, or the question came before it: the user hears of the question all the same.
+      if (!old) return tell();
+      if (!visits.has(chat)) visits.set(chat, { ...old, dismissed: old.closed ? 'away' : null });
+    }
     const { open: wasOpen, dismissed, begun, unit } = visit();
     if (wasOpen) show({ begun });
     else if (dismissed === 'away') offer(unit);
+    else if (dismissed !== detector.tracker.reply) tell(); // that was closed during an earlier answer
   }
+  const tell = () => BT.pill.show({ text: 'Question for you', action: 'Open BrainTease', onAction: reopen, stay: true });
   const offer = (unit) => BT.pill.show({ text: unit ? `Your ${unit}` : adapter.name, action: 'Reopen', onAction: reopen, stay: true });
 
   // The page was loaded again, opened in another tab, or left before that.
@@ -183,7 +194,8 @@
         visit().dismissed = 'away';
       }
       card.setWait(stage, how);
-      if (stage === 'question' && how.from === 'idle') atQuestion();
+      // From idle: the page was loaded, or returned to. Not started: the question came before the card.
+      if (stage === 'question' && !detector.tracker.byText && (how.from === 'idle' || !detector.tracker.started)) atQuestion();
       feedStage(stage);
     },
     onChat
@@ -203,7 +215,8 @@
         busy: BT.checkSelectors(adapter.busy, document),
         ask: BT.checkSelectors(adapter.ask, document),
         reply: BT.checkSelectors(adapter.reply, document),
-        send: BT.checkSelectors(adapter.send, document)
+        send: BT.checkSelectors(adapter.send, document),
+        outline: BT.outline(document)
       });
     }
   });

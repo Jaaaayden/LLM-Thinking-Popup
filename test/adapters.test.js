@@ -94,6 +94,32 @@ test('Claude: a question card is known by its choices A, B, C, and other things 
   ]) assert.strictEqual(asking(html), false, html);
 });
 
+test('Claude: letters in plain boxes count by their look, letters in text do not', () => {
+  // jsdom has no layout, so each element says its own box: left, top, width, height
+  const look = (html) => {
+    const { document } = new JSDOM(`<main>${html}</main>`).window;
+    for (const el of document.querySelectorAll('*')) {
+      const [left, top, width, height] = (el.dataset.at || '0 0 600 40').split(' ').map(Number);
+      el.getBoundingClientRect = () => ({ left, top, width, height });
+    }
+    return BT.badges(document).length > 0;
+  };
+  const row = (letter, at) => `<div><div data-at="${at}"><span data-at="0 0 10 20">${letter}</span></div><p>Yes</p></div>`;
+  assert.strictEqual(look(row('A', '20 100 34 34') + row('B', '20 155 34 34')), true);
+  assert.strictEqual(look(row('A', '20 100 34 34') + row('B', '90 100 34 34')), false, 'side by side');
+  assert.strictEqual(look('<p><b data-at="20 100 10 20">A</b> Yes</p><p><b data-at="20 140 10 20">B</b> No</p>'), false, 'a quiz in an answer');
+  assert.strictEqual(look('<p>A</p><p>B</p>'), false);
+  assert.strictEqual(look(`<nav>${row('A', '20 100 34 34')}${row('B', '20 155 34 34')}</nav>`), false, 'round pictures of people in a sidebar');
+});
+
+test('the report tells how a page is built, and none of its words', () => {
+  const { document } = new JSDOM('<nav>My chats</nav><main><div data-testid="assistant-message" data-secret="xyz">My private words</div><div role="option"><b>A</b> Yes</div></main>').window;
+  const text = BT.outline(document);
+  assert.match(text, /div\[data-testid=assistant-message\]\[data-secret\] 0x0 "16 letters"/);
+  assert.match(text, /b 0x0 "A"/);
+  assert.ok(!/private|xyz|Yes|chats/.test(text), text);
+});
+
 test('Grok: its question card counts while it waits, not once it is answered', () => {
   const grok = BT.adapterFor('grok.com');
   const asking = page('grok', { turns: [writing], state: 'asking' });
