@@ -1,15 +1,10 @@
 {
   "manifest_version": 3,
   "name": "BrainTease",
-  "version": "1.0",
-  "description": "A Chrome extension which has you solve puzzles or watch reels while waiting for LLM responses.",
+  "version": "1.6.3",
+  "description": "Chess puzzles, your own flashcards, logic puzzles or videos in a corner card while ChatGPT, Claude, Gemini, Grok or Perplexity answers.",
   "permissions": [
     "storage"
-  ],
-  "host_permissions": [
-    "https://chatgpt.com/*",
-    "https://gemini.google.com/*",
-    "https://lichess.org/*"
   ],
   "background": {
     "service_worker": "src/background/background.js"
@@ -29,28 +24,61 @@
     {
       "matches": [
         "https://chatgpt.com/*",
-        "https://gemini.google.com/*"
+        "https://gemini.google.com/*",
+        "https://claude.ai/*",
+        "https://grok.com/*",
+        "https://www.perplexity.ai/*"
       ],
       "js": [
-        "lib/jquery.min.js",
-        "lib/chess.min.js",
-        "lib/chessboard.min.js",
+        "src/shared/settings.js",
+        "src/content/player.js",
+        "src/adapters/registry.js",
+        "src/adapters/chatgpt.js",
+        "src/adapters/gemini.js",
+        "src/adapters/claude.js",
+        "src/adapters/grok.js",
+        "src/adapters/perplexity.js",
+        "src/content/question-rule.js",
+        "src/content/reply-text.js",
+        "src/content/guess.js",
+        "src/content/wait-tracker.js",
         "src/content/detector.js",
-        "src/content/renderer.js"
-      ],
-      "css": [
-        "lib/chessboard.min.css"
+        "src/content/card-rect.js",
+        "src/content/finish.js",
+        "src/content/pill.js",
+        "src/content/visits.js",
+        "src/content/card.js",
+        "src/activities/cards/page-answer.js",
+        "src/content/main.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://gemini.google.com/*",
+        "https://claude.ai/*",
+        "https://grok.com/*",
+        "https://www.perplexity.ai/*"
+      ],
+      "js": [
+        "src/content/esc-guard.js"
+      ],
+      "run_at": "document_start"
     }
   ],
   "web_accessible_resources": [
     {
       "resources": [
-        "assets/*",
-        "lib/*"
+        "src/card/card.html"
       ],
-      "matches": ["https://chatgpt.com/*", "https://gemini.google.com/*"]
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://gemini.google.com/*",
+        "https://claude.ai/*",
+        "https://grok.com/*",
+        "https://www.perplexity.ai/*"
+      ]
     }
   ]
 }

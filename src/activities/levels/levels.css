@@ -1,0 +1,17 @@
+/* What the level games share. */
+.level-board { width: 100cqw; aspect-ratio: 1; display: block; overflow: visible; touch-action: none; user-select: none; cursor: pointer; border-radius: 10px; }
+.level-board:focus { outline: none; }
+.level-board:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
+.level-board text { font: 700 34px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.level-board * { transform-box: view-box; }
+
+:root { --tile: #eef0ec; --ink: #22302f; --mistake: #b3261e; --ring: #2f6fde; }
+@media (prefers-color-scheme: dark) {
+  :root { --tile: #363d40; --ink: #eef3f2; --mistake: #ff9d94; --ring: #8ab4ff; }
+}
+@keyframes level-breathe { 50% { opacity: .45; } }
+@keyframes level-appear { from { opacity: 0; } }
+.level-board .ring { fill: none; stroke: var(--ring); stroke-width: 7; animation: level-breathe 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .level-board *, .level-board *::before { animation: none !important; transition: none !important; }
+}

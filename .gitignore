@@ -1,2 +1,5 @@
 claude.md
 architecture.md
+.claude/
+node_modules/
+dist/

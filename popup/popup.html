@@ -1,82 +1,217 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BrainTease Settings</title>
+  <meta charset="utf-8">
+  <title>BrainTease</title>
+  <link rel="stylesheet" href="../src/shared/page.css">
   <link rel="stylesheet" href="popup.css">
-<base target="_blank">
 </head>
 <body>
-  <h2>BrainTease</h2>
-  <p class="subtitle">Choose your distraction</p>
+  <header>
+    <h1>BrainTease</h1>
+    <button id="open" title="Try it on this tab without waiting for a reply">Open now</button>
+  </header>
+  <p id="openNote" class="bad" hidden></p>
+  <nav role="tablist" aria-label="Settings">
+    <button role="tab" id="tab-general" aria-controls="general">General</button>
+    <button role="tab" id="tab-activities" aria-controls="activities">Activities</button>
+    <button role="tab" id="tab-stats" aria-controls="stats">Stats</button>
+    <i id="thumb"></i>
+  </nav>
 
-  <div class="setting-row">
-    <span class="setting-label">♟️ Chess Puzzle</span>
-    <label class="switch">
-      <input type="checkbox" id="chessToggle">
-      <span class="slider"></span>
+  <div role="tabpanel" id="general" aria-labelledby="tab-general">
+  <section>
+    <fieldset>
+      <legend>Start after</legend>
+      <div class="choices">
+        <label><input type="radio" name="delay" value="0" data-setting="startDelay"><span>Right away</span></label>
+        <label><input type="radio" name="delay" value="3" data-setting="startDelay"><span>3 s</span></label>
+        <label><input type="radio" name="delay" value="5" data-setting="startDelay"><span>5 s</span></label>
+        <label><input type="radio" name="delay" value="10" data-setting="startDelay"><span>10 s</span></label>
+        <label><input type="radio" name="delay" value="20" data-setting="startDelay"><span>20 s</span></label>
+      </div>
+      <p id="delayHint" class="soft"></p>
+    </fieldset>
+    <label class="field" data-not-for="feed">When the answer is ready
+      <select data-setting="onReady">
+        <option value="close">Close after this one</option>
+        <option value="stay">Stay open</option>
+      </select>
     </label>
-  </div>
-
-  <div class="setting-row">
-    <span class="setting-label">🎬 Shorts</span>
-    <label class="switch">
-      <input type="checkbox" id="videoToggle">
-      <span class="slider"></span>
+    <label class="field" data-not-for="feed">Show it as
+      <select data-setting="view">
+        <option value="small">Small card</option>
+        <option value="full">Full screen</option>
+      </select>
     </label>
+    <div id="sites" class="sites" role="group" aria-label="Sites"></div>
+  </section>
+
+  <section>
+    <div class="field"><span>Not showing up? </span><button id="check">Check this site</button></div>
+    <div id="result" hidden></div>
+  </section>
   </div>
 
-  <div class="divider"></div>
-
-  <div class="difficulty-section">
-    <p class="difficulty-label">Puzzle Difficulty</p>
-    <div class="difficulty-bar-wrapper">
-      <input type="range" id="difficultySlider" min="0" max="4" step="1" value="2">
-      <div class="difficulty-ticks">
-        <span>Easiest</span>
-        <span>Easier</span>
-        <span>Normal</span>
-        <span>Harder</span>
-        <span>Hardest</span>
+  <div role="tabpanel" id="activities" aria-labelledby="tab-activities" hidden>
+  <section>
+    <label class="field">While waiting, show
+      <select data-setting="activity">
+        <option value="chess">Chess puzzles</option>
+        <option value="cards">My flashcards</option>
+        <option value="sudoku">Mini sudoku</option>
+        <option value="meander">Meander, a path puzzle</option>
+        <option value="parcels">Parcels, a map puzzle</option>
+        <option value="video">Videos</option>
+        <option value="feed">Feed window</option>
+        <option value="off">Nothing</option>
+      </select>
+    </label>
+    <label class="field"><span><b>Harder when it goes well</b><br><span class="soft">Quick solves raise it, mistakes lower it</span></span>
+      <input type="checkbox" class="switch" role="switch" data-setting="harder"></label>
+  </section>
+  <section class="rows">
+    <details name="activity" data-activity="chess">
+      <summary><b>Chess</b><span class="state"></span></summary>
+      <div class="inside">
+        <label class="field">Puzzles
+          <select id="puzzleLevel" data-setting="puzzleDifficulty">
+            <option value="auto">Match my level</option>
+            <option value="easiest">Easiest, below 1000</option>
+            <option value="easier">Easier, 1000–1300</option>
+            <option value="normal">Normal, 1300–1600</option>
+            <option value="harder">Harder, 1600–1900</option>
+            <option value="hardest">Hardest, above 1900</option>
+          </select>
+        </label>
+        <div id="level" class="field"></div>
+        <div id="account"></div>
+        <label class="field">Daily puzzle from Lichess <input type="checkbox" class="switch" role="switch" data-setting="daily"></label>
       </div>
-    </div>
-    <p id="difficultyLabel" class="difficulty-value">Normal</p>
+    </details>
+    <details name="activity" data-activity="cards">
+      <summary><b>Cards</b><span class="state"></span></summary>
+      <div class="inside">
+        <div class="field"><span id="cardCount" class="soft"></span> <button id="notes">Decks and import</button></div>
+      </div>
+    </details>
+    <details name="activity" data-activity="sudoku">
+      <summary><b>Sudoku</b> <span class="soft">4×4 or 6×6</span><span class="state"></span></summary>
+      <div class="inside">
+        <div class="field"><span>Starts at</span>
+          <div class="choices" role="group" aria-label="Starts at">
+            <label><input type="radio" name="baseSudoku" value="easy" data-setting="baseSudoku"><span>Easy</span></label>
+            <label><input type="radio" name="baseSudoku" value="medium" data-setting="baseSudoku"><span>Medium</span></label>
+            <label><input type="radio" name="baseSudoku" value="hard" data-setting="baseSudoku"><span>Hard</span></label>
+          </div>
+        </div>
+        <p class="soft now" data-game="sudoku"></p>
+      </div>
+    </details>
+    <details name="activity" data-activity="meander">
+      <summary><b>Meander</b> <span class="soft">the path puzzle</span><span class="state"></span></summary>
+      <div class="inside">
+        <div class="field"><span>Starts at</span>
+          <div class="choices" role="group" aria-label="Starts at">
+            <label><input type="radio" name="baseMeander" value="easy" data-setting="baseMeander"><span>Easy</span></label>
+            <label><input type="radio" name="baseMeander" value="medium" data-setting="baseMeander"><span>Medium</span></label>
+            <label><input type="radio" name="baseMeander" value="hard" data-setting="baseMeander"><span>Hard</span></label>
+          </div>
+        </div>
+        <p class="soft now" data-game="meander"></p>
+      </div>
+    </details>
+    <details name="activity" data-activity="parcels">
+      <summary><b>Parcels</b> <span class="soft">the map puzzle</span><span class="state"></span></summary>
+      <div class="inside">
+        <div class="field"><span>Starts at</span>
+          <div class="choices" role="group" aria-label="Starts at">
+            <label><input type="radio" name="baseParcels" value="easy" data-setting="baseParcels"><span>Easy</span></label>
+            <label><input type="radio" name="baseParcels" value="medium" data-setting="baseParcels"><span>Medium</span></label>
+            <label><input type="radio" name="baseParcels" value="hard" data-setting="baseParcels"><span>Hard</span></label>
+          </div>
+        </div>
+        <p class="soft now" data-game="parcels"></p>
+      </div>
+    </details>
+    <details name="activity" data-activity="video">
+      <summary><b>Videos</b><span class="state"></span></summary>
+      <div class="inside">
+        <div id="videoTopics" class="chips" role="group" aria-label="Video topics"></div>
+        <p id="videoCount" class="soft"></p>
+        <textarea id="videos" rows="3" spellcheck="false" aria-label="YouTube links, one per line"
+          placeholder="One link per line, e.g. youtube.com/playlist?list=..."></textarea>
+        <p id="videoNote" class="soft"></p>
+      </div>
+    </details>
+    <details name="activity" data-activity="feed">
+      <summary><b>Feed window</b><span class="state"></span></summary>
+      <div class="inside">
+        <label class="field">Site
+          <select data-setting="feedSite">
+            <option value="youtube">YouTube Shorts</option>
+            <option value="instagram">Instagram Reels</option>
+          </select>
+        </label>
+        <label class="field">Open a topic instead of my feed
+          <select data-setting="feedMix">
+            <option value="never">Never</option>
+            <option value="sometimes">1 time in 3</option>
+            <option value="always">Always</option>
+          </select>
+        </label>
+        <div id="feedTopics">
+          <div class="chips" role="group" aria-label="Feed topics"></div>
+          <input type="text" id="feedOwn" aria-label="More topics" placeholder="More, e.g. jazz, street photography">
+          <p class="soft">Topics left out are never opened.</p>
+        </div>
+        <label class="field">When the answer is ready
+          <select data-setting="feedOnReady">
+            <option value="minimize">Minimise it</option>
+            <option value="leave">Leave it open</option>
+          </select>
+        </label>
+        <p class="soft">Opens the real site in a small window, signed in as you.</p>
+      </div>
+    </details>
+  </section>
   </div>
 
-  <div class="divider"></div>
-
-  <div class="puzzle-status-section">
-    <p class="status-label">Daily Puzzle Status</p>
-    <p id="puzzleStatus" class="status-text">Loading...</p>
-    <button id="resetPuzzleBtn" class="reset-btn">Reset Daily Progress</button>
+  <div role="tabpanel" id="stats" aria-labelledby="tab-stats" hidden>
+  <section>
+    <dl class="big">
+      <div><dd id="run"></dd><dt>chess puzzles in a row today</dt></div>
+      <div><dd id="bestRun"></dd><dt>best run</dt></div>
+    </dl>
+    <dl>
+      <div><dd id="streak"></dd><dt>day streak</dt></div>
+      <div><dd id="solved"></dd><dt>puzzles solved</dt></div>
+      <div><dd id="average"></dd><dt>average</dt></div>
+      <div><dd id="best"></dd><dt>best sitting</dt></div>
+    </dl>
+    <button id="reset" class="link">Reset stats</button>
+  </section>
   </div>
 
-  <div class="divider"></div>
-
-  <div class="stats-section">
-    <p class="stats-label">📊 Your Statistics</p>
-    <div class="stats-grid">
-      <div class="stat-box">
-        <div class="stat-number" id="streakValue">-</div>
-        <div class="stat-desc">Day Streak</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-number" id="mostPuzzlesValue">-</div>
-        <div class="stat-desc">Best Session</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-number" id="avgTimeValue">-</div>
-        <div class="stat-desc">Avg Time</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-number" id="totalPuzzlesValue">-</div>
-        <div class="stat-desc">Total Solved</div>
-      </div>
-    </div>
-    <button id="resetStatsBtn" class="reset-btn stats-reset">Reset All Stats</button>
-  </div>
-
+  <script src="../src/shared/dom.js"></script>
+  <script src="../src/shared/settings.js"></script>
+  <script src="../src/shared/stats.js"></script>
+  <script src="../src/shared/run.js"></script>
+  <script src="../src/shared/ramp.js"></script>
+  <script src="../src/adapters/registry.js"></script>
+  <script src="../src/adapters/chatgpt.js"></script>
+  <script src="../src/adapters/gemini.js"></script>
+  <script src="../src/adapters/claude.js"></script>
+  <script src="../src/adapters/grok.js"></script>
+  <script src="../src/adapters/perplexity.js"></script>
+  <script src="../src/activities/cards/parse.js"></script>
+  <script src="../src/activities/cards/store.js"></script>
+  <script src="../src/shared/topics.js"></script>
+  <script src="../src/activities/chess/level.js"></script>
+  <script src="../src/activities/chess/accounts.js"></script>
+  <script src="../src/activities/video/links.js"></script>
+  <script src="../src/activities/video/pick.js"></script>
   <script src="popup.js"></script>
+  <script src="activities.js"></script>
 </body>
 </html>

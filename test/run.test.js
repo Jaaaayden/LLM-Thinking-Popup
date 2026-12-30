@@ -1,0 +1,145 @@
+const { test } = require('node:test');
+const assert = require('node:assert');
+require('./helpers/storage')();
+const BT = require('./helpers/load')('src/shared/stats.js', 'src/shared/run.js', 'src/shared/ramp.js', 'src/activities/sudoku/puzzle.js', 'src/content/pill.js', 'src/content/visits.js');
+const { run, ramp, sudoku, pill } = BT;
+
+const after = (hows, start = run.empty()) => hows.reduce((r, how) => run.add(r, { how, ms: 1000 }, 'monday'), start);
+
+test('run: solved grows it, one slip keeps it, the second one ends it, the best stays', () => {
+  assert.strictEqual(after(['clean', 'clean', 'clean']).streak, 3);
+  assert.strictEqual(after(['clean', 'clean', 'helped']).streak, 2);
+  const lost = after(['clean', 'clean', 'helped', 'miss', 'clean']);
+  assert.deepStrictEqual([lost.streak, lost.best], [1, 2]);
+  assert.deepStrictEqual(lost.marks.map((m) => m.how), ['clean', 'clean', 'helped', 'miss', 'clean']);
+});
+
+test('run: a new day starts at none, the best stays', () => {
+  const next = run.add(after(['clean', 'clean']), { how: 'clean' }, 'tuesday');
+  assert.deepStrictEqual([next.streak, next.best, next.marks.length, next.day], [1, 2, 1, 'tuesday']);
+  assert.strictEqual(after(Array(99).fill('clean')).marks.length, 40);
+});
+
+test('run: milestones at 3, 5, 10 and then every ten, once each', () => {
+  const at = [];
+  let now = run.empty();
+  for (let i = 0; i < 31; i++) {
+    const then = run.add(now, { how: 'clean' }, 'monday');
+    if (run.reached(now, then)) at.push(then.streak);
+    now = then;
+  }
+  assert.deepStrictEqual(at, [3, 5, 10, 20, 30]);
+  assert.strictEqual(run.reached({ streak: 3 }, { streak: 3 }), 0);
+  assert.deepStrictEqual([0, 2, 3, 9, 10, 25].map(run.around), [[0, 3], [0, 3], [3, 5], [5, 10], [10, 20], [20, 30]]);
+});
+
+test('run: two quick results are both kept', async () => {
+  await Promise.all([run.record({ how: 'clean' }), run.record({ how: 'clean' })]);
+  assert.strictEqual((await run.load()).streak, 2);
+});
+
+const HOUR = 36e5;
+const play = (results, form = ramp.empty()) => results.reduce((f, [how, ms], i) => ramp.after(f, { how, ms, step: 'easy' }, 1e12 + i * 60000), form);
+
+test('ramp: quick ones raise it faster than slow ones, and mistakes lower it', () => {
+  const usual = [['clean', 20000], ['clean', 20000]];
+  const quick = play([...usual, ['clean', 9000]]).lift;
+  const slow = play([...usual, ['clean', 60000]]).lift;
+  assert.ok(quick > slow && slow > play(usual).lift);
+  assert.ok(play([...usual, ['helped', 20000]]).lift < play(usual).lift);
+  assert.ok(play([...usual, ['miss', 20000]]).lift < play([...usual, ['helped', 20000]]).lift);
+});
+
+test('ramp: never beyond the last step, three above the base or one below it', () => {
+  const high = play(Array(30).fill(['clean', 1000]));
+  const low = play(Array(30).fill(['miss', 90000]));
+  assert.deepStrictEqual(ramp.step('sudoku', 'easy', high), { step: 'medium2', raised: 3 });
+  assert.deepStrictEqual(ramp.step('sudoku', 'hard', high), { step: 'hard2', raised: 1 });
+  assert.deepStrictEqual(ramp.step('sudoku', 'easy', low), { step: 'easy', raised: 0 });
+  assert.deepStrictEqual(ramp.step('sudoku', 'medium', low), { step: 'easy2', raised: -1 });
+  assert.deepStrictEqual(ramp.step('parcels', 'medium', high, false), { step: 'medium', raised: 0 });
+});
+
+test('ramp: the next day starts near the base again', () => {
+  const evening = { lift: 2.5, at: 1e12, usual: { easy: 10000 } };
+  const soon = ramp.after(evening, { how: 'helped', ms: 10000, step: 'easy' }, 1e12 + HOUR).lift;
+  const later = ramp.after(evening, { how: 'helped', ms: 10000, step: 'easy' }, 1e12 + 20 * HOUR).lift;
+  assert.ok(later < soon - 1);
+});
+
+test('ramp: in chess a streak is worth points from the third on', () => {
+  assert.deepStrictEqual([0, 2, 3, 5, 12, 90].map(ramp.chess), [0, 0, 20, 60, 200, 200]);
+});
+
+test('sudoku: every step has one solution, and the harder ones give less', () => {
+  const given = {};
+  for (const [step, { size, clues }] of Object.entries(sudoku.LEVELS)) {
+    const grids = Array.from({ length: 60 }, () => sudoku.make(step));
+    for (const grid of grids) {
+      assert.strictEqual(grid.length, size * size);
+      assert.strictEqual(sudoku.count(grid), 1);
+      assert.ok(grid.filter(Boolean).length >= clues);
+      assert.deepStrictEqual(sudoku.clashes(grid), []);
+    }
+    given[step] = grids.reduce((n, g) => n + g.filter(Boolean).length, 0) / 60 / (size * size);
+  }
+  assert.ok(given.easy > given.easy2 && given.easy2 > given.medium && given.medium2 > given.hard && given.hard > given.hard2, JSON.stringify(given));
+});
+
+test('sudoku: blocks of 6 by 6 are three wide and two high', () => {
+  const grid = Array(36).fill(0);
+  grid[0] = 5;
+  for (const [cell, clash] of [[8, true], [2, true], [3, true], [9, false], [12, true], [13, false], [24, true]]) {
+    const next = [...grid];
+    next[cell] = 5;
+    assert.strictEqual(sudoku.clashes(next).length > 0, clash, `cell ${cell}`);
+  }
+});
+
+test('pill: left of the buttons at the top right, or under them', () => {
+  const view = { width: 1280, height: 800 };
+  const size = { width: 150, height: 32 };
+  const at = (left, top, width = 36, height = 32) => ({ left, top, width, height, right: left + width, bottom: top + height });
+  assert.deepStrictEqual(pill.spot([at(1100, 10, 80), at(1190, 10), at(1232, 10), at(20, 10), at(700, 600)], size, view), { top: 10, right: 190 });
+  assert.deepStrictEqual(pill.spot([at(300, 12), at(290, 12)], size, { width: 420, height: 700 }), { top: 54, right: 84 });
+  // A panel takes the right half: next to the chat's own buttons, not on the panel.
+  assert.deepStrictEqual(pill.spot([at(780, 10, 80), at(870, 10), at(20, 10)], size, { width: 1838, height: 900 }), { top: 10, right: 1068 });
+  assert.deepStrictEqual(pill.spot([at(20, 10), at(180, 10)], size, view), { top: 12, right: 16 }); // only a sidebar
+  assert.deepStrictEqual(pill.spot([], size, view), { top: 12, right: 16 });
+});
+
+test('ramp: the best time without help, and how many today', () => {
+  const form = [['clean', 9000], ['helped', 4000], ['clean', 7000], ['clean', 8000], ['miss', 0]].reduce(
+    (f, [how, ms]) => ramp.after(f, { how, ms, step: 'easy' }, 1e12, 'monday'), ramp.empty());
+  assert.deepStrictEqual([form.best.easy, form.today, form.day], [7000, 4, 'monday']);
+  assert.strictEqual(ramp.after(form, { how: 'clean', ms: 9000, step: 'easy' }, 1e12, 'tuesday').today, 1);
+  // What 1.5 saved has no best yet.
+  assert.strictEqual(ramp.after({ lift: 1, at: 1e12, usual: { easy: 8000 } }, { how: 'clean', ms: 9000, step: 'easy' }, 1e12, 'monday').best.easy, 9000);
+});
+
+test('run: marks of the other puzzles, saved until 1.5, are left out', async () => {
+  const day = BT.stats.dayKey(new Date());
+  await chrome.storage.local.set({ run: { streak: 2, best: 4, day, marks: [{ how: 'clean', game: 'parcels' }, { how: 'miss', game: 'chess' }] } });
+  const loaded = await run.load();
+  assert.deepStrictEqual([loaded.streak, loaded.marks.map((m) => m.game)], [2, ['chess']]);
+});
+
+test('visits: saved in one step, forgotten after half an hour, and quiet when the extension is gone', async () => {
+  const { save, load, OLD_MS } = BT.visits;
+  const local = chrome.storage.local;
+  const { get } = local;
+  local.get = () => { throw new Error('read first'); }; // the page may be gone by then
+  await Promise.all([save('claude/a', { open: true }), save('claude/b', { closed: true, begun: true }), save('claude/a', null), save('claude/a', { closed: true })]);
+  local.get = get;
+  assert.deepStrictEqual([(await load('claude/a')).closed, (await load('claude/b')).begun, await load('claude/c')], [true, true, null]);
+  const { now } = Date;
+  Date.now = () => now() + OLD_MS + 1;
+  assert.strictEqual(await load('claude/a'), null);
+  Date.now = now;
+  const { storage } = chrome;
+  for (const gone of [undefined, { local: { set() { throw new Error('Extension context invalidated.'); } } }, { local: { set: async () => { throw new Error('no'); } } }]) {
+    chrome.storage = gone;
+    await save('claude/a', { open: true });
+  }
+  chrome.storage = storage;
+});

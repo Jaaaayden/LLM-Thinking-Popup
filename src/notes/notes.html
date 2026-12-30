@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>BrainTease cards</title>
+  <link rel="icon" href="../../assets/icon.png">
+  <link rel="stylesheet" href="../shared/page.css">
+  <link rel="stylesheet" href="notes.css">
+</head>
+<body>
+  <aside>
+    <h1>Your cards</h1>
+    <button id="import" class="primary">Import</button>
+    <button id="add">New note</button>
+    <div id="list"></div>
+    <p class="soft" id="used"></p>
+  </aside>
+
+  <main id="deckView" hidden>
+    <div class="bar">
+      <input id="name" type="text" aria-label="Name" placeholder="Name, e.g. Calculus">
+      <button id="export" title="Saves a text file that Anki and BrainTease can import">Export</button>
+      <select id="merge" aria-label="Merge this deck into another"></select>
+      <button id="remove">Delete</button>
+    </div>
+    <div class="note" hidden>
+      <textarea id="text" aria-label="Notes" spellcheck="false" placeholder="Capital of Peru :: Lima
+
+# Calculus
+- **Derivative**: the slope of a curve at a point
+
+## Chain rule
+Differentiate the outside, then multiply by the derivative of the inside."></textarea>
+      <section>
+        <h2 id="count"></h2>
+        <ul class="soft rules">
+          <li>question :: answer</li>
+          <li>**term**: meaning</li>
+          <li>## heading, then text</li>
+        </ul>
+        <div id="cards"></div>
+      </section>
+    </div>
+    <div class="deck" hidden>
+      <div class="bar">
+        <input id="search" type="text" aria-label="Search this deck" placeholder="Search">
+        <button id="addCard">Add card</button>
+      </div>
+      <p class="soft" id="deckCount" role="status"></p>
+      <div id="rows" class="rows"></div>
+    </div>
+  </main>
+
+  <main id="importView" hidden>
+    <h2>Import cards</h2>
+    <div id="drop">
+      <textarea id="paste" rows="5" spellcheck="false" aria-label="Paste cards here" placeholder="Paste here, or drop a file
+
+photosynthesis&#9;how plants turn light into sugar"></textarea>
+      <div class="chosen" hidden><b id="chosenName"></b><span id="chosenKind" class="soft"></span><button id="again">Start over</button></div>
+      <button id="choose">Choose a file</button>
+      <input id="files" type="file" accept=".apkg,.colpkg,.txt,.csv,.tsv,.md,.markdown" multiple hidden>
+    </div>
+    <p id="problem" class="bad" role="alert" hidden></p>
+
+    <div class="sources">
+      <div><b>Quizlet</b><span class="soft">Your set › ••• › Export › Copy text, then paste.
+        <a href="https://help.quizlet.com/hc/en-us/articles/360034345672-Exporting-your-sets" target="_blank" rel="noreferrer">Steps</a></span></div>
+      <div><b>Anki</b><span class="soft">File › Export › .apkg, .colpkg or plain text, then drop the file.</span></div>
+      <div><b>AI chat</b><span class="soft">Press “Make cards” in the card, or ask for a list. <button id="copyPrompt" class="link">Copy prompt</button></span></div>
+    </div>
+
+    <div id="result" hidden>
+      <div class="bar options">
+        <label id="asField">Read as <select id="as">
+          <option value="separated">Term and definition</option>
+          <option value="notes">Notes</option>
+          <option value="chat">Chat answer</option>
+        </select></label>
+        <span class="separators">
+          <label>Between term and definition <select id="cell"></select></label>
+          <input id="cellOther" type="text" aria-label="Custom separator between term and definition" placeholder="e.g. ==">
+          <label>Between cards <select id="row"></select></label>
+          <input id="rowOther" type="text" aria-label="Custom separator between cards" placeholder="e.g. ####">
+        </span>
+        <button id="swap" title="Questions become answers">Swap sides</button>
+      </div>
+      <div id="remarks" class="soft"></div>
+      <div class="head">
+        <input type="checkbox" id="all" aria-label="Tick all shown">
+        <b>Question</b><b>Answer</b>
+        <select id="show" aria-label="Show">
+          <option value="all"></option><option value="look"></option>
+        </select>
+      </div>
+      <div id="drafts" class="rows"></div>
+      <div class="save">
+        <input id="setName" type="text" aria-label="Deck name" placeholder="Deck name, e.g. Biology 101">
+        <select id="target" aria-label="Where to put the cards"></select>
+        <label id="splitField"><input type="checkbox" id="split" checked> <span></span></label>
+        <label id="noteField"><input type="checkbox" id="asNote"> Keep as an editable note</label>
+        <button id="save" class="primary"></button>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" role="status"></div>
+
+  <script src="../shared/dom.js"></script>
+  <script src="../activities/cards/parse.js"></script>
+  <script src="../activities/cards/schedule.js"></script>
+  <script src="../activities/cards/store.js"></script>
+  <script src="../activities/cards/make.js"></script>
+  <script src="../activities/cards/import/delimited.js"></script>
+  <script src="../activities/cards/import/run.js"></script>
+  <script src="rows.js"></script>
+  <script src="import.js"></script>
+  <script src="notes.js"></script>
+</body>
+</html>

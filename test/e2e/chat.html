@@ -1,0 +1,126 @@
+<!doctype html>
+<!-- A mock chat page. The tests serve it as the host of each adapter; it then
+     builds that site's own structure, from test/sites.js. -->
+<html><head><meta charset="utf-8"><title>Mock chat</title>
+<style>
+  /* Rules a chat page might have, to prove the card is isolated from them. */
+  button { background: hotpink !important; font-size: 30px !important; }
+  body { margin: 0; font: 16px/1.6 system-ui, sans-serif; background: #fff; color: #222; }
+  main { display: block; max-width: 720px; margin: 0 auto; padding: 32px 16px 220px; }
+  [data-testid=user-message], [data-user-message-bubble], user-query, h1 { display: block; background: #f1f1f1; border-radius: 16px;
+    padding: 10px 16px; margin: 24px 0 24px auto; width: fit-content; font: inherit; }
+  message-content, model-response { display: block; }
+  main > button, main div:not([data-approval-prompt]) > button, body > #app > button { display: none; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  main + * { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); width: 720px; display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  main + * > div:not(.box) { grid-column: 1; }
+  .box { min-height: 32px; border-radius: 16px; border: 1px solid #ccc; padding: 12px; background: #fff; }
+  main + * > button { background: #222 !important; color: #fff; border: 0; border-radius: 16px; min-width: 60px; font-size: 14px !important; }
+  main + * > button::after { content: attr(aria-label); }
+  [data-approval-prompt] { grid-column: 1 / -1 !important; border: 1px solid #ccc; border-radius: 16px; padding: 12px 16px; background: #fff; }
+  [role=option] { padding: 6px 0; border-top: 1px solid #eee; cursor: pointer; }
+</style></head>
+<body><div id="app"></div>
+<script>/*SITES*/</script>
+<script>
+  // The page's own shortcuts: typing anywhere goes to the message box.
+  window.keysSeen = [];
+  window.addEventListener('keydown', (e) => {
+    window.keysSeen.push(e.key);
+    if (e.key === 'Escape' && location.hostname === 'www.perplexity.ai' && state === 'answering') chat.finish(); // as the site does
+  }, true);
+  window.addEventListener('keyup', (e) => { if (e.key === 'Escape') window.keysSeen.push('Escape up'); }, true);
+
+  const TEXT = 'Photosynthesis turns light, water and carbon dioxide into sugar and oxygen. In the thylakoid membranes, chlorophyll absorbs light and splits water, which releases oxygen and charges ATP and NADPH. In the stroma, the Calvin cycle spends that energy to fix carbon dioxide into sugar. '.repeat(6).split(' ');
+  const id = Object.keys(mock.sites).find((s) => new URL(mock.sites[s].url).hostname === location.hostname);
+  const site = mock.sites[id];
+  let turns = [];
+  let state = 'idle';
+  let card;
+  let timer;
+  let box;
+  let chats = 0;
+  const kept = {}; // address -> its turns, for going back to a chat
+
+  function draw() {
+    const focused = box && document.activeElement === box;
+    app.innerHTML = mock.render(id, { turns, state: state === 'idle' && box?.textContent.trim() ? 'typed' : state, card });
+if (window.renamed) { // the site has changed everything we know it by
+      for (const el of app.querySelectorAll('pending-response')) el.remove();
+      for (const el of app.querySelectorAll('*:not(.box, [data-mock])')) for (const { name } of [...el.attributes]) el.removeAttribute(name);
+    }
+    const fresh = app.querySelector('.box');
+    if (box) fresh.replaceWith(box); else box = fresh;
+    if (focused) box.focus();
+    const button = document.getElementById('send');
+    if (button) button.onclick = (e) => { e.preventDefault(); chat.submit(); };
+    app.querySelector('form')?.addEventListener('submit', (e) => e.preventDefault());
+    for (const choice of app.querySelectorAll('[role=option], [data-approval-prompt] button')) choice.onclick = () => chat.resume();
+  }
+  const last = () => turns.at(-1);
+
+  window.chat = {
+    // What the user does.
+    submit(text = box.textContent) {
+      box.textContent = '';
+      turns.push({ you: text || 'Explain how photosynthesis works.', answer: '', writing: true });
+      state = 'answering';
+      draw();
+      // A new chat gets its address once the first prompt is on its way.
+      if (location.pathname === new URL(site.url).pathname) setTimeout(() => history.pushState({}, '', site.chatUrl(`chat-${++chats}`)), 50);
+      this.write();
+    },
+    open(chatId) { // another chat from the sidebar
+      clearInterval(timer);
+      kept[location.pathname.split('/').pop()] = turns;
+      history.pushState({}, '', site.chatUrl(chatId));
+      const was = kept[chatId];
+      turns = was?.length ? was : [{ you: 'An older question', answer: `<p>An older answer of the chat ${chatId}.</p>` }];
+      kept[chatId] = turns;
+      state = last().writing ? 'answering' : 'idle';
+      draw();
+      if (state === 'answering') this.write();
+    },
+    // What the site does.
+    write() {
+      clearInterval(timer);
+      let i = 0;
+      let words = '';
+      timer = setInterval(() => {
+        words += `${TEXT[i++ % TEXT.length]} `;
+        if (i === 1) { last().answer = '<span data-mock></span>'; draw(); }
+        app.querySelector('[data-mock]').textContent = words;
+      }, 40);
+    },
+    finish(answer) {
+      clearInterval(timer);
+      if (last()) Object.assign(last(), { writing: false, answer: answer || `<p>${TEXT.join(' ')}</p>` });
+      state = 'idle';
+      draw();
+    },
+    ask(kind = 'question') { clearInterval(timer); state = 'asking'; card = kind; draw(); },
+    resume() { state = 'answering'; card = null; last().asked = true; draw(); this.write(); }
+  };
+  // Loaded again: the chat is there after a moment, and an answer goes on.
+  addEventListener('pagehide', () => {
+    kept[location.pathname.split('/').pop()] = turns;
+    sessionStorage.kept = JSON.stringify(kept);
+  });
+  Object.assign(kept, JSON.parse(sessionStorage.kept || '{}'));
+  if (sessionStorage.kept && kept[location.pathname.split('/').pop()]) {
+    setTimeout(() => {
+      turns = kept[location.pathname.split('/').pop()];
+      state = last()?.writing ? 'answering' : 'idle';
+      draw();
+      if (state === 'answering') chat.write();
+    }, Number(sessionStorage.loadMs || 600));
+  }
+  draw();
+  box.addEventListener('input', () => { if (state === 'idle') draw(); });
+  box.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.shiftKey) return;
+    e.preventDefault();
+    if (box.textContent.trim()) chat.submit();
+  });
+  window.endReply = () => chat.finish();
+</script></body></html>
