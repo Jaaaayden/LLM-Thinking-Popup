@@ -17,6 +17,7 @@
     ask: [
       // The same card by what it shows: choices marked A, B, C (a screenshot of 2026-12-29)
       { selector: '(choices marked A, B, C)', find: BT.lettered, seen: null },
+      { selector: '(letters A, B in boxes)', find: BT.badges, seen: null },
       // The question card with choices: RTLY, claude-desktop-rtl, claude-rethought
       { selector: '[data-ask-user-input-banner]', seen: null },
       // "Allow this tool?": claude-rethought

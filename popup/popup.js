@@ -149,12 +149,19 @@
       el('tr', {}, el('th', {}, title), el('th', {}, before ? 'last check' : ''), el('th', {}, 'now')),
       ...list.map((s) => el('tr', {}, el('td', { title: s.seen ? `Seen live ${s.seen}` : 'Not seen on the live site yet' }, s.selector),
         before ? cell(before[s.selector]) : el('td'), cell(s.count))));
+    const report = [`BrainTease ${chrome.runtime.getManifest().version}, ${site.name}: ${site.stage}`,
+      ...Object.entries(counts).map(([selector, count]) => `${count} ${selector}`), '', site.outline].join('\n');
+    const copy = el('button', { class: 'link', title: 'How the page is built, for fixing it. None of your text', onclick: async () => {
+      await navigator.clipboard.writeText(report);
+      copy.textContent = 'Copied';
+    } }, 'Copy report');
     $('result').replaceChildren(
       el('p', {}, el('b', {}, `${site.name}: ${STAGES[site.stage]}`)),
       table('Answering', site.busy),
       ...(site.ask.length ? [table('Question for you', site.ask)] : []),
       table('Replies', site.reply),
       table('Send button', site.send),
-      el('p', { class: 'soft' }, `Check once while it answers (some rows of the first list match) and once after (none do). To fix one: src/adapters/${site.id}.js`));
+      el('p', { class: 'soft' }, `Check once while it answers (some rows of the first list match) and once after (none do). To fix one: src/adapters/${site.id}.js`),
+      copy);
   };
 })(globalThis.BrainTease);
