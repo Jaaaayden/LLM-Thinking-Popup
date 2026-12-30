@@ -4,7 +4,6 @@
 
   function mount(root, ctx, saved) {
     let { given, grid, step = 'easy2' } = saved || {};
-    let raised = saved?.raised || 0;
     let base = saved?.base; // the setting it was made for
     let slips = 0; // numbers that clashed: they count for the difficulty, not for a streak
     let clock;
@@ -27,7 +26,6 @@
       const now = BT.ramp.step(GAME, base, await BT.ramp.load(GAME), settings.harder);
       if (gone) return;
       ({ step } = now);
-      ({ raised } = now);
       given = BT.sudoku.make(step);
       grid = [...given];
       begin(0, 0);
@@ -52,16 +50,15 @@
         });
       });
       board.replaceChildren(...cells);
-      play.caption(`Rows, columns, blocks: 1 to ${size}`);
-      play.raise(raised);
-      play.level(step);
+      play.caption(el('span', { title: 'Every row, column and block holds each number once' }, `1 to ${size}, once each`));
+      play.level(step, base || step);
       play.say('');
       pad.dataset.size = size;
       pad.replaceChildren(...Array.from({ length: size }, (_, i) => el('button', { onclick: () => put(i + 1) }, String(i + 1))), clear);
       play.controls(pad);
       draw();
     }
-    const save = () => { if (given) ctx.save(done ? null : { given, grid, step, raised, base, slips, elapsed: clock.read() }); };
+    const save = () => { if (given) ctx.save(done ? null : { given, grid, step, base, slips, elapsed: clock.read() }); };
 
     function draw() {
       const bad = BT.sudoku.clashes(grid);
@@ -90,6 +87,9 @@
       } else ctx.sounds.play('sudoku/clear');
       done = BT.sudoku.solved(grid);
       draw();
+      if (n && !done && BT.sudoku.clashes(grid).includes(at) && !BT.calm()) {
+        cells[at].animate(['0', '-7%', '7%', '-4%', '0'].map((x) => ({ transform: `translateX(${x})` })), { duration: 260, easing: 'ease-out' });
+      }
       save();
       if (done) finish();
     }

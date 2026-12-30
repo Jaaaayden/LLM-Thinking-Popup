@@ -38,8 +38,9 @@ It asks once before it looks at a page: nothing is read before **Agree and start
   The other puzzles show your best and usual time instead.
   Skipping and closing cost nothing. It starts at 0 each day; your best stays.
 - The popup's **Activities** tab picks what to show and has the settings of each activity, e.g. your video topics, or
-  sudoku starting at Medium. Quick, clean solves raise a puzzle by up to three steps from its start and mistakes lower
-  it by one at most; chess goes up to 200 points above your level. A switch turns that off.
+  sudoku starting at Medium. 3 in a row without a mistake or hint go a step up, e.g. Easy to Easy +, and quick ones
+  count twice. Two that need help go a step down. In chess the next puzzle gets up to 200 points more for a streak and
+  up to 120 more or less for speed. A switch turns that off.
 
 ## Try it
 

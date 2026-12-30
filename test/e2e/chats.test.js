@@ -47,7 +47,7 @@ test('two chats, two puzzles: each card goes and comes with its chat', async () 
   await go('a');
   await t.closed(page, 1500);
   card = await t.card(page);
-  await card.getByText(/^Rows, columns/).waitFor();
+  await card.getByText(/^1 to \d, once each/).waitFor();
   assert.strictEqual(await grid(card), inA);
   assert.strictEqual(await count(), 1);
   // It is in the middle of something, so the end of the answer waits for it.
@@ -375,7 +375,7 @@ test('sudoku: times instead of a streak, and quick clean solves make the next gr
   await page.close();
   const full = [1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 2, 1];
   const given = full.map((n, i) => (i === 15 ? 0 : n));
-  await t.store({ run: { streak: 2, best: 2, day: '', marks: [] }, form: { sudoku: { lift: 0.9, at: Date.now(), usual: { easy: 60000 }, best: { easy: 40000 } } } });
+  await t.store({ run: { streak: 2, best: 2, day: '', marks: [] }, form: { sudoku: { up: 0, points: 1, at: Date.now(), usual: { easy: 60000 }, best: { easy: 40000 } } } });
   await t.seed('claude/a', { sudoku: { given, grid: given, step: 'easy', elapsed: 3000 } });
   page = await t.openChat('https://claude.ai/chat/a');
   await t.send(page);
@@ -387,7 +387,7 @@ test('sudoku: times instead of a streak, and quick clean solves make the next gr
   await card.locator('.mine', { hasText: /best [3-9]s/ }).waitFor();
   await page.waitForTimeout(200);
   await page.keyboard.press('Enter');
-  await card.locator('.raised', { hasText: '+1' }).waitFor();
+  await card.locator('.raised', { hasText: 'now Easy +' }).waitFor();
   assert.strictEqual((await t.saved('sudoku')).step, 'easy2');
   assert.strictEqual((await t.stored('run')).streak, 2); // chess only
   assert.strictEqual((await t.stored('form')).sudoku.today, 1);

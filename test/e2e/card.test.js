@@ -181,6 +181,21 @@ test('one mistake or hint ends the streak, and the mark counts them', async () =
   assert.strictEqual(await card.getByText('Next puzzle').count(), 0);
 });
 
+test('speed and a streak move the next puzzle, and it says so', async () => {
+  const day = await t.inExtension(() => BrainTease.stats.dayKey(new Date()));
+  await t.store({ run: { streak: 3, best: 3, day, strict: true, marks: [] }, form: { chess: { pace: 0, usual: 60000 } } });
+  await t.settings({ view: 'full', onReady: 'stay' });
+  await send();
+  const card = await t.card(page);
+  await card.getByText('Next ELO: +20 for the streak', { exact: true }).waitFor();
+  await endReply();
+  await t.says(page, 'Answer ready|Stays open');
+  await t.click(card, 'a1', 'a8');
+  await card.getByText('Solved! Quick: a harder one next').waitFor();
+  await card.getByText('Next ELO: +40 for the streak, +40 for speed').waitFor();
+  assert.strictEqual((await t.stored('form')).chess.pace, 1);
+});
+
 test('the keyboard plays a move, and no key reaches the page', async () => {
   await setPuzzle({ puzzle: { id: 'p', fen: '8/P5k1/8/8/8/8/6K1/8 w - - 0 1', solution: ['a7a8q'] } });
   await send();

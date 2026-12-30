@@ -37,7 +37,7 @@
   }
 
   // -> { row, again }, again for one that was failed before
-  // lift: points on top of a chosen band, for a streak.
+  // lift: points on top of a chosen band, for a streak and for speed.
   function choose(rows, history, { target, band, lift = 0 }, now, random = Math.random) {
     if (history.sinceRetry >= BETWEEN_RETRIES) {
       const due = Object.entries(history.retry).filter(([, r]) => r.due <= now).sort((a, b) => a[1].due - b[1].due);

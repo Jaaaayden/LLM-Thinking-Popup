@@ -86,9 +86,7 @@
       store.step = step;
       store.base = ctx.settings[setting];
       base.value = ctx.settings[setting];
-      play.level(step);
-      const { step: now, raised: up } = wanted();
-      play.raise(now === step ? up : 0);
+      play.level(step, store.base);
       if (!store.boards[step]) {
         if (!pool.ahead[step]) {
           close();
@@ -199,7 +197,7 @@
       ctx.started?.();
       ctx.settings[setting] = next;
       BT.settings.save({ [setting]: next });
-      form = { ...form, lift: 0 };
+      form = { ...form, up: 0, points: 0 };
       await BT.ramp.reset(game.id);
       if (!gone) show(next);
     }

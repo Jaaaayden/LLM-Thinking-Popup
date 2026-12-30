@@ -52,6 +52,12 @@
       const change = await BT.puzzles.result(puzzle.data, won);
       if (change && !gone) showLevel(change.after, Math.round(change.after.rating) - Math.round(change.before.rating));
     }
+    // How the last ones went moves the next puzzle, see ramp.js.
+    async function showLift() {
+      if (!ctx.settings.harder) return view.lift({});
+      const lift = BT.ramp.chess((await BT.run.load()).streak, await BT.ramp.loadChess());
+      if (!gone) view.lift(lift);
+    }
     const result = (ms) => view.result({
       how: !slipped() ? 'clean' : slips.mistakes + slips.hints === 1 ? 'helped' : 'miss', ms, label: puzzle.data.rating, ...slips, key
     });
@@ -62,7 +68,7 @@
       key ||= crypto.randomUUID();
       save();
       result();
-      if (first) rate(false);
+      if (first) { rate(false); BT.ramp.recordChess(false).then(showLift); }
     }
 
     async function load(skipped = false) {
@@ -163,11 +169,20 @@
       session.timeMs += ms;
       BT.stats.update((s) => BT.stats.addSolve(s, ms, session.solved));
       result(ms);
-      const saved = Promise.all([BT.puzzles.done(puzzle.data), slipped() || rate(true)]);
+      // Speed counts for a puzzle that was new and went without help.
+      const moves = Math.ceil((puzzle.data.moves.length - (puzzle.data.lead ? 1 : 0)) / 2);
+      const pace = slipped() || puzzle.data.again ? null : BT.ramp.recordChess(true, ms / moves);
+      const saved = Promise.all([BT.puzzles.done(puzzle.data), slipped() || rate(true), pace]);
       tick();
       ctx.sounds.play('chess/solved');
       const theme = BT.choose.THEMES[puzzle.data.theme];
-      say(`${BT.solvedText(slips)}${theme ? ` ${theme}.` : ''}`, 'good');
+      const text = `${BT.solvedText(slips)}${theme ? ` ${theme}.` : ''}`;
+      say(text, 'good');
+      saved.then(async ([, , form]) => {
+        await showLift();
+        const { last } = form || {};
+        if (!gone && puzzle.solved && ctx.settings.harder && last && last !== 'usual') say(`${text} ${last === 'quick' ? 'Quick: a harder one next' : 'An easier one next'}`, 'good');
+      });
       skip.disabled = hint.disabled = true;
       // The next one comes by itself. With the answer ready, stop here instead of pulling the user on.
       if (ctx.answerReady) view.controls(next); else later(() => saved.then(() => load()), NEXT_MS);
@@ -187,6 +202,7 @@
     document.addEventListener('visibilitychange', onHide);
     const ticker = setInterval(tick, 1000);
     showLevel(await BT.level.load());
+    showLift();
 
     if (saved) start(saved.data, saved); else await load();
 
