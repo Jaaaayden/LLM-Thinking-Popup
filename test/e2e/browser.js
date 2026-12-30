@@ -57,7 +57,9 @@ async function start({ lichess = DAILY, colorScheme = 'light', csp, reducedMotio
     return route.abort();
   });
 
-  async function openChat(url = 'https://chatgpt.com/') {
+  // agreed: false leaves the first question of a new user open, see consent.js.
+  async function openChat(url = 'https://chatgpt.com/', { agreed = true } = {}) {
+    if (agreed) await store({ agreed: 1 });
     const page = await context.newPage();
     page.warnings = [];
     page.on('console', (m) => page.warnings.push(m.text()));

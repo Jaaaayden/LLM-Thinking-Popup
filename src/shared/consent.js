@@ -1,0 +1,59 @@
+// The store asks for a yes before an extension reads a page. Until then nothing on
+// the page is looked at: main.js waits here. Asked once, on a chat site or in the popup.
+(function (BT) {
+  const KEY = 'agreed'; // the version of the text that was agreed to
+  const VERSION = 1; // raise it when what is read or sent changes
+  const POLICY = 'https://jaydenle.com/braintease/privacy';
+  const text = (site) => [
+    `It looks at this page to see when ${site} is answering, and reads the last message to see whether it asks you something.`,
+    'Nothing from your chats is sent anywhere. Cards you make from a chat are kept in your browser.'
+  ];
+
+  const given = async () => (await chrome.storage.local.get([KEY]))[KEY] >= VERSION;
+  const give = () => chrome.storage.local.set({ [KEY]: VERSION });
+
+  const CSS = `
+    :host { all: initial; position: fixed; right: 16px; top: 72px; z-index: 2147483647; font: 14px/1.45 system-ui, sans-serif; }
+    section { box-sizing: border-box; width: min(340px, calc(100vw - 32px)); padding: 16px; border: 1px solid #0000001f; border-radius: 14px; background: #fff; color: #1f2328; box-shadow: 0 8px 32px #0000002e; }
+    h2 { margin: 0 0 6px; font-size: 15px; } p { margin: 0 0 8px; } a { color: inherit; }
+    div { display: flex; align-items: center; gap: 8px; margin-top: 12px; } a { margin-left: auto; font-size: 13px; }
+    button { height: 34px; padding: 0 14px; border: 1px solid #0000001f; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+    button.yes { border-color: transparent; background: #1f2328; color: #fff; font-weight: 600; }
+    button:focus-visible, a:focus-visible { outline: 2px solid #2f7de1; outline-offset: 2px; }
+    @media (prefers-color-scheme: dark) { section { background: #26282c; color: #e8e8ea; border-color: #ffffff2b; } button { border-color: #ffffff2b; } button.yes { background: #e8e8ea; color: #1f2328; } }`;
+
+  // Resolves once the user has agreed, here, in another tab or in the popup.
+  //   quiet: do not ask here, e.g. on a site that is switched off
+  function ask(site, { quiet = false } = {}) {
+    return new Promise((resolve) => {
+      let host = null;
+      const onChange = (changes, area) => {
+        if (area !== 'local' || !(changes[KEY]?.newValue >= VERSION)) return;
+        chrome.storage.onChanged.removeListener(onChange);
+        host?.remove();
+        resolve();
+      };
+      chrome.storage.onChanged.addListener(onChange);
+      if (quiet) return;
+      const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+      host = el('div', { id: 'braintease-notice' });
+      const root = host.attachShadow({ mode: 'open' });
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(CSS);
+      root.adoptedStyleSheets = [sheet];
+      const card = el('section', {},
+        el('h2', {}, 'Before BrainTease starts'),
+        ...text(site).map((line) => el('p', {}, line)),
+        el('div', {},
+          el('button', { className: 'yes', onclick: () => give() }, 'Agree and start'),
+          el('button', { onclick: () => host.remove() }, 'Not now'),
+          el('a', { href: POLICY, target: '_blank', rel: 'noreferrer' }, 'Privacy')));
+      card.setAttribute('role', 'dialog');
+      card.setAttribute('aria-label', 'Before BrainTease starts');
+      root.append(card);
+      document.documentElement.append(host);
+    });
+  }
+
+  BT.consent = { KEY, VERSION, POLICY, text, given, give, ask };
+})(globalThis.BrainTease = globalThis.BrainTease || {});
