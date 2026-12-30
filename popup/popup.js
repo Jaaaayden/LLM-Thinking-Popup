@@ -2,6 +2,14 @@
   const { el } = BT;
   const $ = (id) => document.getElementById(id);
   const settings = await BT.settings.load();
+
+  // The same question as on a chat site, for whoever opens the popup first.
+  if (!await BT.consent.given()) {
+    $('consent').querySelector('b').after(...BT.consent.text('the AI').map((line) => el('p', {}, line)));
+    $('agree').onclick = async () => { await BT.consent.give(); $('consent').hidden = true; };
+    $('consent').hidden = false;
+  }
+  $('policy').href = BT.consent.POLICY;
   const STEP_NAMES = { easy: 'Easy', easy2: 'Easy +', medium: 'Medium', medium2: 'Medium +', hard: 'Hard', hard2: 'Hard +' };
 
   // Every control with data-setting reads and writes that setting.

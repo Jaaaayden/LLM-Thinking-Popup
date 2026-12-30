@@ -28,6 +28,9 @@ The top of the card says where the AI is:
 - A video goes on where it was, in any chat or tab.
 - The arrows button switches to full screen and back.
 
+It asks once before it looks at a page: nothing is read before **Agree and start**. What it reads, saves and sends:
+[privacy](https://jaydenle.com/braintease/privacy).
+
 ## Streaks and difficulty
 
 - Solve chess puzzles in a row for a streak. The first mistake or hint in a puzzle keeps it, the second ends it.

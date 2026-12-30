@@ -11,6 +11,10 @@
     <h1>BrainTease</h1>
     <button id="open" title="Try it on this tab without waiting for a reply">Open now</button>
   </header>
+  <section id="consent" hidden>
+    <b>Before BrainTease starts</b>
+    <div class="field"><button id="agree">Agree and start</button><a id="policy" target="_blank" rel="noreferrer">Privacy</a></div>
+  </section>
   <p id="openNote" class="bad" hidden></p>
   <nav role="tablist" aria-label="Settings">
     <button role="tab" id="tab-general" aria-controls="general">General</button>
@@ -195,6 +199,7 @@
 
   <script src="../src/shared/dom.js"></script>
   <script src="../src/shared/settings.js"></script>
+  <script src="../src/shared/consent.js"></script>
   <script src="../src/shared/stats.js"></script>
   <script src="../src/shared/run.js"></script>
   <script src="../src/shared/ramp.js"></script>

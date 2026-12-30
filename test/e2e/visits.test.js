@@ -166,7 +166,7 @@ test('a question in a chat BrainTease had no card in: a button offers one, and i
   await t.send(page);
   await t.shut(page);
   await waiting();
-  await t.inExtension(async () => { await chrome.storage.local.clear(); });
+  await t.inExtension(async () => { await chrome.storage.local.clear(); await chrome.storage.local.set({ agreed: 1 }); });
   await page.reload();
   await page.evaluate(() => setTimeout(() => chat.ask('letters'), 700));
   await button('Question for you');

@@ -4,6 +4,8 @@
 
   let settings = await BT.settings.load();
   BT.settings.onChange((next) => { settings = next; });
+  // Nothing on the page is read before the user has agreed to that.
+  if (!await BT.consent.given()) await BT.consent.ask(adapter.name, { quiet: settings.sitesOff.includes(adapter.id) });
 
   // Every chat has a card of its own. Going to another chat puts this one's away
   // and takes the other one's out, so only one is ever running.
