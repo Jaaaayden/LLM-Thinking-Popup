@@ -109,7 +109,9 @@
       card.close();
       BT.visits.save(here, { open: true, begun, unit });
     }
-    if (visits.get(here)?.dismissed === detector.tracker.reply) visit().dismissed = 'away';
+    const { stage, byText, reply } = detector.tracker;
+    const left = visits.get(here);
+    if (left?.dismissed === reply || (left?.closed && stage === 'question' && !byText)) left.dismissed = 'away';
     here = nameOf(to);
     delete visits.get(here)?.until;
     if (visits.has(here)) returning = setTimeout(settle, RETURN_MS); else comeBack();
@@ -126,6 +128,16 @@
     if (wasOpen && settings.onReady === 'stay') return show({ begun });
     if (begun) BT.pill.show({ text: 'Answer ready', action: `Resume ${unit || 'it'}`, onAction: reopen });
   }
+
+  // Back in a chat that waits for the user's answer: its own answer is not done
+  // yet, so the card is back, or can be had again.
+  function atQuestion() {
+    if (card.isOpen || !visits.has(here) || isOff() || settings.activity === 'feed') return;
+    const { open: wasOpen, dismissed, begun, unit } = visit();
+    if (wasOpen) show({ begun });
+    else if (dismissed === 'away') offer(unit);
+  }
+  const offer = (unit) => BT.pill.show({ text: unit ? `Your ${unit}` : adapter.name, action: 'Reopen', onAction: reopen, stay: true });
 
   // The page was loaded again, opened in another tab, or left before that.
   async function comeBack() {
@@ -153,9 +165,7 @@
       const same = sameAnswer(visit());
       const away = dismissed === 'away' && same;
       if (away) visit().dismissed = reply;
-      if (away && settings.activity !== 'feed') {
-        BT.pill.show({ text: unit ? `Your ${unit}` : adapter.name, action: 'Reopen', onAction: reopen, stay: true });
-      }
+      if (away && settings.activity !== 'feed') offer(unit);
       if (visit().dismissed === reply) return;
       visits.delete(here);
       show({ begun: wasOpen && begun && same });
@@ -166,12 +176,14 @@
         if (closed) visits.set(here, { closed, begun, unit }); else visits.delete(here);
         if (BT.pill.stays) BT.pill.hide();
       }
-      // It waits for the user; if it then goes on by itself, so does the offer.
-      if (stage === 'question' && BT.pill.stays) {
+      // A question in plain text is the end of the answer, as far as one can tell; if
+      // it goes on by itself, so does the offer. With a question card it is not.
+      if (stage === 'question' && detector.tracker.byText && BT.pill.stays) {
         BT.pill.hide();
         visit().dismissed = 'away';
       }
       card.setWait(stage, how);
+      if (stage === 'question' && how.from === 'idle') atQuestion();
       feedStage(stage);
     },
     onChat

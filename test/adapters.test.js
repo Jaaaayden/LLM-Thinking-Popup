@@ -82,6 +82,18 @@ test('Claude: a question card and a permission prompt are questions', () => {
   }
 });
 
+test('Claude: a question card is known by its choices A, B, C, and other things with letters are not', () => {
+  const claude = BT.adapterFor('claude.ai');
+  assert.strictEqual(BT.isAsking(claude, page('claude', { turns: [writing], state: 'asking', card: 'letters' })), true);
+  const asking = (html) => BT.isAsking(claude, new JSDOM(`<main><section><div>${html}</div></section></main>`).window.document);
+  assert.strictEqual(asking('<div role="option"><b>A</b>One</div><div role="option"><b>B</b>Two</div>'), true);
+  for (const html of [
+    '<ul><li><b>A</b> is first</li><li><b>B</b> is second</li></ul>', // a list in an answer
+    '<button>Add</button><button>Back</button>', '<button>A</button><button>B</button>', '<button><b>A</b>One</button>',
+    '<button disabled><b>A</b>One</button><button disabled><b>B</b>Two</button>'
+  ]) assert.strictEqual(asking(html), false, html);
+});
+
 test('Grok: its question card counts while it waits, not once it is answered', () => {
   const grok = BT.adapterFor('grok.com');
   const asking = page('grok', { turns: [writing], state: 'asking' });

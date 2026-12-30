@@ -1,4 +1,4 @@
-// The run: chess puzzles solved one after another, across waits. The other
+// The run: chess puzzles solved one after another on one day, across waits. The other
 // puzzles cannot go wrong, so they show times instead: see ramp.js. The functions down to `next` are pure.
 //   run = { streak, best, day, marks: [{ how, ms, game }, ...] latest last }
 //   how: 'clean'  solved: the streak grows
@@ -12,8 +12,8 @@
 
   const empty = () => ({ streak: 0, best: 0, day: null, marks: [] });
 
-  // The marks are today's; the streak goes on over night.
-  const today = (run, day) => (run.day === day ? run : { ...run, day, marks: [] });
+  // A new day starts at none; only the best stays.
+  const today = (run, day) => (run.day === day ? run : { ...run, day, streak: 0, marks: [] });
 
   // label: what stands under the mark, such as the rating
   function add(run, { how, ms = 0, game, label }, day) {

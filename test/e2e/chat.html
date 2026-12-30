@@ -99,7 +99,7 @@ if (window.renamed) { // the site has changed everything we know it by
       draw();
     },
     ask(kind = 'question') { clearInterval(timer); state = 'asking'; card = kind; draw(); },
-    resume() { state = 'answering'; last().asked = true; draw(); this.write(); }
+    resume() { state = 'answering'; card = null; last().asked = true; draw(); this.write(); }
   };
   // Loaded again: the chat is there after a moment, and an answer goes on.
   addEventListener('pagehide', () => {

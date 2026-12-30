@@ -1,7 +1,8 @@
 // A site adapter says how to read one chat site:
 //   { id, name, host, chat, busy, ask, reply, send }
 // chat is a pattern whose first group is the chat's id in the address. The rest
-// are lists of { selector, seen }; `seen` is the date somebody saw it match on
+// are lists of { selector, seen }, or { selector: 'a description', find } with a
+// function that returns the elements; `seen` is the date somebody saw it match on
 // the live site, or null for unverified.
 //   busy   the AI is writing: true when ANY of these is shown
 //   ask    a card or prompt that waits for the user, shown in the page itself
@@ -19,8 +20,30 @@
   const isShown = (el) => (el.checkVisibility ? el.checkVisibility({ visibilityProperty: true }) : !el.closest('[hidden]'));
 
   // Every shown element of one selector. A broken selector gives null.
-  function shown({ selector }, doc) {
-    try { return [...doc.querySelectorAll(selector)].filter(isShown); } catch { return null; }
+  function shown({ selector, find }, doc) {
+    try { return [...(find ? find(doc) : doc.querySelectorAll(selector))].filter(isShown); } catch { return null; }
+  }
+
+  // Choices marked A, B, ... as a card shows them: a letter of its own at the start
+  // of each, close together. For a card whose own names are not known.
+  const CHOICE = 'button, [role="button"], [role="option"], [role="radio"], label';
+  function lettered(doc) {
+    const starts = (el, letter) => {
+      if (el.textContent.trimStart()[0] !== letter || el.disabled || el.ariaDisabled === 'true') return false;
+      const walk = doc.createTreeWalker(el, 4); // text only
+      let node = walk.nextNode();
+      while (node && !node.nodeValue.trim()) node = walk.nextNode();
+      return !!node && node.nodeValue.trim() === letter && el.textContent.trim().length > 1;
+    };
+    const all = [...doc.querySelectorAll(CHOICE)];
+    const second = all.filter((el) => starts(el, 'B'));
+    if (!second.length) return [];
+    return all.filter((el) => {
+      if (!starts(el, 'A')) return false;
+      let near = el;
+      for (let i = 0; i < 4 && near.parentElement && near.parentElement !== doc.body; i++) near = near.parentElement;
+      return second.some((b) => near.contains(b));
+    });
   }
 
   // How many elements each selector matches, for "Check this site".
@@ -47,5 +70,5 @@
     return [...names];
   }
 
-  Object.assign(BT, { checkSelectors: check, isBusy, isAsking, lastReply, watchedAttributes });
+  Object.assign(BT, { lettered, checkSelectors: check, isBusy, isAsking, lastReply, watchedAttributes });
 })(globalThis.BrainTease = globalThis.BrainTease || {});

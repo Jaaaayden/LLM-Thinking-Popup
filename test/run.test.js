@@ -14,9 +14,9 @@ test('run: solved grows it, one slip keeps it, the second one ends it, the best 
   assert.deepStrictEqual(lost.marks.map((m) => m.how), ['clean', 'clean', 'helped', 'miss', 'clean']);
 });
 
-test('run: the marks are of one day, the streak goes on', () => {
+test('run: a new day starts at none, the best stays', () => {
   const next = run.add(after(['clean', 'clean']), { how: 'clean' }, 'tuesday');
-  assert.deepStrictEqual([next.streak, next.marks.length, next.day], [3, 1, 'tuesday']);
+  assert.deepStrictEqual([next.streak, next.best, next.marks.length, next.day], [1, 2, 1, 'tuesday']);
   assert.strictEqual(after(Array(99).fill('clean')).marks.length, 40);
 });
 

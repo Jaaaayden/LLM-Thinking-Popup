@@ -11,6 +11,9 @@
   const SENT_MS = 15000; // a prompt this fresh with no answer yet: the chat is getting its address
   const START = 60; // letters that tell one reply from another
   const TELLING = 12; // fewer say nothing yet
+  // Every reply starts with this, for screen readers.
+  const LEAD = /^\s*(?:Claude responded|ChatGPT said|Gemini said):\s*/i;
+  const startOf = (reply) => reply.textContent.replace(LEAD, '').trim().slice(0, START);
 
   class Detector {
     constructor(adapter, { onStart, onStage, onChat, delayMs }) {
@@ -25,6 +28,7 @@
       this.chat = BT.chatId(adapter, location.pathname);
       this.move = null; // { from, until } while an address change is being judged
       this.loadingUntil = 0;
+      this.askedThere = false; // a question card was up in the chat that was left
       this.seen = null; // the last reply on screen: { node, start }
       this.sentAt = 0; // when a prompt went out here
       this.first = false; // and it was the first one, so an address may follow
@@ -61,6 +65,7 @@
       this.pending = null;
       const chat = BT.chatId(this.adapter, location.pathname);
       const busy = BT.isBusy(this.adapter, document);
+      const asking = BT.isAsking(this.adapter, document);
       const reply = BT.lastReply(this.adapter, document);
       if (chat !== this.chat) {
         this.move ||= { from: this.chat };
@@ -72,9 +77,10 @@
       if (!this.move) this.seen = null;
       if (!this.move) this.remember(reply);
 
-      if (!busy) this.loadingUntil = 0;
-      const quiet = Date.now() < this.loadingUntil || !(busy || guessed);
-      this.tracker.update(BT.isAsking(this.adapter, document) ? 'asking' : quiet ? 'quiet' : 'busy');
+      if (!busy && !asking) this.loadingUntil = 0;
+      const loading = Date.now() < this.loadingUntil;
+      const theirs = loading && this.askedThere; // the card of the chat that was left
+      this.tracker.update(asking && !theirs ? 'asking' : !loading && (busy || guessed) ? 'busy' : 'quiet');
     }
 
     // The address changed. None at all (New chat) or a click on that chat's link
@@ -97,6 +103,7 @@
       }
       this.move = null;
       this.loadingUntil = Date.now() + LOADING_MS;
+      this.askedThere = this.tracker.signal === 'asking';
       this.guess.reset();
       this.sentAt = 0;
       this.first = false;
@@ -106,14 +113,14 @@
       this.tracker.leave();
     }
     remember(reply) {
-      if (reply) this.seen = { node: reply, start: reply.textContent.trim().slice(0, START) };
+      if (reply) this.seen = { node: reply, start: startOf(reply) };
     }
     isSame(reply, busy) {
       if (!this.seen) return busy; // the first answer has not begun
       if (!reply) return false;
-      const now = reply.textContent.trim().slice(0, START);
+      const now = startOf(reply);
       const { node, start } = this.seen;
-      if (start.length < TELLING) return reply === node;
+      if (start.length < TELLING) return reply === node || (busy && !start && !now); // redrawn before its first words
       return now.startsWith(start) || (reply === node && start.startsWith(now));
     }
 

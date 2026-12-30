@@ -57,6 +57,11 @@ for (const [site, steps] of Object.entries(SITES)) {
   });
 }
 
+test('two chats whose replies share only the hidden "Claude responded:" are two chats', () => {
+  const heard = replay([[500, { chat: 'b', reply: `Claude responded: ${OTHER}` }]], { chat: 'a', reply: 'Claude responded: ', noPrompt: true });
+  assert.deepStrictEqual(heard, ['left for b']);
+});
+
 test('a reply redrawn before its first words is the same reply', () => {
   const heard = replay([[100, { busy: true, reply: '' }], [200, { chat: 'a', reply: 'Tides' }], [300, { reply: `+${LONG}` }]]);
   assert.deepStrictEqual(heard, ['renamed a']);

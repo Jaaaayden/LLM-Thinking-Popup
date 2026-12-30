@@ -30,14 +30,16 @@
       chatUrl: (id) => `/chat/${id}`,
       page: ({ turns, state, card }) => `<main>${turns.map((t, i) => `
           <div data-testid="user-message">${t.you}</div>
-          <div data-testid="assistant-message" data-turn-key="${i}" data-is-streaming="${!!t.writing}" ${t.writing ? 'data-busy' : ''}>
+          <div data-testid="assistant-message" data-turn-key="${i}" data-is-streaming="${!!t.writing && card !== 'letters'}" ${t.writing ? 'data-busy' : ''}>
             <span class="sr-only">Claude responded: ${t.answer.replace(/<[^>]+>/g, '')}</span><div>${t.answer}</div>${button('aria-label="Copy"', !t.writing)}</div>`).join('')}
           <div role="status" data-testid="response-status-announcer"></div></main>
-        <form>${state !== 'asking' ? '' : card === 'permission'
+        <form>${state !== 'asking' ? '' : card === 'letters' // as on a screenshot of 2026-12-29, own names unknown
+          ? `<div><p>Did it notify you?</p>${['A', 'B', 'C'].map((l) => `<button type="button"><span>${l}</span><span>Yes, ${l}</span></button>`).join('')}</div>`
+          : card === 'permission'
           ? '<div data-approval-prompt><p>Claude wants to use a tool</p><button>Allow once</button><button>Deny</button></div>'
           : '<div data-approval-prompt><div data-ask-user-input-banner data-cds="AskUserQuestion"><p>How many hours a day?</p><div role="listbox"><div role="option">1</div><div role="option">2</div></div></div></div>'}
           {box}${button('type="submit" id="send" data-testid="chat-input-send" aria-label="Send message"', state === 'typed')}
-          ${button('type="button" data-testid="chat-input-stop" aria-label="Stop response"', state === 'answering' || state === 'asking')}</form>`,
+          ${button('type="button" data-testid="chat-input-stop" aria-label="Stop response"', state === 'answering' || (state === 'asking' && card !== 'letters'))}</form>`,
       box: 'role="textbox" data-testid="chat-input" data-composer-editor="marlin"',
       cards: true
     },

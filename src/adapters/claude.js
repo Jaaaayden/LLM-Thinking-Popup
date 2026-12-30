@@ -15,6 +15,8 @@
     // NOT seen live. If they miss, the text of the reply still decides, and at
     // worst the card says "Answer ready" and the puzzle is kept.
     ask: [
+      // The same card by what it shows: choices marked A, B, C (a screenshot of 2026-12-29)
+      { selector: '(choices marked A, B, C)', find: BT.lettered, seen: null },
       // The question card with choices: RTLY, claude-desktop-rtl, claude-rethought
       { selector: '[data-ask-user-input-banner]', seen: null },
       // "Allow this tool?": claude-rethought

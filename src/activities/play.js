@@ -55,7 +55,7 @@
       el('div', { class: 'beside' },
         game !== 'chess' ? el('dl', { class: 'times' }, ...Object.entries(TIMES).map(([name, text]) => el('div', { class: name }, el('dt', {}, ...text), own[name])))
           : el('div', { class: 'run' },
-          el('div', { class: 'streak' }, icon(FLAME, { class: 'flame' }), count, el('span', { class: 'words' }, el('span', {}, 'in a row'), best)),
+          el('div', { class: 'streak' }, icon(FLAME, { class: 'flame' }), count, el('span', { class: 'words' }, el('span', {}, 'in a row today'), best)),
           el('div', { class: 'bar' }, bar), goal, marks),
         el('div', { class: 'says' }, status, tag),
         controls)));
@@ -96,7 +96,7 @@
       root.firstChild.classList.toggle('hot', run.streak >= 3);
       chip.hidden = !run.streak;
       chip.replaceChildren(icon(FLAME, { class: 'flame' }), String(run.streak));
-      chip.title = `${run.streak} in a row${run.best > run.streak ? `, best ${run.best}` : ''}`;
+      chip.title = `${run.streak} in a row today${run.best > run.streak ? `, best ${run.best}` : ''}`;
       marks.replaceChildren(...run.marks.map(({ how, ms, label }) => el('li', {
         class: how, title: [NAMES[how], label, ms && seconds(ms)].filter(Boolean).join(' · ')
       }, icon(ICON[how]), el('small', {}, String(label || (ms ? seconds(ms) : ''))))));

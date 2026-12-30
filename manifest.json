@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BrainTease",
-  "version": "1.6",
+  "version": "1.6.1",
   "description": "Chess puzzles, your own flashcards, logic puzzles or videos in a corner card while ChatGPT, Claude, Gemini, Grok or Perplexity answers.",
   "permissions": [
     "storage"

@@ -93,6 +93,42 @@ for (const closed of [true, false]) {
   });
 }
 
+// The AI waits for the user when the page is loaded again, or on return.
+for (const [closed, kind, how] of [[false, 'letters', 'reload'], [true, 'letters', 'reload'], [false, 'question', 'reload'], [true, 'question', 'return'], [false, 'letters', 'return']]) {
+  test(`waiting for an answer to its question (${kind}), ${how}: ${closed ? 'Reopen is there' : 'the card is back'}`, async () => {
+    await begin();
+    await page.evaluate((k) => { last().answer = '<p>Round 3: 30 seconds, then a popup.</p>'; chat.ask(k); }, kind);
+    await t.says(page, 'Question for you|Your sudoku is paused');
+    if (closed) await t.shut(page);
+    if (how === 'reload') await page.reload();
+    else {
+      await go('b');
+      await wait(1500);
+      assert.strictEqual(await cards(), 0);
+      await go('a');
+    }
+    await page.evaluate((k) => setTimeout(() => chat.ask(k), 700), kind);
+    if (closed) {
+      await button('Reopen');
+      await wait(7000); // no hurry: it is there for as long as the question
+      assert.deepStrictEqual([await cards(), await t.pill(page).count()], [0, 1]);
+      await page.evaluate(() => chat.resume());
+      await wait(1500);
+      assert.deepStrictEqual([await cards(), await t.pill(page).count()], [0, 1]);
+      await t.pill(page).click();
+    }
+    const card = await t.card(page);
+    if (!closed) {
+      await t.says(page, 'Question for you|Your sudoku is paused');
+      await page.evaluate(() => chat.resume());
+    }
+    await t.says(page, 'BrainTease|Claude is answering');
+    assert.ok(await card.locator('.sudoku').count());
+    await finish();
+    await t.says(page, 'Answer ready|Closes after this sudoku');
+  });
+}
+
 test('a site that was switched off shows nothing, whatever was going on', async () => {
   for (const onReady of ['close', 'stay']) {
     await t.settings({ onReady, sitesOff: [] });
