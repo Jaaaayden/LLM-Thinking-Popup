@@ -33,7 +33,8 @@ It asks once before it looks at a page: nothing is read before **Agree and start
 
 ## Streaks and difficulty
 
-- Solve chess puzzles in a row for a streak. The first mistake or hint in a puzzle keeps it, the second ends it.
+- Solve chess puzzles in a row for a streak. A mistake or a hint ends it, and the puzzle's mark says how many, e.g.
+  "2 wrong, 1 hint".
   The other puzzles show your best and usual time instead.
   Skipping and closing cost nothing. It starts at 0 each day; your best stays.
 - The popup's **Activities** tab picks what to show and has the settings of each activity, e.g. your video topics, or

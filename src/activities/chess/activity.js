@@ -1,5 +1,5 @@
 (function (BT) {
-  const { el, seconds } = BT;
+  const { el } = BT;
   const LEAD_MS = 500; // look at the position before the opponent moves
   const REPLY_MS = 320;
   const NEXT_MS = 1100; // look at the solved position
@@ -9,9 +9,9 @@
     let puzzle = null;
     let clock = null;
     let board = null;
-    let hints = 0;
-    let slipped = false; // a mistake or a hint: this puzzle is lost for the level
-    let slips = 0; // the second one ends the streak
+    let pointed = 0; // what the hint shows for this move: 1 the piece, 2 also its target
+    let slips = { mistakes: 0, hints: 0 }; // the first one costs the level and the streak
+    let key = null; // this puzzle's mark, once it has one
     let wrong = false; // a wrong move is on show and about to be taken back
     let gone = false;
     const timers = new Set();
@@ -23,8 +23,7 @@
     view.tag(level);
     const hint = el('button', { onclick: showHint, title: 'Shows the piece, then its target' }, 'Hint');
     const skip = el('button', { onclick: () => load(true) }, 'Skip');
-    const next = el('button', { class: 'primary', hidden: true, onclick: () => { ctx.started(); load(); } }, 'Next puzzle');
-    view.controls(hint, skip, next);
+    const next = el('button', { class: 'primary', onclick: () => { ctx.started(); load(); } }, 'Next puzzle');
 
     const later = (fn, ms) => {
       const id = setTimeout(() => { timers.delete(id); if (!gone) fn(); }, ms);
@@ -33,7 +32,8 @@
     const tick = () => { if (clock) view.time(clock.read()); };
 
     const save = () => ctx.save(puzzle && !puzzle.solved
-      ? { data: puzzle.data, played: puzzle.played, elapsed: clock.read(), slipped, slips } : null);
+      ? { data: puzzle.data, played: puzzle.played, elapsed: clock.read(), slips, key } : null);
+    const slipped = () => slips.mistakes + slips.hints > 0;
 
     function showLevel(now, change = 0) {
       // The first few move it by hundreds, which would look like a verdict.
@@ -52,32 +52,36 @@
       const change = await BT.puzzles.result(puzzle.data, won);
       if (change && !gone) showLevel(change.after, Math.round(change.after.rating) - Math.round(change.before.rating));
     }
-    // The first mistake or hint costs the rating, the second one the streak.
-    function slip() {
-      if (++slips === 2) view.result({ how: 'miss', label: puzzle.data.rating });
-      if (slipped) return save();
-      slipped = true;
+    const result = (ms) => view.result({
+      how: !slipped() ? 'clean' : slips.mistakes + slips.hints === 1 ? 'helped' : 'miss', ms, label: puzzle.data.rating, ...slips, key
+    });
+    // what: 'mistakes' or 'hints'
+    function slip(what) {
+      const first = !slipped();
+      slips = { ...slips, [what]: slips[what] + 1 };
+      key ||= crypto.randomUUID();
       save();
-      rate(false);
+      result();
+      if (first) rate(false);
     }
 
     async function load(skipped = false) {
       for (const id of timers) clearTimeout(id);
       timers.clear();
       skip.disabled = hint.disabled = true;
-      next.hidden = true;
       if (skipped && puzzle) await BT.puzzles.done(puzzle.data);
       const data = await BT.puzzles.next(ctx.settings);
       if (!gone) start(data);
     }
 
-    function start(data, played = 0, elapsed = 0, lost = false, before = lost ? 1 : 0) {
+    function start(data, { played = 0, elapsed = 0, slips: before, slipped: lost, key: mark = null } = {}) {
       puzzle = new BT.Puzzle(data, played);
       clock = new BT.ActiveClock({ elapsed });
       if (ctx.paused) clock.pause();
-      hints = 0;
-      slipped = lost;
-      slips = before;
+      pointed = 0;
+      // Until 1.7 mistakes and hints were one number, or only a yes.
+      slips = typeof before === 'object' ? before : { mistakes: before ?? (lost ? 1 : 0), hints: 0 };
+      key = mark;
       wrong = false;
       if (!board) {
         space.replaceChildren();
@@ -91,8 +95,7 @@
       show();
       view.caption([data.daily ? 'Daily puzzle' : data.again ? 'Second try' : 'Puzzle', data.rating && `ELO: ${data.rating}`].filter(Boolean).join(' · '));
       skip.disabled = hint.disabled = false;
-      skip.hidden = hint.hidden = false;
-      next.hidden = true;
+      view.controls(hint, skip);
       tick();
       if (puzzle.playersTurn) {
         ask(played > 1);
@@ -140,10 +143,10 @@
         board.flash(to, 'wrong');
         say('Not that one. Try again!', 'bad');
         ctx.sounds.play('error');
-        slip();
+        slip('mistakes');
         return;
       }
-      hints = 0;
+      pointed = 0;
       show();
       board.flash(to, 'right');
       ctx.sounds.playMove(move, { check });
@@ -159,25 +162,23 @@
       session.solved++;
       session.timeMs += ms;
       BT.stats.update((s) => BT.stats.addSolve(s, ms, session.solved));
-      if (slips < 2) view.result({ how: slips ? 'helped' : 'clean', ms, label: puzzle.data.rating });
-      const saved = Promise.all([BT.puzzles.done(puzzle.data), slipped || rate(true)]);
+      result(ms);
+      const saved = Promise.all([BT.puzzles.done(puzzle.data), slipped() || rate(true)]);
       tick();
       ctx.sounds.play('success');
       const theme = BT.choose.THEMES[puzzle.data.theme];
-      say(`Solved in ${seconds(ms)}!${theme ? ` ${theme}.` : ''}`, 'good');
-      skip.hidden = hint.hidden = true;
-      next.hidden = false;
-      // With the answer ready, stop here instead of pulling the user on.
-      if (!ctx.answerReady) later(() => saved.then(() => load()), NEXT_MS);
+      say(`${BT.solvedText(slips)}${theme ? ` ${theme}.` : ''}`, 'good');
+      skip.disabled = hint.disabled = true;
+      // The next one comes by itself. With the answer ready, stop here instead of pulling the user on.
+      if (ctx.answerReady) view.controls(next); else later(() => saved.then(() => load()), NEXT_MS);
       ctx.finished();
     }
 
     function showHint() {
       if (!puzzle?.playersTurn || wrong) return;
-      hints = Math.min(2, hints + 1);
-      slip();
-      board.mark('hint', puzzle.answer.slice(0, hints));
-      say(hints === 1 ? `Hint: move the piece on ${puzzle.answer[0]}` : `Hint: ${puzzle.answer.join(' to ')}`);
+      if (pointed < 2) { pointed++; slip('hints'); }
+      board.mark('hint', puzzle.answer.slice(0, pointed));
+      say(pointed === 1 ? `Hint: move the piece on ${puzzle.answer[0]}` : `Hint: ${puzzle.answer.join(' to ')}`);
     }
 
     const touch = () => clock?.last && clock.touch();
@@ -187,7 +188,7 @@
     const ticker = setInterval(tick, 1000);
     showLevel(await BT.level.load());
 
-    if (saved) start(saved.data, saved.played, saved.elapsed, saved.slipped, saved.slips); else await load();
+    if (saved) start(saved.data, saved); else await load();
 
     return {
       onKey: (e) => {

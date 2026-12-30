@@ -1,25 +1,45 @@
 // The run: chess puzzles solved one after another on one day, across waits. The other
 // puzzles cannot go wrong, so they show times instead: see ramp.js. The functions down to `next` are pure.
-//   run = { streak, best, day, marks: [{ how, ms, game }, ...] latest last }
-//   how: 'clean'  solved: the streak grows
-//        'helped' solved with one hint or one mistake: the streak stays
-//        'miss'   the second one: the streak starts again, once per puzzle
+//   run = { streak, best, day, strict, marks: [{ how, ms, game, label, mistakes, hints, key }, ...] latest last }
+//   how: 'clean'  solved without a mistake or a hint: the streak grows
+//        'helped' one mistake or hint: the streak starts again
+//        'miss'   more than one
+//   ms is 0 until it is solved. key: the same puzzle again, with more to say.
 // Closing the card, skipping, or an answer that arrives cost nothing.
 (function (BT) {
   const KEY = 'run';
   const MARKS = 40;
   const FIRST = [3, 5, 10]; // milestones; then every ten
 
-  const empty = () => ({ streak: 0, best: 0, day: null, marks: [] });
+  const empty = () => ({ streak: 0, best: 0, day: null, strict: true, marks: [] });
 
   // A new day starts at none; only the best stays.
   const today = (run, day) => (run.day === day ? run : { ...run, day, streak: 0, marks: [] });
 
   // label: what stands under the mark, such as the rating
-  function add(run, { how, ms = 0, game, label }, day) {
+  function add(run, { how, ms = 0, game, label, mistakes = 0, hints = 0, key }, day) {
     const now = today(run, day);
-    const streak = how === 'clean' ? now.streak + 1 : how === 'miss' ? 0 : now.streak;
-    return { ...now, streak, best: Math.max(now.best, streak), marks: [...now.marks, { how, ms, game, label }].slice(-MARKS) };
+    const mark = { how, ms, game, label, mistakes, hints, key };
+    if (key && now.marks.some((m) => m.key === key)) return { ...now, marks: now.marks.map((m) => (m.key === key ? mark : m)) };
+    const streak = how === 'clean' ? now.streak + 1 : 0;
+    return { ...now, streak, best: Math.max(now.best, streak), marks: [...now.marks, mark].slice(-MARKS) };
+  }
+
+  // Until 1.7 one mistake or hint kept the streak. Counts such a run again; a
+  // best from before these marks stays.
+  function recount(run) {
+    let [old, oldBest, streak, best] = [0, 0, 0, 0];
+    for (const { how } of run.marks) {
+      old = how === 'clean' ? old + 1 : how === 'miss' ? 0 : old;
+      streak = how === 'clean' ? streak + 1 : 0;
+      oldBest = Math.max(oldBest, old);
+      best = Math.max(best, streak);
+    }
+    return {
+      ...run, strict: true,
+      streak: run.marks.every(({ how }) => how === 'clean') ? run.streak : streak,
+      best: run.best > oldBest ? run.best : best
+    };
   }
 
   const reached = (before, after) => (after.streak > before.streak && (FIRST.includes(after.streak) || after.streak % 10 === 0) ? after.streak : 0);
@@ -33,8 +53,10 @@
   const day = () => BT.stats.dayKey(new Date());
   // Until 1.5 every puzzle counted: those marks are left out.
   const load = async () => {
-    const run = today({ ...empty(), ...(await chrome.storage.local.get([KEY]))[KEY] }, day());
-    return { ...run, marks: run.marks.filter(({ game }) => !game || game === 'chess') };
+    const { [KEY]: saved } = await chrome.storage.local.get([KEY]);
+    const run = { ...empty(), ...saved };
+    run.marks = run.marks.filter(({ game }) => !game || game === 'chess');
+    return today(saved && !saved.strict ? recount(run) : run, day());
   };
 
   // One at a time, so that two quick results cannot overwrite each other.
@@ -49,5 +71,5 @@
     return queue;
   }
 
-  BT.run = { KEY, empty, today, add, reached, around, load, record };
+  BT.run = { KEY, empty, today, add, recount, reached, around, load, record };
 })(globalThis.BrainTease = globalThis.BrainTease || {});

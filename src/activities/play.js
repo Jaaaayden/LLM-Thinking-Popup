@@ -6,14 +6,13 @@
 //   play.caption(...)    the text above the board; play.time(ms)
 //   play.say(text, kind) the line that also says "Solved": '', 'good' or 'bad'
 //   play.controls(...)   the buttons; play.tag(node) goes next to the text
-//   play.result({ how, ms, label })   chess only, see run.js. Returns the run
+//   play.result({ how, ... })         chess only, see run.js. Returns the run
 //   play.level(step)                  the others: whose times to show
 //   play.solved({ how, ms, step })    and this one's result, see ramp.js. Returns the form
 (function (BT) {
   const { el, seconds } = BT;
   const ICON = { clean: 'M3.5 8.5l3 3 6-7', helped: 'M4 8h8', miss: 'M4.5 4.5l7 7M11.5 4.5l-7 7' };
   const FLAME = 'M8 1.6c.6 2.6 3.9 4 3.9 7.6A3.9 3.9 0 0 1 8 13.2 3.9 3.9 0 0 1 4.1 9.2c0-1.6.8-2.6 1.6-3.4.2 1 .7 1.6 1.3 1.8C6.7 5.4 7 3.3 8 1.6z';
-  const NAMES = { clean: 'Solved', helped: 'Solved with help', miss: 'Missed' };
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const SPRING = 'cubic-bezier(.3, 1.5, .5, 1)';
 
@@ -30,13 +29,20 @@
     return svg;
   }
 
+  const count = (n, one, many) => n && `${n} ${n === 1 ? one : many}`;
+  // -> 'Solved!', or 'Solved with 1 mistake and 2 hints!'
+  BT.solvedText = ({ mistakes = 0, hints = 0 } = {}) => {
+    const help = [count(mistakes, 'mistake', 'mistakes'), count(hints, 'hint', 'hints')].filter(Boolean).join(' and ');
+    return `Solved${help && ` with ${help}`}!`;
+  };
+
   BT.play = function play(root, ctx, game) {
     const caption = el('div', { class: 'caption' });
     const time = el('span', { class: 'time' });
     const sound = el('button', { class: 'icon', onclick: toggleSound });
     const space = el('div', { class: 'board-space' });
     const chip = el('span', { class: 'chip', hidden: true });
-    const count = el('b', { class: 'count' }, '0');
+    const total = el('b', { class: 'count' }, '0');
     const best = el('span', { class: 'soft best' });
     const bar = el('i');
     const goal = el('span', { class: 'soft goal' });
@@ -55,7 +61,7 @@
       el('div', { class: 'beside' },
         game !== 'chess' ? el('dl', { class: 'times' }, ...Object.entries(TIMES).map(([name, text]) => el('div', { class: name }, el('dt', {}, ...text), own[name])))
           : el('div', { class: 'run' },
-          el('div', { class: 'streak' }, icon(FLAME, { class: 'flame' }), count, el('span', { class: 'words' }, el('span', {}, 'in a row today'), best)),
+          el('div', { class: 'streak' }, icon(FLAME, { class: 'flame' }), total, el('span', { class: 'words' }, el('span', {}, 'in a row today'), best)),
           el('div', { class: 'bar' }, bar), goal, marks),
         el('div', { class: 'says' }, status, tag),
         controls)));
@@ -71,25 +77,24 @@
       sound.title = sound.ariaLabel = enabled ? 'Sound on' : 'Sound off';
     }
 
-    // Whole rows only, with the newest marks.
+    // Whole rows only, with the newest marks. A row with mistakes or hints is higher.
     function fit() {
       const all = [...marks.children];
       all.forEach((li) => { li.hidden = false; });
-      const room = marks.clientHeight;
-      if (!room || !all.length) return;
-      const gap = 8;
-      const rows = Math.max(0, Math.floor((room + gap) / (all[0].offsetHeight + gap)));
-      const columns = getComputedStyle(marks).gridTemplateColumns.split(' ').length;
-      all.slice(0, Math.max(0, all.length - rows * columns)).forEach((li) => { li.hidden = true; });
+      if (!marks.clientHeight) return;
+      for (const li of all) {
+        if (marks.scrollHeight <= marks.clientHeight) return;
+        li.hidden = true;
+      }
     }
     new ResizeObserver(fit).observe(marks);
 
-    // One <li> per mark. The newest pops in.
+    // One <li> per mark. The one that changed pops in.
     let drawn = null;
-    function draw(run, { fresh = false, milestone = 0 } = {}) {
+    function draw(run, { fresh = false, key, milestone = 0 } = {}) {
       drawn = run;
       const [from, to] = BT.run.around(run.streak);
-      count.textContent = run.streak;
+      total.textContent = run.streak;
       best.textContent = run.best > run.streak ? `best ${run.best}` : run.streak > 1 ? 'your best' : '';
       goal.textContent = `${to - run.streak} more to ${to}`;
       bar.style.width = `${((run.streak - from) / (to - from)) * 100}%`;
@@ -97,13 +102,15 @@
       chip.hidden = !run.streak;
       chip.replaceChildren(icon(FLAME, { class: 'flame' }), String(run.streak));
       chip.title = `${run.streak} in a row today${run.best > run.streak ? `, best ${run.best}` : ''}`;
-      marks.replaceChildren(...run.marks.map(({ how, ms, label }) => el('li', {
-        class: how, title: [NAMES[how], label, ms && seconds(ms)].filter(Boolean).join(' · ')
-      }, icon(ICON[how]), el('small', {}, String(label || (ms ? seconds(ms) : ''))))));
+      marks.replaceChildren(...run.marks.map(({ how, ms, label, mistakes, hints }) => el('li', {
+        class: how,
+        title: [ms ? `Solved in ${seconds(ms)}` : 'Not solved', label && `ELO: ${label}`, count(mistakes, 'mistake', 'mistakes'), count(hints, 'hint', 'hints')].filter(Boolean).join(' · ')
+      }, icon(ICON[how]), ...[label, mistakes && `${mistakes} wrong`, count(hints, 'hint', 'hints')].filter(Boolean).map((text) => el('small', {}, String(text))))));
       fit();
       if (!fresh || calm()) return;
-      marks.lastChild?.animate([{ transform: 'scale(.2)', opacity: 0 }, {}], { duration: 260, easing: SPRING });
-      if (run.streak) for (const node of [count, chip]) node.animate([{}, { transform: 'scale(1.28)' }, {}], { duration: 320, easing: 'ease-out' });
+      const at = key ? run.marks.findIndex((m) => m.key === key) : -1;
+      marks.children[at < 0 ? run.marks.length - 1 : at]?.animate([{ transform: 'scale(.2)', opacity: 0 }, {}], { duration: 260, easing: SPRING });
+      if (run.streak) for (const node of [total, chip]) node.animate([{}, { transform: 'scale(1.28)' }, {}], { duration: 320, easing: 'ease-out' });
       if (milestone) for (const node of [chip, root.querySelector('.run')]) node.animate([{}, { boxShadow: '0 0 0 4px #f59e0b66, 0 0 28px #f59e0b80', offset: .3 }, {}], { duration: 900, easing: 'ease-out' });
     }
     if (game === 'chess') BT.run.load().then((run) => { if (!drawn) draw(run); });
@@ -146,7 +153,7 @@
       controls: (...buttons) => controls.replaceChildren(...buttons),
       async result(result) {
         const done = await BT.run.record({ game, ...result });
-        if (root.isConnected) draw(done.after, { fresh: true, milestone: done.milestone });
+        if (root.isConnected) draw(done.after, { fresh: true, key: result.key, milestone: done.milestone });
         return done;
       }
     };

@@ -383,7 +383,7 @@ test('sudoku: times instead of a streak, and quick clean solves make the next gr
   await card.locator('.mine', { hasText: 'best 40s' }).waitFor();
   assert.strictEqual(await card.locator('.chip:visible, .flame:visible').count(), 0);
   await card.getByRole('button', { name: '1', exact: true }).click();
-  await card.getByText(/^Solved in/).waitFor();
+  await card.getByText(/^Solved/).waitFor();
   await card.locator('.mine', { hasText: /best [3-9]s/ }).waitFor();
   await page.waitForTimeout(200);
   await page.keyboard.press('Enter');

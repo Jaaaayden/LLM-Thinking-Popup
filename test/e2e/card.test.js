@@ -50,7 +50,7 @@ test('click-to-move solves, saves the time and marks the day', async () => {
   await send();
   const card = await t.card(page);
   await t.click(card, 'a1', 'a8');
-  await card.getByText(/^Solved in/).waitFor();
+  await card.getByText(/^Solved/).waitFor();
   await page.waitForTimeout(100);
   const stats = await t.stored('statsV2');
   assert.strictEqual(stats.solved, 1);
@@ -72,7 +72,7 @@ test('dragging solves too, with any checkmate', async () => {
   await page.mouse.down();
   await page.mouse.move(to.x + 15, to.y + 15, { steps: 5 });
   await page.mouse.up();
-  await card.getByText(/^Solved in/).waitFor();
+  await card.getByText(/^Solved/).waitFor();
 });
 
 test('a wrong move is taken back', async () => {
@@ -82,7 +82,7 @@ test('a wrong move is taken back', async () => {
   assert.match(await status(card), /Try again/);
   await page.waitForTimeout(700);
   await t.click(card, 'a1', 'a8');
-  await card.getByText(/^Solved in/).waitFor();
+  await card.getByText(/^Solved/).waitFor();
 });
 
 // Where every piece is, in squares.
@@ -143,7 +143,42 @@ test('a wrong move goes back even when saving fails, as after an update of the e
   assert.deepStrictEqual(await pieces(card), first);
   await card.getByText('BrainTease was updated. Reload this tab to keep saving.').waitFor();
   await t.click(card, 'a1', 'a8');
-  await card.getByText(/^Solved in/).waitFor();
+  await card.getByText(/^Solved/).waitFor();
+});
+
+test('one mistake or hint ends the streak, and the mark counts them', async () => {
+  const day = await t.inExtension(() => BrainTease.stats.dayKey(new Date()));
+  const clean = { how: 'clean', ms: 9000, game: 'chess', label: 900 };
+  await t.store({ run: { streak: 2, best: 2, day, strict: true, marks: [clean, clean] } });
+  await t.settings({ view: 'full', onReady: 'stay' });
+  await send();
+  let card = await t.card(page);
+  await card.getByText(/find the best move/).waitFor();
+  const last = () => card.locator('.marks li').last().innerText();
+  await t.click(card, 'a1', 'a7');
+  await card.locator('.marks li:nth-child(3)').waitFor();
+  assert.deepStrictEqual([await card.locator('.count').innerText(), await last()], ['0', '1400\n1 wrong']);
+  await page.waitForTimeout(600); // the piece is back
+  for (let i = 0; i < 3; i++) await card.getByRole('button', { name: 'Hint' }).click(); // the third shows nothing new
+
+  // Closed and opened again, it is still the same puzzle with the same mark.
+  await t.shut(page);
+  await t.closed(page);
+  await t.pill(page).click();
+  card = await t.card(page);
+  await card.getByText(/find the best move/).waitFor();
+  await endReply();
+  await t.says(page, 'Answer ready|Stays open');
+  await t.click(card, 'a1', 'a8');
+  await card.getByText('Solved with 1 mistake and 2 hints!').waitFor();
+  await page.waitForTimeout(300);
+  assert.deepStrictEqual([await card.locator('.marks li').count(), await last()], [3, '1400\n1 wrong\n2 hints']);
+  assert.match(await card.locator('.marks li').last().getAttribute('title'), /^Solved in \d+s · ELO: 1400 · 1 mistake · 2 hints$/);
+  // With the answer there, the next one waits for a press.
+  await page.waitForTimeout(1300);
+  await card.getByText('Next puzzle').click();
+  await card.getByText(/find the best move/).waitFor();
+  assert.strictEqual(await card.getByText('Next puzzle').count(), 0);
 });
 
 test('the keyboard plays a move, and no key reaches the page', async () => {
@@ -156,7 +191,7 @@ test('the keyboard plays a move, and no key reaches the page', async () => {
   await page.keyboard.press('Enter');
   await card.locator('.promotion').waitFor();
   await page.keyboard.press('q');
-  await card.getByText(/^Solved in/).waitFor();
+  await card.getByText(/^Solved/).waitFor();
   assert.deepStrictEqual(await page.evaluate(() => window.keysSeen), []);
   assert.strictEqual(await page.locator('.box').textContent(), '');
 });
@@ -171,7 +206,7 @@ test('answer ready mid-puzzle: finish it, then it closes', async () => {
   await page.waitForTimeout(4000);
   assert.strictEqual(await cards(), 1);
   await card.locator('[data-square=a8]').click();
-  await card.getByText(/^Solved in/).waitFor();
+  await card.getByText(/^Solved/).waitFor();
   await t.says(page, 'Answer ready|Closing');
   await t.closed(page, 2500);
 });
@@ -194,8 +229,8 @@ test('Close now keeps the puzzle for the next wait, and one more puzzle is allow
   await send();
   card = await t.card(page);
   await t.click(card, 'a1', 'a8');
-  await card.getByText(/^Solved in/).waitFor();
-  await card.getByText('Next puzzle').click();
+  await card.getByText(/^Solved/).waitFor();
+  assert.strictEqual(await card.getByText('Next puzzle').count(), 0); // it comes by itself
   await card.getByText(/find the best move/).waitFor();
   await card.locator('.piece').first().waitFor();
   await card.locator('.board').click();
@@ -270,7 +305,7 @@ test('an unfinished puzzle is back at the next wait, with its time', async () =>
   assert.match(await status(card), /Where you left off/);
   assert.match(await card.locator('.time').textContent(), /^[2-9]s/);
   await t.click(card, 'h6', 'f7');
-  await card.getByText(/^Solved in/).waitFor();
+  await card.getByText(/^Solved/).waitFor();
 });
 
 test('moves, resizes and remembers', async () => {

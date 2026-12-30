@@ -1,12 +1,12 @@
 (function (BT) {
-  const { el, seconds } = BT;
+  const { el } = BT;
   const GAME = 'sudoku';
 
   function mount(root, ctx, saved) {
     let { given, grid, step = 'easy2' } = saved || {};
     let raised = saved?.raised || 0;
     let base = saved?.base; // the setting it was made for
-    let slips = 0; // numbers that clashed: they count for the difficulty only
+    let slips = 0; // numbers that clashed: they count for the difficulty, not for a streak
     let clock;
     let at = 0;
     let size = 4;
@@ -96,7 +96,7 @@
       const ms = clock.read();
       clock.pause();
       ctx.sounds.play('success');
-      play.say(`Solved in ${seconds(ms)}!`, 'good');
+      play.say(BT.solvedText({ mistakes: slips }), 'good');
       play.controls(next);
       BT.ripple(cells, size, at);
       play.solved({ how: slips > 1 ? 'helped' : 'clean', ms, step });

@@ -51,7 +51,7 @@ async function solve(card) {
     const move = data.moves[played];
     await t.click(card, move.slice(0, 2), move.slice(2, 4));
     if (move[4]) await card.locator('.promotion button').nth('qrbn'.indexOf(move[4])).click();
-    if (played === data.moves.length - 1) return card.getByText(/^Solved in/).waitFor();
+    if (played === data.moves.length - 1) return card.getByText(/^Solved/).waitFor();
     await card.getByText('Keep going').waitFor();
   }
 }
@@ -103,7 +103,7 @@ test('a mistake lowers the level once, and the puzzle comes back another day', a
   await card.getByText(/^Your ELO: \d+ −\d+$/).waitFor();
   const low = await t.stored('chessLevel');
   const failed = await t.saved('chess');
-  assert.strictEqual(failed.slipped, true);
+  assert.deepStrictEqual(failed.slips, { mistakes: 0, hints: 1 });
 
   // Closed and opened again, the same puzzle does not count twice.
   await t.shut(page);

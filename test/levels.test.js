@@ -246,10 +246,10 @@ test('parcels: drag either way, tap to take away, tap two corners', async () => 
   for (const corner of [[0.5, 0.5], [1.5, 1.5]]) { p.down(corner); p.up(); }
   assert.deepStrictEqual(drawn(), [[2, 0, 1, 3], [0, 0, 2, 2]]);
   drag([0.5, 2.5], [1.5, 2.5]);
-  assert.match(says(), /^Solved in/);
+  assert.match(says(), /^Solved/);
   p.down([0.5, 0.5]); // and then the board is at rest
   p.up();
-  assert.match(says(), /^Solved in/);
+  assert.match(says(), /^Solved/);
   activity.unmount();
 });
 

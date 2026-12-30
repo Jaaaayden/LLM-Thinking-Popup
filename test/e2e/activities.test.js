@@ -81,7 +81,7 @@ test('sudoku: solve it with keys after coming back to it', async () => {
   await page.keyboard.press('2');
   assert.strictEqual(await card.locator('.clash').count(), 3); // twice in the row, twice in the column
   await page.keyboard.press('1');
-  await card.getByText(/^Solved in/).waitFor();
+  await card.getByText(/^Solved/).waitFor();
   await card.getByText('New grid').click();
   await card.getByText('Rows, columns, blocks: 1 to 4').waitFor();
   assert.strictEqual(await t.stored('run'), undefined); // the streak is for chess
