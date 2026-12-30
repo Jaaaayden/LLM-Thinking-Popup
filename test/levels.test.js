@@ -24,7 +24,7 @@ Object.assign(globalThis, {
   }
 });
 globalThis.ResizeObserver = class { observe() {} disconnect() {} };
-const BT = require('./helpers/load')('src/shared/active-clock.js', 'src/shared/dom.js', 'src/shared/stats.js', 'src/shared/run.js', 'src/shared/ramp.js', 'src/activities/registry.js', 'src/activities/play.js',
+const BT = require('./helpers/load')('src/card/sounds.js', 'src/shared/active-clock.js', 'src/shared/dom.js', 'src/shared/stats.js', 'src/shared/run.js', 'src/shared/ramp.js', 'src/activities/registry.js', 'src/activities/play.js',
   ...['levels/random', 'levels/frame', 'meander/puzzle', 'meander/draw', 'meander/activity', 'parcels/puzzle', 'parcels/draw', 'parcels/activity']
     .map((file) => `src/activities/${file}.js`));
 Date.now = () => now;

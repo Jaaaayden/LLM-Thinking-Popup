@@ -88,7 +88,7 @@
         board = new BT.Board(space, {
           targets: (square) => (wrong ? [] : puzzle.targets(square)),
           onMove: play,
-          onIllegal: () => ctx.sounds.play('illegal')
+          onIllegal: () => ctx.sounds.play('chess/illegal')
         });
       }
       board.reset(puzzle.player);
@@ -142,7 +142,7 @@
         show(fen, [from, to]);
         board.flash(to, 'wrong');
         say('Not that one. Try again!', 'bad');
-        ctx.sounds.play('error');
+        ctx.sounds.play('chess/wrong');
         slip('mistakes');
         return;
       }
@@ -165,7 +165,7 @@
       result(ms);
       const saved = Promise.all([BT.puzzles.done(puzzle.data), slipped() || rate(true)]);
       tick();
-      ctx.sounds.play('success');
+      ctx.sounds.play('chess/solved');
       const theme = BT.choose.THEMES[puzzle.data.theme];
       say(`${BT.solvedText(slips)}${theme ? ` ${theme}.` : ''}`, 'good');
       skip.disabled = hint.disabled = true;

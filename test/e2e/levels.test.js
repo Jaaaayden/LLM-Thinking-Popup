@@ -91,6 +91,27 @@ test('meander: drag, drag back, undo, and solve with one long stroke', async () 
   assert.deepStrictEqual((await saved('meander')).drawn, medium.level.path.slice(0, 9));
 });
 
+test('meander: every cell is heard while the pointer moves, and going back too', async () => {
+  await open('meander');
+  const { level: { size, path } } = await saved('meander');
+  await card.evaluate(() => {
+    window.heard = [];
+    const { start } = BrainTease.Sounds.prototype;
+    BrainTease.Sounds.prototype.start = function (name, note) { heard.push([name, note, this.audio.state]); return start.call(this, name, note); };
+  });
+  const heard = () => card.evaluate(() => heard);
+  await page.mouse.move(...await middle(size, path[0]));
+  await page.mouse.down();
+  for (const cell of path.slice(1, 9)) await page.mouse.move(...await middle(size, cell), { steps: 4 });
+  const drawing = await heard(); // the button is still down
+  assert.strictEqual(drawing.length, 8);
+  assert.ok(drawing.every(([name, , state]) => /^meander\/(cell|number)$/.test(name) && state === 'running'), JSON.stringify(drawing));
+  assert.ok(drawing.at(-1)[1] > drawing[0][1]); // the notes climb
+  await page.mouse.move(...await middle(size, path[7]), { steps: 4 });
+  await page.mouse.up();
+  assert.strictEqual((await heard()).at(-1)[0], 'meander/back');
+});
+
 test('nothing moves by itself when the user asked for less motion', async () => {
   await open('meander');
   const { level: { size, path } } = await saved('meander');

@@ -150,13 +150,14 @@
         this.draft = rect;
         this.taken = taken || !!was;
         if (was) change(rest); else this.api.redraw();
+        sounds.play('parcels/loose');
         const why = this.why(parcels.check(level, rect), rect);
         return say(`${why[0].toUpperCase()}${why.slice(1)}. Drag on, or tap it to clear`);
       }
       const cells = level.size ** 2 - next.reduce((sum, [, , w, h]) => sum + w * h, 0);
       say(`${cells} ${cells === 1 ? 'cell' : 'cells'} left`);
-      sounds.play('moveSelf');
       change(next, taken);
+      if (!this.over) sounds.play('parcels/place');
     }
     // Does a stroke or a tap here go on with the draft? Not from another parcel.
     ofDraft(cell) {
@@ -189,6 +190,7 @@
       const there = parcels.at(level, drawn, cell);
       if (there) {
         say('Parcel taken away');
+        this.api.sounds.play('parcels/away');
         return change(parcels.remove(drawn, there));
       }
       this.corner = cell;
@@ -233,7 +235,14 @@
         this.taken = false;
       }
       drag.path.push(to);
+      const area = this.area;
       this.preview();
+      if (this.area !== area) this.api.sounds.play('parcels/grow', Math.min(12, this.area - 1));
+    }
+    // Of what is being drawn, in cells.
+    get area() {
+      const { rect } = this.plans() || {};
+      return rect ? rect[2] * rect[3] : 0;
     }
     up() {
       const { drag } = this;

@@ -132,7 +132,7 @@
     }
     if (e.key === 'Escape' && !e.repeat) send({ type: 'close' });
   });
-  root.addEventListener('pointerdown', () => ctx.touched());
+  root.addEventListener('pointerdown', () => { ctx.touched(); ctx.sounds.wake(); });
   let noticed = 0;
   addEventListener('pointermove', (e) => {
     if (e.timeStamp - noticed < 400) return;

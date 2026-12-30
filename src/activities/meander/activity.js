@@ -126,11 +126,16 @@
         const before = meander.nextNumber(level, drawn);
         this.tell(path);
         this.api.change(path, joined);
-        if (path.length > drawn.length && meander.nextNumber(level, path) !== before) this.api.sounds.play('moveSelf');
+        if (!this.over) this.sound(path, path.length < drawn.length ? 'back' : meander.nextNumber(level, path) !== before ? 'number' : 'cell');
       } else if (why && this.stroke?.bad !== cell) {
         if (this.stroke) this.stroke.bad = cell;
         this.refuse(why, cell);
       }
+    }
+    // The notes climb as the board fills up: two octaves from the first cell to the last.
+    sound(path, what) {
+      const step = Math.round(10 * path.length / this.size ** 2);
+      this.api.sounds.play(`meander/${what}`, BT.Sounds.scale(step));
     }
     tell(path) {
       const { level, say } = this.api;
@@ -151,7 +156,7 @@
       }[why];
       say(text, 'bad');
       if (why === 'far') return;
-      sounds.play('illegal');
+      sounds.play('meander/wrong');
       if (BT.calm()) return;
       // A nudge against whatever is in the way.
       const [x0, y0] = this.middle(drawn[drawn.length - 1]);

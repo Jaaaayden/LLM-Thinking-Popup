@@ -180,7 +180,7 @@
       save();
       solves++;
       BT.stats.update((s) => BT.stats.addSolve(s, ms, solves));
-      ctx.sounds.play('success');
+      ctx.sounds.play(`${game.id}/solved`);
       say(BT.solvedText({ hints }), 'good');
       play.controls(next);
       view.celebrate();

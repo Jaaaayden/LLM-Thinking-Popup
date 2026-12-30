@@ -85,8 +85,9 @@
       if (n) {
         const clash = BT.sudoku.clashes(grid).includes(at);
         if (clash) slips++;
-        ctx.sounds.play(clash ? 'illegal' : 'moveSelf');
-      }
+        if (clash) ctx.sounds.play('sudoku/wrong');
+        else if (!BT.sudoku.solved(grid)) ctx.sounds.play('sudoku/number', BT.Sounds.scale(n - 1)); // each number its own note
+      } else ctx.sounds.play('sudoku/clear');
       done = BT.sudoku.solved(grid);
       draw();
       save();
@@ -95,7 +96,7 @@
     function finish() {
       const ms = clock.read();
       clock.pause();
-      ctx.sounds.play('success');
+      ctx.sounds.play('sudoku/solved');
       play.say(BT.solvedText({ mistakes: slips }), 'good');
       play.controls(next);
       BT.ripple(cells, size, at);

@@ -83,6 +83,7 @@
 
     function reveal() {
       shown = true;
+      ctx.sounds.play('cards/flip');
       root.querySelector('.back').hidden = false;
       root.querySelector('.actions').replaceChildren(
         el('button', { onclick: () => answer(false), title: '1' }, 'Again'),
@@ -93,7 +94,7 @@
       const { key } = card;
       card = null; // a second press must not grade the next card
       schedule = await BT.decks.grade(key, good);
-      ctx.sounds.play(good ? 'moveSelf' : 'moveOpponent');
+      ctx.sounds.play(good ? 'cards/good' : 'cards/again');
       if (gone) return;
       ctx.finished();
       // With the answer ready, stop here instead of pulling the user on.
