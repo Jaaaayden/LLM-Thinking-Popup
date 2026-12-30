@@ -65,6 +65,13 @@ test('off decks are kept but not shown', async () => {
   assert.deepStrictEqual((await decks.cards()).map((c) => c.deck), ['B']);
 });
 
+test('just before midnight a card you knew waits until tomorrow, and a missed one still comes back', () => {
+  const late = new Date(2026, 11, 29, 23, 55).getTime();
+  const cards = [{ key: 'a' }];
+  assert.strictEqual(schedule.plan(cards, { a: schedule.grade(null, true, late) }, late).card, null);
+  assert.strictEqual(schedule.plan(cards, { a: schedule.grade(null, false, late) }, late).card, cards[0]);
+});
+
 test('deleting forgets the schedule, and undo brings all of it back in place', async () => {
   await storage.set({ decks: [NOTE] });
   const { id } = await decks.add({ name: 'A' }, [card('a', 'b'), card('capital', 'x')]);

@@ -4,7 +4,8 @@
 (function (BT) {
   const DAYS = [1, 3, 7, 16, 35, 90];
   const AGAIN_MS = 60 * 1000;
-  // Nothing else due: show a card that is due this soon right away.
+  // Nothing else due: show a missed card that is due this soon right away. Not one you knew: near midnight
+  // tomorrow is this soon as well.
   const AHEAD_MS = 10 * 60 * 1000;
 
   function grade(entry, good, now) {
@@ -20,7 +21,7 @@
     const seen = cards.filter((c) => schedule[c.key]).sort((a, b) => schedule[a.key].due - schedule[b.key].due);
     const due = seen.filter((c) => schedule[c.key].due <= now);
     const fresh = cards.filter((c) => !schedule[c.key]);
-    const soon = seen.find((c) => schedule[c.key].due <= now + AHEAD_MS);
+    const soon = seen.find((c) => schedule[c.key].box < 0 && schedule[c.key].due <= now + AHEAD_MS);
     return {
       card: due[0] || fresh[0] || soon || null,
       due: due.length,
