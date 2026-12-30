@@ -46,14 +46,41 @@
     return { rect: fit || rect, all };
   }
 
+  // A rectangle that does not fit and runs over parcels drawn before: only its
+  // free part, if there is one largest that fits. from: a cell it has to keep.
+  function trim(level, drawn, rect, from) {
+    const { size } = level;
+    if (check(level, rect) === 'fits' || !drawn.some((other) => overlap(other, rect))) return rect;
+    const [left, top, w, h] = rect;
+    const free = [];
+    for (let x = left; x < left + w; x++) {
+      for (let y = top; y < top + h; y++) {
+        for (let r = x; r < left + w; r++) {
+          for (let b = y; b < top + h; b++) {
+            const part = [x, y, r - x + 1, b - y + 1];
+            if (holds(part, size, from) && !drawn.some((other) => overlap(other, part))) free.push(part);
+          }
+        }
+      }
+    }
+    const area = ([, , wide, high]) => wide * high;
+    const most = Math.max(...free.map(area));
+    const fits = free.filter((part) => area(part) === most && check(level, part) === 'fits');
+    return fits.length === 1 ? fits[0] : rect;
+  }
+
+  // Is this cell in it, or right beside one of its sides?
+  function beside(size, [left, top, w, h], cell) {
+    const out = (n, from, length) => Math.max(from - n, n - from - length + 1, 0);
+    return out(cell % size, left, w) + out(Math.floor(cell / size), top, h) <= 1;
+  }
+
   // Does a stroke that begins in this cell go on with that draft? In it or right
   // beside it, unless that brings in a second clue: then it is a new parcel.
   function joins(level, draft, cell) {
     const { size } = level;
     if (holds(draft, size, cell)) return true;
-    const [left, top, w, h] = draft;
-    const out = (n, from, length) => Math.max(from - n, n - from - length + 1, 0);
-    if (out(cell % size, left, w) + out(Math.floor(cell / size), top, h) > 1) return false;
+    if (!beside(size, draft, cell)) return false;
     return check(level, stroke(level, draft, [cell]).rect) !== 'many';
   }
 
@@ -88,5 +115,5 @@
     return { drawn: kept, removed: drawn.filter((rect) => !right(rect)), next, sure };
   }
 
-  Object.assign(BT.parcels, { same, overlap, at, clueOf, between, stroke, joins, check, place, remove, solved, hint });
+  Object.assign(BT.parcels, { same, overlap, at, clueOf, between, stroke, trim, beside, joins, check, place, remove, solved, hint });
 })(globalThis.BrainTease);
