@@ -40,6 +40,8 @@ body { display: flex; flex-direction: column; overscroll-behavior: contain; }
 .caption:has(.base) { flex: none; overflow: visible; }
 /* The time, and left of it the best one if there is room: otherwise that wraps out of sight. */
 .clock { flex: 1 1 0; min-width: 52px; height: 32px; line-height: 32px; overflow: hidden; display: flex; flex-flow: row-reverse wrap; gap: 0 4px; }
+/* Chess has no best time, so its clock takes what it needs and the ELO gets the rest. */
+.play[data-game=chess] .clock { flex: none; min-width: 0; margin-left: auto; }
 .icon { width: 32px; margin-right: -8px; padding: 0; background: none; color: var(--soft); display: grid; place-items: center; flex: none; }
 .icon svg { width: 16px; height: 16px; }
 /* The icons only: a board is an svg too, and would get lines around all it draws. */

@@ -212,6 +212,14 @@ test('a grid that was put aside outlives one that is solved, and is never saved 
   assert.notDeepStrictEqual(store.given, EASY);
 });
 
+test('left before the first grid is there: no error, and nothing is saved over', async () => {
+  // Not begun, and the start was changed elsewhere, so a new grid is on its way.
+  const mounting = mount({ given: EASY, grid: [...EASY], step: 'easy', base: 'easy', slips: 0, elapsed: 0 }, { baseSudoku: 'hard' });
+  activity.unmount();
+  await mounting;
+  assert.strictEqual(store, undefined);
+});
+
 test('several quick choices: the last one counts, and nothing that was begun is lost', async () => {
   const begun = [1, ...EASY.slice(1)];
   const other = without(1, 6, 11, 12);

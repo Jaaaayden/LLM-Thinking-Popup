@@ -317,6 +317,33 @@ test('every text in the card can be read, in both themes', async () => {
   await page.close();
 });
 
+test('chess: with a streak, the ELO of the puzzle is read whole in the smallest card', async () => {
+  await t.settings({ activity: 'chess', view: 'small' });
+  await t.store({ cardPlace: { edgeX: 'right', x: 16, edgeY: 'bottom', y: 60, width: 280, height: 360 } });
+  const page = await t.openChat('https://chatgpt.com/c/elo');
+  await t.send(page);
+  const card = await t.card(page);
+  await card.locator('.board').waitFor();
+  for (const [time, whole] of [['21s', true], ['12m 34s', false]]) {
+    const seen = await card.evaluate((now) => {
+      const at = (s) => document.querySelector(s);
+      const box = (s) => at(s).getBoundingClientRect();
+      at('.chip').hidden = false;
+      at('.chip').lastChild.textContent = '5';
+      at('.caption').textContent = 'Daily puzzle · ELO: 1400';
+      at('.time').textContent = now;
+      return {
+        whole: at('.caption').scrollWidth <= at('.caption').clientWidth,
+        time: box('.time').left >= box('.caption').right && box('.time').right <= box('.icon').left + 1 && box('.time').width > 10,
+        sound: box('.icon').right <= innerWidth
+      };
+    }, time);
+    assert.deepStrictEqual([seen.time, seen.sound], [true, true], time);
+    if (whole) assert.ok(seen.whole, time);
+  }
+  await page.close();
+});
+
 test('chess: a hint is shown whole in the smallest card', async () => {
   await t.settings({ activity: 'chess', view: 'small' });
   await t.store({ cardPlace: { edgeX: 'right', x: 16, edgeY: 'bottom', y: 60, width: 280, height: 360 } });

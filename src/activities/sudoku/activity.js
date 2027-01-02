@@ -102,7 +102,7 @@
     }
     const state = () => ({ given, grid, slips, hints, elapsed: clock.read() });
     const save = () => {
-      if (!given) return;
+      if (!given || !clock) return; // left before the first grid was there
       // Never twice: the one at hand is not among those that were put aside.
       const aside = Object.fromEntries(Object.entries(kept).filter(([at]) => done || at !== step));
       const others = Object.keys(aside).length ? { kept: aside } : null;
