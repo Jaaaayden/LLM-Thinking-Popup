@@ -60,6 +60,10 @@ test('text can be read on everything it stands on, in both themes', () => {
     const check = (what, top, bottom) => { const n = contrast(top, bottom); if (!(n >= 4.5)) low.push(`${theme} ${what}: ${n.toFixed(2)}`); };
     for (const [top, bottom] of pairs) check(`${top} on ${bottom}`, at[top], at[bottom]);
     check('a button that stands out', '#ffffff', at['--accent']);
+    // A picked topic: the green in its tint.
+    const share = Number(read('popup/popup.css').match(/aria-pressed=true\] \{ background: color-mix\(in srgb, var\(--accent\) (\d+)%/)[1]) / 100;
+    const mixed = parts(at['--accent']).map((n, i) => Math.round(n * share + parts(at['--bg'])[i] * (1 - share)));
+    check('a picked topic', at['--good'], `#${mixed.map((n) => n.toString(16).padStart(2, '0')).join('')}`);
     const head = copies['src/content/card.js'][theme];
     for (const stage of ['ready', 'ask']) check(`header, ${stage}`, head[`--${stage}`], head[`--${stage}-bg`]);
     check('header, close', head['--text'], head['--close-bg']);

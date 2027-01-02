@@ -151,8 +151,8 @@ body { display: flex; flex-direction: column; overscroll-behavior: contain; }
   grid-template: repeat(8, 1fr) / repeat(8, 1fr); border-radius: 6px; overflow: hidden;
   user-select: none; touch-action: none; --light: #f0d9b5; --dark: #b58863;
 }
-.square { position: relative; background: var(--light); color: #8a5f3c; outline-offset: -3px; }
-.square.dark { background: var(--dark); color: #fff3df; }
+.square { position: relative; background: var(--light); color: #7a5230; outline-offset: -3px; }
+.square.dark { background: var(--dark); color: #fff; }
 .square.last { box-shadow: inset 0 0 0 100px #cdd26a80; }
 .square.picked { box-shadow: inset 0 0 0 100px #14551e80; }
 .square.hint { box-shadow: inset 0 0 0 4px #2f7de1; }
