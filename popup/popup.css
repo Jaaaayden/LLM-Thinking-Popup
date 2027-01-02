@@ -12,7 +12,7 @@ nav [aria-selected=true] { color: var(--text); font-weight: 600; }
 /* What belongs together lies on one sheet, a line between its rows. */
 [role=tabpanel] { display: grid; gap: var(--s3); padding-top: var(--s3); }
 section { border-radius: var(--r2); background: var(--bg); box-shadow: 0 0 0 1px var(--line); }
-section > :not([hidden]) ~ *, .inside > :not([hidden]) ~ .field, .sites label + label { border-top: 1px solid var(--line); }
+section:not(.sites) > :not([hidden]) ~ *, .inside > :not([hidden]) ~ .field, .sites label:nth-child(n+3) { border-top: 1px solid var(--line); }
 .field { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; padding: 6px var(--s3); }
 .field > :first-child:not(select, button) { min-width: 0; }
 .field > button, .field > select { flex: none; } .field > select { field-sizing: content; }
@@ -32,7 +32,9 @@ fieldset .help { padding-top: var(--s2); }
 .choices label:hover span { color: var(--text); }
 .choices :checked + span { background: var(--bg); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px #0003; }
 .choices :focus-visible + span { outline: 2px solid var(--focus); }
-.sites label { display: flex; align-items: center; justify-content: space-between; min-height: 38px; padding: 0 var(--s3); cursor: pointer; }
+.sites { display: grid; grid-template-columns: 1fr 1fr; }
+.sites label { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 0 var(--s3); cursor: pointer; }
+.sites label:nth-child(even) { border-left: 1px solid var(--line); }
 
 /* Topics: a tint when on, only its line when off. */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
