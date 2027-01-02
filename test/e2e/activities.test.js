@@ -174,6 +174,35 @@ test('sudoku: in the difficulty menu the keys stay there, and move nothing on th
   assert.deepStrictEqual([await menu.inputValue(), typeof at], ['easy', 'number']);
 });
 
+test('after a look in the difficulty menu with the mouse the next key is the puzzle\'s', async () => {
+  const card = await openSudoku('look');
+  const menu = card.getByLabel('Difficulty');
+  for (const close of ['Escape', 'Enter']) { // closed, or the same one picked
+    await menu.click();
+    await page.waitForTimeout(250);
+    await page.keyboard.press(close);
+    await page.waitForTimeout(250);
+    await page.keyboard.press('h');
+    await card.locator('.status', { hasText: /^(Only|This one is) \d/ }).waitFor({ timeout: 3000 });
+    assert.deepStrictEqual([await menu.inputValue(), await card.locator('.sudoku button').count()], ['easy', 16]);
+    await page.keyboard.press('ArrowDown');
+    assert.strictEqual(await menu.inputValue(), 'easy');
+    await card.locator('.sudoku button').nth(0).click();
+    await page.keyboard.press('Backspace');
+  }
+  // Another letter that an entry begins with, in a level game.
+  await card.getByRole('tab', { name: 'Meander' }).click();
+  await card.locator('.level-board').waitFor();
+  await menu.click();
+  await page.waitForTimeout(250);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(250);
+  await page.keyboard.press('m');
+  await page.waitForTimeout(250);
+  assert.strictEqual(await menu.inputValue(), 'easy');
+  assert.strictEqual(await t.inExtension(async () => (await chrome.storage.sync.get(['baseMeander'])).baseMeander), undefined);
+});
+
 test('sudoku: a start set in the popup is what the menu shows when the card is back', async () => {
   const card = await openSudoku('popup', { ...OLD, grid: [1, ...OLD.grid.slice(1)] });
   await t.settings({ baseSudoku: 'hard' });

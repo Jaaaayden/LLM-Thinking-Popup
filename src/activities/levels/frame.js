@@ -36,8 +36,7 @@
 
     const play = BT.play(root, ctx, game.id);
     const { space, say } = play;
-    const base = el('select', { class: 'base', 'aria-label': 'Difficulty', onchange: () => choose(base.value) },
-      ...Object.entries(BT.ramp.BASES).map(([id, name]) => el('option', { value: id }, name)));
+    const base = BT.difficultyMenu(choose);
     play.caption(base);
     const undo = el('button', { onclick: undoOne, title: 'Undo (U or Ctrl+Z)' }, 'Undo');
     const clear = el('button', { onclick: clearAll, title: 'Start this level again' }, 'Clear');
@@ -228,6 +227,7 @@
     return {
       onKey(e) {
         if (!board || e.altKey) return false;
+        if (base.byMouse) base.blur();
         const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
         if (e.ctrlKey || e.metaKey) {
           if (key !== 'z' || e.shiftKey) return false;

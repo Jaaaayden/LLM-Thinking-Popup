@@ -37,6 +37,9 @@ body { display: flex; flex-direction: column; overscroll-behavior: contain; }
 .above { display: flex; align-items: center; gap: var(--s2); height: 32px; margin-bottom: -6px; min-width: 0; color: var(--soft); }
 .caption { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.caption:has(.base) { flex: none; overflow: visible; }
+/* The time, and left of it the best one if there is room: otherwise that wraps out of sight. */
+.clock { flex: 1 1 0; min-width: 52px; height: 32px; line-height: 32px; overflow: hidden; display: flex; flex-flow: row-reverse wrap; gap: 0 4px; }
 .icon { width: 32px; margin-right: -8px; padding: 0; background: none; color: var(--soft); display: grid; place-items: center; flex: none; }
 .icon svg { width: 16px; height: 16px; }
 /* The icons only: a board is an svg too, and would get lines around all it draws. */
@@ -55,16 +58,17 @@ body { display: flex; flex-direction: column; overscroll-behavior: contain; }
 .controls > button { flex: 1; min-height: 34px; padding: 0 var(--s1); transition: transform .15s; }
 .play button:active:not(:disabled) { transform: scale(.97); }
 .run, .times, .lift, .marks { display: none; }
-.mine { white-space: nowrap; margin-right: -4px; } .mine:not(:empty)::after { content: ' ·'; }
+.mine { white-space: nowrap; } .mine:not(:empty)::after { content: ' ·'; }
 .marks { list-style: none; margin: 0; padding: 0; }
 /* The difficulty looks like a word until it is pointed at. Chrome measures a menu by its
    longest entry; this one by what it shows. */
 .base { field-sizing: content; margin-left: calc(-1 * var(--s2)); padding-left: var(--s2); background-color: transparent; font-weight: 600; color: var(--text); }
-.gap { flex: 1; } .raised:empty { display: none; }
-.raised { flex: none; color: var(--warm); font-weight: 600; }
+.raised:empty { display: none; }
+.raised { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--warm); font-weight: 600; }
 
 .status { min-height: 20px; flex: none; }
 .status.bad { font-weight: 600; }
+.status .then { display: inline-block; }
 .status b { color: var(--good); font-size: 14px; }
 .status .tick { width: 18px; height: 18px; margin-right: 6px; padding: 3px; border-radius: 50%; background: #1f7a3d; color: #fff; stroke-width: 2.6; vertical-align: -4px; }
 
@@ -77,8 +81,15 @@ body { display: flex; flex-direction: column; overscroll-behavior: contain; }
 .play:is([data-game=meander], [data-game=parcels]) .status {
   line-height: 1.38; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }
+@container root not ((min-width: 540px) and (min-aspect-ratio: 11/10)) {
+  /* A solved sudoku needs no numbers, so its line has two rows, and the button below them its place. */
+  .play[data-game=sudoku].solved .says { min-height: 36px; align-items: start; }
+  .play[data-game=sudoku].solved .status { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  /* "Solved with 1 mistake and 2 hints!" and the ELO do not fit in one row, and the ELO changed before. */
+  .play[data-game=chess].aided .says { flex-wrap: wrap; height: 20px; overflow: hidden; } .play[data-game=chess].aided .status { flex: 1 0 auto; max-width: 100%; }
+}
 /* In the narrowest card the line comes before the ELO: "move the piece on a1" is no use without the a1. */
-@container root (max-width: 300px) { .play[data-game=chess] .says { flex-wrap: wrap; height: 20px; overflow: hidden; } .play[data-game=chess] .status { flex: 1 0 auto; max-width: 100%; } }
+@container root (max-width: 300px) { .above { gap: var(--s1); } .raised .word { display: none; } .play[data-game=chess] .says { flex-wrap: wrap; height: 20px; overflow: hidden; } .play[data-game=chess] .status { flex: 1 0 auto; max-width: 100%; } }
 /* A card made very low: a little less of everything around the board. */
 @media (max-height: 380px) {
   .play { gap: 5px; --rest: 94px; } .above { margin-bottom: -5px; } .beside { gap: 5px; }
@@ -88,6 +99,7 @@ body { display: flex; flex-direction: column; overscroll-behavior: contain; }
   /* Sudoku has one row more, so its rule is left out and what a hint says stands over the time. */
   @container root not ((min-width: 540px) and (min-aspect-ratio: 11/10)) {
     .play[data-game=sudoku] { --rest: 106px; position: relative; } .play[data-game=sudoku] .beside { min-height: 69px; }
+    .play[data-game=sudoku].solved :is(.says, .status) { min-height: 32px; line-height: 16px; font-size: var(--small); } .play[data-game=sudoku].solved .status b { font-size: inherit; } .play[data-game=sudoku].solved .tick { width: 14px; height: 14px; padding: 2px; vertical-align: -2px; }
     .play[data-game=sudoku]:not(.solved) .says { position: absolute; top: 0; right: 24px; height: 32px; max-width: calc(100% - 76px); padding-left: var(--s2); background: var(--bg); font-size: var(--small); }
     .play[data-game=sudoku]:not(.solved) .says:has(.soft) { display: none; }
     .play[data-game=sudoku]:not(.solved):not(:has(.status.soft)) :is(.raised, .mine, .time) { visibility: hidden; }
@@ -101,7 +113,7 @@ body { display: flex; flex-direction: column; overscroll-behavior: contain; }
     grid-template-columns: var(--board) var(--side); column-gap: 28px; row-gap: var(--s1);
   }
   .play .board-space { margin: 0; grid-area: 2 / 1; }
-  .above { grid-area: 1 / 1; margin: 0; } .chip, .mine, .play:not([data-game=chess]) .time { display: none; }
+  .above { grid-area: 1 / 1; margin: 0; } .chip, .mine, .play:not([data-game=chess]) .time { display: none; } .play:not([data-game=chess]) .clock { min-width: 0; }
   .beside { grid-column: 2; grid-row: 2; max-height: var(--board); }
   .beside, .play[data-game] .beside { gap: var(--s4); }
   .run { display: flex; flex-direction: column; flex: none; padding: var(--s4); border-radius: var(--r3); background: var(--panel); }
@@ -139,10 +151,12 @@ body { display: flex; flex-direction: column; overscroll-behavior: contain; }
   .times .more { display: none; } .times .now { grid-column: auto; } .times dd, .times .now dd { font-size: 15px; line-height: 1.2; }
   .controls > button, .play[data-game] .controls > button { min-height: 36px; }
 }
-@container root (min-width: 540px) and (min-aspect-ratio: 11/10) and (max-height: 370px) { .play[data-game=sudoku] .next { display: none; } .play[data-game=sudoku] .status .then { position: static; clip-path: none; } }
+@container root (min-width: 540px) and (min-aspect-ratio: 11/10) and (max-height: 370px) { .play[data-game=sudoku] .next { display: none; } .play[data-game=sudoku] .status .then { position: static; width: auto; height: auto; clip-path: none; } }
+/* Too low for the times and two rows of numbers: they go above the board again. */
+@container root (min-width: 540px) and (min-aspect-ratio: 11/10) and (max-height: 310px) { .play[data-game=sudoku] .times { display: none; } .play[data-game=sudoku] :is(.time, .mine) { display: inline; } .play[data-game=sudoku] .clock { min-width: 52px; } .play[data-game=sudoku] .above { gap: var(--s1); } .play[data-game=sudoku] .raised .word { display: none; } }
 @container root (min-width: 540px) and (min-aspect-ratio: 11/10) and (max-height: 270px) {
-  .play .next, .play .lift:not(:empty), .play[data-game=sudoku] .times { display: none; } .play[data-game=sudoku] .time { display: inline; }
-  .play[data-game] .status .then { position: static; clip-path: none; }
+  .play .next, .play .lift:not(:empty) { display: none; }
+  .play[data-game] .status .then { position: static; width: auto; height: auto; clip-path: none; }
 }
 .marks li { display: grid; justify-items: center; align-content: start; gap: 2px; font-size: 11px; line-height: 1.25; white-space: nowrap; color: var(--soft); font-variant-numeric: tabular-nums; }
 .marks li svg { width: 22px; height: 22px; padding: 4px; border-radius: 7px; color: #fff; background: #2f8f50; stroke-width: 2.4; }

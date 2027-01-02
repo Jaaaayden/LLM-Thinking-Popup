@@ -23,13 +23,7 @@
     const play = BT.play(root, ctx, GAME);
     const board = el('div', { class: 'sudoku', role: 'grid' });
     play.space.append(board);
-    // Picked with the mouse, the keys go back to the grid; with the keyboard, they stay in the menu.
-    let byKey = false;
-    const level = el('select', {
-      class: 'base', 'aria-label': 'Difficulty', onpointerdown: () => { byKey = false; }, onkeydown: () => { byKey = true; },
-      onchange() { if (!byKey) level.blur(); choose(level.value); }
-    },
-      ...Object.entries(BT.ramp.BASES).map(([id, name]) => el('option', { value: id }, name)));
+    const level = BT.difficultyMenu(choose);
     play.caption(level);
     const next = el('button', { class: 'primary', onclick: () => { ctx.started(); fresh(); }, title: 'Next sudoku (Enter)' }, 'Next sudoku');
     const clear = el('button', { class: 'clear', onclick: () => put(0), title: 'Backspace' }, 'Erase');
@@ -203,7 +197,8 @@
     return {
       onKey(e) {
         if (!clock || e.ctrlKey || e.metaKey || e.altKey) return false;
-        if (e.target.closest?.('select')) return false; // the menu's own
+        // The keys are the menu's own once it was reached with the keyboard, and the grid's after the mouse.
+        if (level.byMouse) level.blur(); else if (e.target.closest?.('select')) return false;
         if (done) {
           const button = e.target.closest?.('button'); // one with a job of its own; the cells have none left
           if (e.key !== 'Enter' || (button && !board.contains(button))) return false;

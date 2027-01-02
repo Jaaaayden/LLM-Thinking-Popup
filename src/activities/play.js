@@ -35,6 +35,17 @@
     return [icon(ICON.clean, { class: 'tick' }), el('b', {}, text.slice(0, end)), el('span', { class: 'soft' }, text.slice(end))];
   }
 
+  // The difficulty menu above the board. Chrome leaves the focus in it after a look with
+  // the mouse, where the next key would pick another entry: byMouse says that is so.
+  BT.difficultyMenu = (choose) => {
+    const menu = el('select', {
+      class: 'base', 'aria-label': 'Difficulty', onpointerdown: () => { menu.byMouse = true; }, onblur: () => { menu.byMouse = false; },
+      onchange: () => choose(menu.value)
+    }, ...Object.entries(BT.ramp.BASES).map(([id, name]) => el('option', { value: id }, name)));
+    menu.byMouse = false;
+    return menu;
+  };
+
   const count = (n, one, many) => n && `${n} ${n === 1 ? one : many}`;
   // -> 'Solved!', or 'Solved with 1 mistake and 2 hints!'
   BT.solvedText = ({ mistakes = 0, hints = 0 } = {}) => {
@@ -66,7 +77,7 @@
     const tag = el('div', { class: 'tag' });
     const controls = el('div', { class: 'controls' });
     root.append(el('div', { class: 'play', 'data-game': game },
-      el('div', { class: 'above' }, chip, caption, up, el('i', { class: 'gap' }), mine, time, sound),
+      el('div', { class: 'above' }, chip, caption, up, el('span', { class: 'clock' }, time, mine), sound),
       space,
       el('div', { class: 'beside' },
         game !== 'chess' ? el('dl', { class: 'times' }, ...Object.entries(TIMES).map(([name, text]) => el('div', { class: name }, el('dt', {}, ...text), own[name])), next)
@@ -138,7 +149,7 @@
       const { harder } = ctx.settings;
       const now = BT.ramp.step(game, base, form, harder);
       const [at, to] = [step, now.step].map((name) => STEPS[game].indexOf(name));
-      up.textContent = step === base ? '' : `now ${NAMES[step]}`;
+      up.replaceChildren(...(step === base ? [] : [el('span', { class: 'word' }, 'now '), NAMES[step]])); // the word goes where there is no room
       up.title = step === base ? '' : `You start at ${NAMES[base]}. ${BT.play.RULE}`;
       const left = now.next && `${now.left} more in a row for ${NAMES[now.next]}`;
       const text = to !== at ? `Next: ${NAMES[now.step]}` : left || 'The hardest there is';
@@ -182,13 +193,14 @@
         if (root.isConnected && step === result.step) {
           drawTimes(form, true);
           const text = drawNext(form);
-          if (text && frame.classList.contains('solved')) status.append(el('span', { class: 'soft then' }, ` ${text}`));
+          if (text && frame.classList.contains('solved')) status.append(' ', el('span', { class: 'soft then' }, text));
         }
         return form;
       },
       say(text, kind = '') {
         const solved = text.startsWith('Solved');
         frame.classList.toggle('solved', solved);
+        frame.classList.toggle('aided', solved && text.includes(' with '));
         if (solved) status.replaceChildren(...solvedLine(text)); else status.textContent = text;
         status.className = `status ${kind}`;
       },

@@ -85,14 +85,14 @@ for (const [activity, grid] of [['sudoku', GRID], ['sudoku', GRID6], ['parcels']
           wrapped: shown.filter((e) => e.matches('dd') && box(e).height > parseFloat(getComputedStyle(e).fontSize) * 1.6).map((e) => e.textContent),
           past: shown.filter((e) => e.matches('dd') && box(e).left + e.scrollWidth > times.right).map((e) => e.textContent),
           over: times.width > 0 && times.bottom > controls.top + 1,
-          raised: document.querySelector('.raised').offsetWidth > 8
+          raised: ((e) => e.offsetWidth > 8 && e.scrollWidth <= e.clientWidth + 1)(document.querySelector('.raised'))
         };
       });
       assert.deepStrictEqual(seen, { out: [], wrapped: [], past: [], over: false, raised: true }, `${what}: ${JSON.stringify(seen)}`);
     };
     await look('small');
     await page.locator('#braintease-card .view').click();
-    for (const [width, height] of [[1280, 800], [800, 600], [700, 700], [620, 420], [600, 360]]) {
+    for (const [width, height] of [[1280, 800], [800, 600], [700, 700], [620, 420], [600, 360], [700, 380], [700, 400], [900, 380], [1100, 400], [1366, 380], [1366, 400], [1366, 420]]) {
       await page.setViewportSize({ width, height });
       await look(`full ${width} by ${height}`);
     }
@@ -117,6 +117,92 @@ test('chess: the buttons stay where they are when a mark, a longer line or the e
   await card.locator('.marks li:nth-child(7)').waitFor();
   await card.getByText('Next: your usual').waitFor({ state: 'hidden' });
   assert.deepStrictEqual(await hint.boundingBox(), before);
+  await page.close();
+});
+
+// Above the board of a small card: the menu, "now Medium +", the best time, the time and the sound.
+for (const [activity, step] of [['sudoku', 'medium2'], ['meander', 'medium2'], ['parcels', 'hard']]) {
+  test(`${activity}: long times never squeeze the difficulty menu, and the sound button stays inside`, async () => {
+    const setting = `base${activity[0].toUpperCase()}${activity.slice(1)}`;
+    const form = (ms) => ({ form: { [activity]: { up: 1, points: 1, helps: 0, at: Date.now(), usual: { [step]: ms }, best: { [step]: ms }, day: null, today: 2 } } });
+    await t.settings({ activity, view: 'small', [setting]: 'medium' });
+    await t.store({ ...form(754000), cardPlace: { edgeX: 'right', x: 16, edgeY: 'bottom', y: 60, width: 360, height: 520 } });
+    const page = await t.openChat(`https://chatgpt.com/c/row-${activity}`);
+    await t.send(page);
+    const card = await t.card(page);
+    await card.locator(BOARD).waitFor();
+    await card.locator('.mine', { hasText: 'best 12m 34s' }).waitFor();
+    for (const [width, height] of [[280, 360], [320, 460], [360, 520]]) {
+      await page.evaluate(([w, h]) => Object.assign(document.getElementById('braintease-card').style, { width: `${w}px`, height: `${h}px` }), [width, height]);
+      await page.waitForTimeout(100);
+      for (const [now, best] of [['12m 34s', 'best 12m 34s'], ['2m 5s', 'best 1m 35s'], ['21s', 'best 9s']]) {
+        const seen = await card.evaluate(([time, mine]) => {
+          const at = (s) => document.querySelector(s);
+          at('.time').textContent = time;
+          at('.mine').textContent = mine;
+          const box = (s) => at(s).getBoundingClientRect();
+          const [row, caption, menu, clock, sound] = ['.above', '.caption', '.base', '.clock', '.icon'].map(box);
+          const inside = (s) => { const b = box(s); return b.left >= clock.left - 1 && b.right <= clock.right + 1 && b.top < clock.bottom - 2; };
+          const part = (s) => { const b = box(s); return b.top < clock.bottom - 2 && !inside(s); };
+          return {
+            menu: menu.right <= caption.right + 1 && at('.base').scrollWidth <= at('.base').clientWidth + 1,
+            order: caption.right <= box('.raised').left && box('.raised').right <= clock.left,
+            step: at('.raised').scrollWidth <= at('.raised').clientWidth + 1, time: inside('.time'), halfBest: part('.mine'), best: inside('.mine'),
+            sound: sound.right <= innerWidth && sound.right <= row.right + 9 && sound.width >= 31
+          };
+        }, [now, best]);
+        const { best: shown, ...rest } = seen;
+        assert.deepStrictEqual(rest, { menu: true, order: true, step: true, time: true, halfBest: false, sound: true }, `${width}, ${now}`);
+        if (width === 360 && now === '21s') assert.ok(shown, 'there is room for the best time');
+      }
+    }
+    await page.close();
+  });
+}
+
+test('sudoku and chess: how it was solved is read whole in the small card, and the button under it stays', async () => {
+  const full = [1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 2, 1];
+  const given = full.map((n, i) => (i === 15 ? 0 : n));
+  await t.settings({ activity: 'sudoku', view: 'small', baseSudoku: 'medium', onReady: 'stay' });
+  await t.store({ form: {}, cardPlace: { edgeX: 'right', x: 16, edgeY: 'bottom', y: 60, width: 360, height: 520 } });
+  const cut = (card) => card.locator('.status').evaluate((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2);
+  const buttons = {};
+  for (const [name, slips, hints] of [['solved', 0, 0], ['solved-with', 1, 1]]) {
+    await t.seed(`chatgpt/${name}`, { sudoku: { given, grid: given, step: 'medium', base: 'medium', slips, hints, elapsed: 0 } });
+    const page = await t.openChat(`https://chatgpt.com/c/${name}`);
+    await t.send(page);
+    const card = await t.card(page);
+    const board = await card.locator('.board-space').boundingBox();
+    if (name === 'solved-with') await card.getByRole('button', { name: 'Hint' }).click(); else await card.getByRole('button', { name: '1', exact: true }).click();
+    await card.getByText(name === 'solved-with' ? 'Solved with 1 mistake and 2 hints! 3 more in a row for Medium +' : /^Solved!/).first().waitFor();
+    await card.locator('.then').waitFor();
+    buttons[name] = [];
+    for (const [width, height] of [[360, 520], [280, 360]]) {
+      await page.evaluate(([w, h]) => Object.assign(document.getElementById('braintease-card').style, { width: `${w}px`, height: `${h}px` }), [width, height]);
+      await page.waitForTimeout(100);
+      assert.strictEqual(await cut(card), false, `${name}, ${width}`);
+      const { y, height: high } = await card.getByRole('button', { name: 'Next sudoku' }).boundingBox();
+      const inside = await card.evaluate(() => document.querySelector('.controls').getBoundingClientRect().bottom <= innerHeight);
+      const now = await card.locator('.board-space').boundingBox();
+      buttons[name].push([y - now.y, high, inside]);
+      if (width === 360) assert.strictEqual(now.width, board.width, 'the board keeps its size');
+    }
+    await page.close();
+  }
+  assert.deepStrictEqual(buttons['solved-with'], buttons.solved);
+
+  await t.settings({ activity: 'chess' });
+  const page = await t.openChat('https://chatgpt.com/c/aided');
+  await t.send(page);
+  const card = await t.card(page);
+  await card.getByText(/find the best move/).waitFor();
+  await card.evaluate(() => { const real = window.setTimeout; window.setTimeout = (f, ms, ...rest) => (ms === 1100 ? 0 : real(f, ms, ...rest)); }); // no next one by itself
+  await t.click(card, 'a1', 'a7');
+  await page.waitForTimeout(600);
+  for (let i = 0; i < 2; i++) await card.getByRole('button', { name: 'Hint' }).click();
+  await t.click(card, 'a1', 'a8');
+  await card.getByText('Solved with 1 mistake and 2 hints!').waitFor();
+  assert.strictEqual(await cut(card), false);
   await page.close();
 });
 
