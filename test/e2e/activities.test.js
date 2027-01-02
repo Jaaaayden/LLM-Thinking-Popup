@@ -136,6 +136,9 @@ test('sudoku: skip costs nothing, and the difficulty menu is the setting and los
 
   await page.keyboard.press('h');
   const mine = await numbers();
+  // With the mouse: it is pressed, and a choice follows.
+  await card.getByLabel('Difficulty').dispatchEvent('pointerdown');
+  await card.getByLabel('Difficulty').focus();
   await card.getByLabel('Difficulty').selectOption('hard');
   await card.getByText('1 to 6, once each').waitFor();
   assert.strictEqual(await t.inExtension(async () => (await chrome.storage.sync.get(['baseSudoku'])).baseSudoku), 'hard');
@@ -149,6 +152,38 @@ test('sudoku: skip costs nothing, and the difficulty menu is the setting and los
   await again.getByLabel('Difficulty').selectOption('easy');
   await again.getByText('1 to 4, once each').waitFor();
   assert.deepStrictEqual(await again.locator('.sudoku button').allTextContents(), mine);
+});
+
+test('sudoku: in the difficulty menu the keys stay there, and move nothing on the grid', async () => {
+  const card = await openSudoku('keys');
+  const menu = card.getByLabel('Difficulty');
+  const picked = () => card.locator('.sudoku .at').evaluate((e) => [...e.parentNode.children].indexOf(e));
+  await menu.focus();
+  await page.keyboard.press('ArrowDown');
+  await card.getByText('1 to 4, once each').waitFor();
+  await page.waitForTimeout(200);
+  assert.deepStrictEqual([await menu.inputValue(), await menu.evaluate((e) => e === document.activeElement)], ['medium', true]);
+  const at = await picked();
+  await page.keyboard.press('ArrowDown');
+  await card.getByText('1 to 6, once each').waitFor();
+  assert.deepStrictEqual([await menu.inputValue(), await menu.evaluate((e) => e === document.activeElement)], ['hard', true]);
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await card.getByText('1 to 4, once each').waitFor();
+  await page.waitForTimeout(200);
+  assert.deepStrictEqual([await menu.inputValue(), typeof at], ['easy', 'number']);
+});
+
+test('sudoku: a start set in the popup is what the menu shows when the card is back', async () => {
+  const card = await openSudoku('popup', { ...OLD, grid: [1, ...OLD.grid.slice(1)] });
+  await t.settings({ baseSudoku: 'hard' });
+  await t.shut(page);
+  await page.waitForTimeout(300);
+  await t.pill(page).click();
+  const again = await t.card(page);
+  await again.locator('.raised', { hasText: 'now Easy' }).waitFor();
+  assert.deepStrictEqual([await again.getByLabel('Difficulty').inputValue(), await again.locator('.sudoku button').count()], ['hard', 16]);
+  assert.notStrictEqual(again, card);
 });
 
 test('video: plays my links in turn, even where the site forbids frames', async () => {

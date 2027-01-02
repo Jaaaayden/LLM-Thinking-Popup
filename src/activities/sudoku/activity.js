@@ -23,7 +23,12 @@
     const play = BT.play(root, ctx, GAME);
     const board = el('div', { class: 'sudoku', role: 'grid' });
     play.space.append(board);
-    const level = el('select', { class: 'base', 'aria-label': 'Difficulty', onchange: () => { level.blur(); choose(level.value); } },
+    // Picked with the mouse, the keys go back to the grid; with the keyboard, they stay in the menu.
+    let byKey = false;
+    const level = el('select', {
+      class: 'base', 'aria-label': 'Difficulty', onpointerdown: () => { byKey = false; }, onkeydown: () => { byKey = true; },
+      onchange() { if (!byKey) level.blur(); choose(level.value); }
+    },
       ...Object.entries(BT.ramp.BASES).map(([id, name]) => el('option', { value: id }, name)));
     play.caption(level);
     const next = el('button', { class: 'primary', onclick: () => { ctx.started(); fresh(); }, title: 'Next sudoku (Enter)' }, 'Next sudoku');
@@ -33,11 +38,13 @@
     const skip = el('button', { onclick: () => { ctx.started(); fresh(); }, title: 'Try another sudoku' }, 'Skip');
 
     // The next grid, as hard as the last ones say.
+    let asked = 0; // only the last of several quick presses brings a grid
     async function fresh() {
+      const mine = ++asked;
       await rated;
       const { settings } = ctx;
       const now = BT.ramp.step(GAME, settings.baseSudoku, await BT.ramp.load(GAME), settings.harder);
-      if (!gone) show(now.step);
+      if (!gone && mine === asked) show(now.step);
     }
     // The one begun before at this difficulty, or a new one.
     function show(at) {
@@ -52,12 +59,13 @@
     }
     // Another difficulty to start at, as in levels/frame.js.
     async function choose(to) {
+      const mine = ++asked;
       ctx.started();
       if (begun()) kept[step] = state();
       ctx.settings.baseSudoku = to;
       BT.settings.save({ baseSudoku: to });
       await BT.ramp.reset(GAME);
-      if (!gone) show(to);
+      if (!gone && mine === asked) show(to);
     }
     const begun = () => !done && !!grid && grid.some((n, i) => n !== given[i]);
 
@@ -96,12 +104,14 @@
     }
     function sayWrong() {
       told = true;
-      play.say(wrong.length === 1 ? `The crossed out ${grid[wrong[0]]} is wrong` : `The ${wrong.length} crossed out numbers are wrong`, 'bad');
+      play.say(wrong.length === 1 ? `The crossed out ${grid[wrong[0]]} is wrong` : `The ${wrong.length} crossed out are wrong`, 'bad');
     }
     const state = () => ({ given, grid, slips, hints, elapsed: clock.read() });
     const save = () => {
       if (!given) return;
-      const others = Object.keys(kept).length ? { kept } : null;
+      // Never twice: the one at hand is not among those that were put aside.
+      const aside = Object.fromEntries(Object.entries(kept).filter(([at]) => done || at !== step));
+      const others = Object.keys(aside).length ? { kept: aside } : null;
       ctx.save(done ? others : { ...state(), step, base, ...others });
     };
 
@@ -184,18 +194,22 @@
     const ticker = setInterval(() => { if (clock) play.time(clock.read()); }, 1000);
     // One that was not begun follows a change of the difficulty.
     const untouched = base && base !== ctx.settings.baseSudoku && grid.every((n, i) => n === given[i]);
-    if (grid && !untouched) begin(saved); else fresh();
+    if (grid && !untouched) {
+      base = ctx.settings.baseSudoku; // what the menu shows; "now Easy" says what this one is
+      delete kept[step];
+      begin(saved);
+    } else fresh();
 
     return {
       onKey(e) {
         if (!clock || e.ctrlKey || e.metaKey || e.altKey) return false;
+        if (e.target.closest?.('select')) return false; // the menu's own
         if (done) {
           const button = e.target.closest?.('button'); // one with a job of its own; the cells have none left
           if (e.key !== 'Enter' || (button && !board.contains(button))) return false;
           next.click();
           return true;
         }
-        if (e.target.closest?.('select')) return false; // the menu's own
         touch();
         if (e.key.toLowerCase() === 'h') { showHint(); return true; }
         const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -size, ArrowDown: size }[e.key];

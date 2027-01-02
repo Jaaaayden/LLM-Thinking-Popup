@@ -28,6 +28,7 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(setIm
 let store;
 let calls;
 let activity;
+const ctx = {};
 beforeEach(() => { local = {}; synced = {}; calls = []; store = undefined; });
 afterEach(() => { activity?.unmount(); activity = null; }); // its clock would keep the test running
 
@@ -35,10 +36,10 @@ async function mount(saved, settings = {}) {
   activity?.unmount();
   const before = saved && JSON.parse(JSON.stringify(saved));
   root.replaceChildren();
-  const ctx = {
+  Object.assign(ctx, {
     settings: { baseSudoku: 'easy', harder: true, ...settings }, sounds: { play() {} }, paused: false,
     save: (s) => { store = JSON.parse(JSON.stringify(s)); }, started: () => calls.push('started'), finished: () => calls.push('finished')
-  };
+  });
   activity = BT.activities.find((a) => a.id === 'sudoku').mount(root, ctx, before);
   await settle();
 }
@@ -108,7 +109,7 @@ test('wrong numbers are crossed out; the same ones again are no second hint', as
   const at = (i) => cells()[i].click();
   at(0); press('3'); at(5); press('2'); at(10);
   press('H');
-  assert.strictEqual(says(), 'The 2 crossed out numbers are wrong');
+  assert.strictEqual(says(), 'The 2 crossed out are wrong');
   assert.deepStrictEqual(cells().flatMap((c, i) => (c.classList.contains('wrong') ? [i] : [])), [0, 5]);
   press('h');
   assert.strictEqual(store.hints, 1);
@@ -173,4 +174,110 @@ test('grids saved by 1.8.1 and before load, with and without what later versions
     await settle();
     assert.match(says(), saved.slips ? /^Solved with 1 mistake and 1 hint!/ : /^Solved with 1 hint!/);
   }
+});
+
+const menu = () => root.querySelector('select.base');
+const choose = async (to) => { menu().value = to; menu().onchange(); await settle(); };
+const EASY = without(0, 5, 10, 15);
+
+test('the menu names the start that was set elsewhere, and the line beside it what this grid is', async () => {
+  await mount({ given: EASY, grid: [1, ...EASY.slice(1)], step: 'easy', base: 'easy', slips: 0, elapsed: 0 }, { baseSudoku: 'hard' });
+  assert.deepStrictEqual([menu().value, root.querySelector('.raised').textContent, store], ['hard', 'now Easy', undefined]);
+  button('Hint').click();
+  assert.deepStrictEqual([store.base, store.step], ['hard', 'easy']);
+});
+
+test('a grid that was put aside outlives one that is solved, and is never saved twice', async () => {
+  const begun = [1, ...EASY.slice(1)];
+  await mount({ given: EASY, grid: begun, step: 'easy', base: 'easy', slips: 1, hints: 0, elapsed: 7000 });
+  menu().value = 'medium';
+  menu().onchange(); // and closed before the new one is there
+  activity.unmount();
+  assert.deepStrictEqual([store.grid, store.kept], [begun, undefined]);
+  await settle();
+
+  await mount({ given: EASY, grid: begun, step: 'easy', base: 'easy', slips: 1, hints: 0, elapsed: 7000 });
+  await choose('medium');
+  for (let i = 0; i < 16 && store.grid; i++) press('h'); // solves it
+  assert.deepStrictEqual(Object.keys(store), ['kept']);
+  assert.deepStrictEqual(store.kept.easy.grid, begun);
+  await mount(store, { baseSudoku: 'medium' });
+  await choose('easy');
+  assert.deepStrictEqual([store.grid, store.kept], [begun, undefined]);
+
+  // Saved twice, as an early build did: the copy does not come back after a skip.
+  await mount({ given: EASY, grid: begun, step: 'easy', base: 'easy', elapsed: 0, kept: { easy: { given: EASY, grid: begun, elapsed: 0 } } });
+  button('Skip').click();
+  await settle();
+  assert.notDeepStrictEqual(store.given, EASY);
+});
+
+test('several quick choices: the last one counts, and nothing that was begun is lost', async () => {
+  const begun = [1, ...EASY.slice(1)];
+  const other = without(1, 6, 11, 12);
+  const half = other.map((n, i) => (i === 1 ? 2 : n));
+  await mount({ given: EASY, grid: begun, step: 'easy', base: 'easy', elapsed: 0, kept: { medium: { given: other, grid: half, slips: 0, hints: 0, elapsed: 3000 } } });
+  for (const to of ['medium', 'hard']) { menu().value = to; menu().onchange(); }
+  await settle();
+  assert.deepStrictEqual([store.step, store.kept.easy.grid, store.kept.medium.grid], ['hard', begun, half]);
+});
+
+test('the solved look goes with the solved grid, and Enter brings the next, also from a cell', async () => {
+  const given = without(15);
+  const frame = () => root.querySelector('.play').classList.contains('solved');
+  for (const from of [() => root, () => cells()[3]]) {
+    await mount({ given, grid: given, step: 'easy', base: 'easy', slips: 0, elapsed: 0 });
+    press('1');
+    await settle();
+    assert.ok(frame());
+    assert.strictEqual(activity.onKey({ key: 'Enter', target: button('Next sudoku') }), false); // its own click does it
+    assert.strictEqual(activity.onKey({ key: 'Enter', target: from() }), true);
+    await settle();
+    assert.ok(!frame());
+    assert.ok(store.given.includes(0) && button('Skip'));
+  }
+});
+
+test('pressed at once, the next one already counts the one just solved', async () => {
+  const given = without(15);
+  local.form = { sudoku: { up: 0, points: 2, helps: 0, at: Date.now(), usual: {}, best: {}, day: null, today: 0 } };
+  await mount({ given, grid: given, step: 'easy', base: 'easy', elapsed: 0 });
+  press('1', 'Enter');
+  await settle();
+  await settle();
+  assert.strictEqual(store.step, 'easy2');
+});
+
+test('"only" is said when no other number would fit there', async () => {
+  const given = without(0, 1, 4, 5, 10, 15); // 1 and 2 over 3 and 4 in the first block
+  const two = given.map((n, i) => (i === 2 || i === 3 ? 0 : n));
+  const fits = [1, 2, 3, 4].filter((n) => !sudoku.clashes([n, ...two.slice(1)]).includes(0));
+  assert.ok(fits.length > 1, String(fits));
+  const now = sudoku.hint(two, two, 0);
+  assert.deepStrictEqual([now.at, now.only], [0, false]);
+  await mount({ given: two, grid: two, step: 'easy', base: 'easy', elapsed: 0 });
+  press('h');
+  assert.strictEqual(says(), `This one is ${now.n}`);
+});
+
+test('the clock stands still while the AI asks something, also for a grid that comes then', async () => {
+  const real = Date.now;
+  let now = real();
+  Date.now = () => now;
+  try {
+    await mount({ given: EASY, grid: EASY, step: 'easy', base: 'easy', elapsed: 5000 });
+    const shown = () => { cells()[0].click(); return root.querySelector('.time').textContent; };
+    now += 3000;
+    assert.strictEqual(shown(), '8s');
+    ctx.paused = true;
+    activity.onPause();
+    now += 60000;
+    button('Skip').click(); // begun just before the question came
+    await settle();
+    now += 60000;
+    ctx.paused = false;
+    activity.onResume();
+    now += 2000;
+    assert.strictEqual(shown(), '2s');
+  } finally { Date.now = real; }
 });
