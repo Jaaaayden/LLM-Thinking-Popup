@@ -218,7 +218,9 @@ test('several quick choices: the last one counts, and nothing that was begun is 
   const half = other.map((n, i) => (i === 1 ? 2 : n));
   await mount({ given: EASY, grid: begun, step: 'easy', base: 'easy', elapsed: 0, kept: { medium: { given: other, grid: half, slips: 0, hints: 0, elapsed: 3000 } } });
   for (const to of ['medium', 'hard']) { menu().value = to; menu().onchange(); }
+  ctx.settings.baseSudoku = 'medium'; // storage tells of the first one only now: card.js takes that over
   await settle();
+  assert.deepStrictEqual([menu().value, store.base], ['hard', 'hard']);
   assert.deepStrictEqual([store.step, store.kept.easy.grid, store.kept.medium.grid], ['hard', begun, half]);
 });
 

@@ -47,9 +47,9 @@
       if (!gone && mine === asked) show(now.step);
     }
     // The one begun before at this difficulty, or a new one.
-    function show(at) {
+    function show(at, from = ctx.settings.baseSudoku) {
       step = at;
-      base = ctx.settings.baseSudoku;
+      base = from;
       const before = kept[step];
       delete kept[step];
       given = before?.given || BT.sudoku.make(step);
@@ -65,7 +65,7 @@
       ctx.settings.baseSudoku = to;
       BT.settings.save({ baseSudoku: to });
       await BT.ramp.reset(GAME);
-      if (!gone && mine === asked) show(to);
+      if (!gone && mine === asked) show(to, to); // the settings may just have been read back from before this choice
     }
     const begun = () => !done && !!grid && grid.some((n, i) => n !== given[i]);
 
@@ -76,7 +76,7 @@
       slips = before?.slips || 0;
       hints = before?.hints || 0;
       wrong = [];
-      level.value = ctx.settings.baseSudoku;
+      level.value = base;
       size = BT.sudoku.sizeOf(given);
       at = grid.indexOf(0);
       const [wide, high] = BT.sudoku.blockOf(size);
