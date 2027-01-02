@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { start } = require('./browser');
+const contrast = require('./contrast');
 
 const ANKI = path.join(__dirname, '..', 'fixtures', 'anki');
 const ANSWER = `<h2>Cell energy</h2><p>The two <strong>main</strong> molecules:</p>
@@ -75,6 +76,23 @@ test('the cards page in narrow windows: nothing sticks out, and why a card is le
     });
     assert.deepStrictEqual(seen, { out: [], below: width <= 860, straight: true }, `${width}`);
   }
+});
+
+test('the Import button is whole at every width, with pasted notes and a deck to add to; and all can be read', async () => {
+  await t.inExtension(() => BrainTease.decks.add({ name: 'A deck with quite a long name', source: 'separated' }, [{ front: 'a', back: 'b' }]));
+  await openCards('#import');
+  await cards.fill('#paste', '## Topic one\n**term**: meaning\nCapital of Peru :: Lima');
+  await cards.locator('#result').waitFor();
+  for (const width of [1280, 1000, 861, 860, 700, 420]) {
+    await cards.setViewportSize({ width, height: 800 });
+    const out = await cards.evaluate(() => [...document.querySelectorAll('.save, .save > *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.id || e.className));
+    assert.deepStrictEqual(out, [], `${width}`);
+  }
+  const read = async () => { const { count, low } = await contrast(cards); assert.ok(count > 8); assert.deepStrictEqual(low, []); };
+  await read();
+  await cards.locator('#list button').first().click();
+  await cards.locator('#rows .card').first().waitFor();
+  await read();
 });
 
 test('quizlet: paste, preview, edit, untick, import, review', async () => {
