@@ -91,7 +91,7 @@
         if (!pool.ahead[step]) {
           close();
           play.controls();
-          say('Making a level...');
+          say('Making a level...', 'soft');
           await make(step);
           if (gone || store.step !== step || store.boards[step]) return;
         }
@@ -106,7 +106,7 @@
       clock = new BT.ActiveClock({ elapsed: board.elapsed });
       view = new game.View(space, { level: board.level, get drawn() { return board.drawn; }, change, redraw() { draw(); save(); }, say, sounds: ctx.sounds, kept: board.kept });
       play.controls(undo, clear, hint, skip);
-      say(game.begun(board.level, board.drawn) ? 'Where you left off' : game.help(board.level));
+      say(...(game.begun(board.level, board.drawn) ? ['Where you left off'] : [game.help(board.level), 'soft']));
       draw();
       onHide();
       save();
@@ -149,7 +149,7 @@
     function clearAll() {
       if (done || !board) return;
       view.cancel();
-      say(game.help(board.level));
+      say(game.help(board.level), 'soft');
       if (!game.begun(board.level, board.drawn)) {
         draw();
         return save();

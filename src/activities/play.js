@@ -4,7 +4,7 @@
 //   const play = BT.play(root, ctx, game)
 //   play.space           put the board here
 //   play.caption(...)    the text above the board; play.time(ms)
-//   play.say(text, kind) the line that also says "Solved": '', 'good' or 'bad'
+//   play.say(text, kind) the line that also says "Solved": '', 'good', 'bad', or 'soft' for how to play
 //   play.controls(...)   the buttons; play.tag(node) goes next to the text
 //   play.result({ how, ... })         chess only, see run.js. Returns the run
 //   play.level(step, base)            the others: whose times to show, and how far it is to the next step
@@ -27,6 +27,12 @@
       svg.append(node);
     }
     return svg;
+  }
+
+  // What was solved stands out; what comes after it is quieter.
+  function solvedLine(text) {
+    const end = text.indexOf('!') + 1;
+    return [icon(ICON.clean, { class: 'tick' }), el('b', {}, text.slice(0, end)), el('span', { class: 'soft' }, text.slice(end))];
   }
 
   const count = (n, one, many) => n && `${n} ${n === 1 ? one : many}`;
@@ -66,9 +72,11 @@
         game !== 'chess' ? el('dl', { class: 'times' }, ...Object.entries(TIMES).map(([name, text]) => el('div', { class: name }, el('dt', {}, ...text), own[name])), next)
           : el('div', { class: 'run' },
           el('div', { class: 'streak' }, icon(FLAME, { class: 'flame' }), total, el('span', { class: 'words' }, el('span', {}, 'in a row today'), best)),
-          el('div', { class: 'bar' }, bar), goal, lift, marks),
+          el('div', { class: 'bar' }, bar), goal),
         el('div', { class: 'says' }, status, tag),
-        controls)));
+        controls,
+        ...(game === 'chess' ? [lift, marks] : []))));
+    const frame = root.firstChild;
 
     function toggleSound() {
       ctx.settings.sound = ctx.sounds.enabled = !ctx.sounds.enabled;
@@ -97,12 +105,12 @@
     let drawn = null;
     function draw(run, { fresh = false, key, milestone = 0 } = {}) {
       drawn = run;
-      const [from, to] = BT.run.around(run.streak);
+      const [, to] = BT.run.around(run.streak);
       total.textContent = run.streak;
       best.textContent = run.best > run.streak ? `best ${run.best}` : run.streak > 1 ? 'your best' : '';
-      goal.textContent = `${to - run.streak} more to ${to}`;
-      bar.style.width = `${((run.streak - from) / (to - from)) * 100}%`;
-      root.firstChild.classList.toggle('hot', run.streak >= 3);
+      goal.textContent = run.streak ? `Goal: ${to} in a row` : `${to} in a row lights the flame`;
+      bar.style.width = `${(run.streak / to) * 100}%`;
+      frame.classList.toggle('hot', run.streak >= 3);
       chip.hidden = !run.streak;
       chip.replaceChildren(icon(FLAME, { class: 'flame' }), String(run.streak));
       chip.title = `${run.streak} in a row today${run.best > run.streak ? `, best ${run.best}` : ''}`;
@@ -174,12 +182,14 @@
         if (root.isConnected && step === result.step) {
           drawTimes(form, true);
           const text = drawNext(form);
-          if (text && status.textContent.startsWith('Solved')) status.textContent += ` ${text}`;
+          if (text && frame.classList.contains('solved')) status.lastChild.textContent += ` ${text}`;
         }
         return form;
       },
       say(text, kind = '') {
-        status.textContent = text;
+        const solved = text.startsWith('Solved');
+        frame.classList.toggle('solved', solved);
+        if (solved) status.replaceChildren(...solvedLine(text)); else status.textContent = text;
         status.className = `status ${kind}`;
       },
       tag: (...parts) => tag.replaceChildren(...parts),

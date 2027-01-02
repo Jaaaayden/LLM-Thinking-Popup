@@ -195,7 +195,7 @@
   BT.levelGame({
     id: 'meander',
     label: 'Meander',
-    help: (level) => `Draw one path from 1 to ${level.stones.length} that fills every cell${level.walls.length ? ' and crosses no fence' : ''}`,
+    help: (level) => `Draw one path from 1 to ${level.stones.length} through every cell${level.walls.length ? ', around the fences' : ''}`,
     start: (level) => [level.stones[0]],
     begun: (_level, path) => path.length > 1,
     solved: meander.solved,
