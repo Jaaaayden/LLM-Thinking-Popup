@@ -57,6 +57,26 @@ async function review(card, front, back) {
   await page.keyboard.press('2');
 }
 
+test('the cards page in narrow windows: nothing sticks out, and why a card is left out stands below it', async () => {
+  await openCards();
+  await cards.fill('#paste', 'photosynthesis\thow plants turn light into sugar\nmitosis\tone cell divides into two alike\nmitosis\tone cell divides into two alike');
+  await cards.locator('#drafts .card').nth(2).waitFor();
+  for (const width of [1280, 860, 700, 520]) {
+    await cards.setViewportSize({ width, height: 800 });
+    const seen = await cards.evaluate(() => {
+      const box = (e) => e.getBoundingClientRect();
+      const row = document.querySelectorAll('#drafts .card')[2];
+      const [answer, why, head] = [row.querySelectorAll('textarea')[1], row.querySelector('.why'), document.querySelectorAll('.head b')[1]].map(box);
+      return {
+        out: [...document.querySelectorAll('aside > *, main:not([hidden]) *')].filter((e) => box(e).width && box(e).right > innerWidth + 1).map((e) => e.id || e.className || e.tagName),
+        below: why.top >= answer.bottom - 1,
+        straight: Math.abs(answer.left - head.left) < 9
+      };
+    });
+    assert.deepStrictEqual(seen, { out: [], below: width <= 860, straight: true }, `${width}`);
+  }
+});
+
 test('quizlet: paste, preview, edit, untick, import, review', async () => {
   await openCards();
   await paste('mitosis\tcell division\nin two steps\nosmosis\twater moving\ngato\tcat');
