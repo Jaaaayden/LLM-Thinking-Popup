@@ -30,14 +30,20 @@
     return out;
   }
 
-  // Solutions of a grid, up to a limit. The cell with the fewest choices first.
-  function count(grid, limit = 2) {
+  // The empty cell with the fewest choices: { i, can }, or null when it is full.
+  function tightest(grid) {
     let best = null;
     grid.forEach((n, i) => {
       if (n || best?.can.length === 0) return;
       const can = choices(grid, i);
       if (!best || can.length < best.can.length) best = { i, can };
     });
+    return best;
+  }
+
+  // Solutions of a grid, up to a limit.
+  function count(grid, limit = 2) {
+    const best = tightest(grid);
     if (!best) return 1;
     let found = 0;
     for (const n of best.can) {
@@ -47,6 +53,30 @@
       if (found >= limit) break;
     }
     return found;
+  }
+
+  // The grid filled in, or null when it cannot be: clashes count as well.
+  function solve(grid) {
+    if (clashes(grid).length) return null;
+    const best = tightest(grid);
+    if (!best) return grid;
+    for (const n of best.can) {
+      const full = solve(grid.map((old, i) => (i === best.i ? n : old)));
+      if (full) return full;
+    }
+    return null;
+  }
+
+  // What helps next: { wrong: [cells] } while there are wrong numbers, otherwise
+  // { at, n, only }: the number of one empty cell, `at` if that is one. only: no other number fits there.
+  function hint(given, grid, at = -1) {
+    const full = solve(grid);
+    if (!full) {
+      const right = solve(given);
+      return right && { wrong: [...grid.keys()].filter((i) => grid[i] && grid[i] !== right[i]) };
+    }
+    const cell = grid[at] === 0 ? at : tightest(grid)?.i;
+    return cell === undefined ? null : { at: cell, n: full[cell], only: choices(grid, cell).length === 1 };
   }
 
   function shuffle(list, random) {
@@ -84,5 +114,5 @@
   const clashes = (grid) => [...grid.keys()].filter((i) => grid[i] && !fits(grid, i, grid[i]));
   const solved = (grid) => grid.every(Boolean) && !clashes(grid).length;
 
-  BT.sudoku = { LEVELS, sizeOf, blockOf, generate, make, count, clashes, solved };
+  BT.sudoku = { LEVELS, sizeOf, blockOf, generate, make, count, clashes, solved, solve, hint };
 })(globalThis.BrainTease = globalThis.BrainTease || {});

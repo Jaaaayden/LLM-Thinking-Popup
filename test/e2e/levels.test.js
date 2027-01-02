@@ -252,7 +252,8 @@ test('parcels: solved with the keyboard and one hint', async () => {
     await go(to);
     await press('Enter');
   }
-  await card.getByText(/^Solved with 1 hint!$/).waitFor();
+  // The line grows a moment later by how far the next step is, so wait for all of it.
+  await card.getByText('Solved with 1 hint! 3 more in a row for Medium', { exact: true }).waitFor();
 });
 
 test('each difficulty keeps its own board, and the next level is there at once', async () => {

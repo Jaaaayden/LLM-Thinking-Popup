@@ -47,6 +47,9 @@
         el('button', { class: 'link', onclick: (e) => { e.currentTarget.blur(); openNotes(); } }, 'Decks'));
     }
 
+    // How large the letters are, by how much there is to read: see .front in card.css.
+    const length = (text) => (text.length <= 60 ? 'short' : text.length <= 200 ? 'medium' : 'long');
+
     function drawCounts(plan = BT.schedule.plan(cards, schedule, Date.now())) {
       const at = root.querySelector('.counts');
       if (at) at.textContent = `${plan.due.toLocaleString()} due · ${plan.fresh.toLocaleString()} new`;
@@ -67,16 +70,16 @@
       if (!card) {
         const when = new Date(plan.nextDue).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
         return root.replaceChildren(el('div', { class: 'empty' },
-          el('p', { class: 'status good' }, 'All done for now.'), el('p', {}, `The next card is due on ${when}.`),
+          el('p', { class: 'done' }, 'All done for now.'), el('p', {}, `The next card is due on ${when}.`),
           el('button', { onclick: () => openNotes('#import') }, 'Import cards')), links());
       }
-      const back = el('div', { class: 'back', hidden: true }, ...rich(card.back));
+      const back = el('div', { class: `back ${length(card.back)}`, hidden: true }, ...rich(card.back));
       const actions = el('div', { class: 'row actions' },
         el('button', { class: 'primary', onclick: reveal, title: 'Space' }, 'Show answer'));
       root.replaceChildren(
-        el('div', { class: 'row spread soft' }, el('span', { class: 'topic' }, card.topic || card.deck || 'Cards'),
+        el('div', { class: 'row spread soft about' }, el('span', { class: 'topic' }, card.topic || card.deck || 'Cards'),
           el('span', { class: 'counts', style: 'white-space:nowrap' })),
-        el('div', { class: 'flashcard' }, el('div', { class: 'front' }, ...rich(card.front)), back),
+        el('div', { class: 'flashcard' }, el('div', { class: `front ${length(card.front)}` }, ...rich(card.front)), back),
         actions, links());
       drawCounts(plan);
     }
@@ -84,7 +87,11 @@
     function reveal() {
       shown = true;
       ctx.sounds.play('cards/flip');
-      root.querySelector('.back').hidden = false;
+      const back = root.querySelector('.back');
+      back.hidden = false;
+      // Under a long question the answer may begin out of sight.
+      const [box, { top, bottom }] = [back.parentNode.getBoundingClientRect(), back.getBoundingClientRect()];
+      back.parentNode.scrollTop += Math.max(0, Math.min(top - box.top, bottom - box.bottom + 12));
       root.querySelector('.actions').replaceChildren(
         el('button', { onclick: () => answer(false), title: '1' }, 'Again'),
         el('button', { class: 'primary', onclick: () => answer(true), title: '2 or Space' }, 'Got it'));
@@ -103,7 +110,7 @@
 
     function rest() {
       resting = true;
-      root.replaceChildren(el('div', { class: 'empty' }, el('p', { class: 'status good' }, 'Card done.'),
+      root.replaceChildren(el('div', { class: 'empty' }, el('p', { class: 'done' }, 'Card done.'),
         el('button', { class: 'primary', onclick: () => { ctx.started(); next(); } }, 'Next card')), links());
     }
 

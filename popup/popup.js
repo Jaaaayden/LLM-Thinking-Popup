@@ -81,14 +81,14 @@
     }
   }
 
-  $('sites').append(...BT.adapters.map(({ id, name }) => el('label', {}, el('input', {
-    type: 'checkbox',
+  $('sites').append(...BT.adapters.map(({ id, name }) => el('label', {}, name, el('input', {
+    type: 'checkbox', class: 'switch', role: 'switch',
     checked: !settings.sitesOff.includes(id),
     onchange: (e) => set('sitesOff', e.target.checked ? settings.sitesOff.filter((s) => s !== id) : [...settings.sitesOff, id])
-  }), name)));
+  }))));
 
   const cards = (await BT.decks.cards()).length;
-  $('cardCount').textContent = cards === 1 ? '1 card' : cards ? `${cards} cards` : 'For example “Capital of Peru :: Lima”';
+  $('cardCount').textContent = cards === 1 ? '1 card' : cards ? `${cards} cards` : 'e.g. from Quizlet or Anki';
   state('cards', cards ? $('cardCount').textContent : 'None yet');
   $('notes').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('src/notes/notes.html') });
 
@@ -99,7 +99,7 @@
   };
   function drawVideos() {
     const { links, bad } = BT.videos.parseLinks($('videos').value);
-    $('videoNote').className = bad.length ? 'bad' : 'soft';
+    $('videoNote').className = bad.length ? 'help bad' : 'help';
     $('videoNote').textContent = bad.length ? `Not a public YouTube link: ${bad[0].slice(0, 60)}`
       : links.length ? `${links.length} ${links.length === 1 ? 'link' : 'links'}` : 'Your own links, played as “My links”.';
   }

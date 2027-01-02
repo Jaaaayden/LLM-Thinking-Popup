@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { start } = require('./browser');
+const contrast = require('./contrast');
 
 const ANKI = path.join(__dirname, '..', 'fixtures', 'anki');
 const ANSWER = `<h2>Cell energy</h2><p>The two <strong>main</strong> molecules:</p>
@@ -56,6 +57,43 @@ async function review(card, front, back) {
   await card.locator('.back', { hasText: back }).waitFor();
   await page.keyboard.press('2');
 }
+
+test('the cards page in narrow windows: nothing sticks out, and why a card is left out stands below it', async () => {
+  await openCards();
+  await cards.fill('#paste', 'photosynthesis\thow plants turn light into sugar\nmitosis\tone cell divides into two alike\nmitosis\tone cell divides into two alike');
+  await cards.locator('#drafts .card').nth(2).waitFor();
+  for (const width of [1280, 860, 700, 520]) {
+    await cards.setViewportSize({ width, height: 800 });
+    const seen = await cards.evaluate(() => {
+      const box = (e) => e.getBoundingClientRect();
+      const row = document.querySelectorAll('#drafts .card')[2];
+      const [answer, why, head] = [row.querySelectorAll('textarea')[1], row.querySelector('.why'), document.querySelectorAll('.head b')[1]].map(box);
+      return {
+        out: [...document.querySelectorAll('aside > *, main:not([hidden]) *')].filter((e) => box(e).width && box(e).right > innerWidth + 1).map((e) => e.id || e.className || e.tagName),
+        below: why.top >= answer.bottom - 1,
+        straight: Math.abs(answer.left - head.left) < 9
+      };
+    });
+    assert.deepStrictEqual(seen, { out: [], below: width <= 860, straight: true }, `${width}`);
+  }
+});
+
+test('the Import button is whole at every width, with pasted notes and a deck to add to; and all can be read', async () => {
+  await t.inExtension(() => BrainTease.decks.add({ name: 'A deck with quite a long name', source: 'separated' }, [{ front: 'a', back: 'b' }]));
+  await openCards('#import');
+  await cards.fill('#paste', '## Topic one\n**term**: meaning\nCapital of Peru :: Lima');
+  await cards.locator('#result').waitFor();
+  for (const width of [1280, 1000, 861, 860, 700, 420]) {
+    await cards.setViewportSize({ width, height: 800 });
+    const out = await cards.evaluate(() => [...document.querySelectorAll('.save, .save > *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.id || e.className));
+    assert.deepStrictEqual(out, [], `${width}`);
+  }
+  const read = async () => { const { count, low } = await contrast(cards); assert.ok(count > 8); assert.deepStrictEqual(low, []); };
+  await read();
+  await cards.locator('#list button').first().click();
+  await cards.locator('#rows .card').first().waitFor();
+  await read();
+});
 
 test('quizlet: paste, preview, edit, untick, import, review', async () => {
   await openCards();

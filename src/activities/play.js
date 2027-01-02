@@ -4,7 +4,7 @@
 //   const play = BT.play(root, ctx, game)
 //   play.space           put the board here
 //   play.caption(...)    the text above the board; play.time(ms)
-//   play.say(text, kind) the line that also says "Solved": '', 'good' or 'bad'
+//   play.say(text, kind) the line that also says "Solved": '', 'good', 'bad', or 'soft' for how to play
 //   play.controls(...)   the buttons; play.tag(node) goes next to the text
 //   play.result({ how, ... })         chess only, see run.js. Returns the run
 //   play.level(step, base)            the others: whose times to show, and how far it is to the next step
@@ -28,6 +28,23 @@
     }
     return svg;
   }
+
+  // What was solved stands out; what comes after it is quieter.
+  function solvedLine(text) {
+    const end = text.indexOf('!') + 1;
+    return [icon(ICON.clean, { class: 'tick' }), el('b', {}, text.slice(0, end)), el('span', { class: 'soft' }, text.slice(end))];
+  }
+
+  // The difficulty menu above the board. Chrome leaves the focus in it after a look with
+  // the mouse, where the next key would pick another entry: byMouse says that is so.
+  BT.difficultyMenu = (choose) => {
+    const menu = el('select', {
+      class: 'base', 'aria-label': 'Difficulty', onpointerdown: () => { menu.byMouse = true; }, onblur: () => { menu.byMouse = false; },
+      onchange: () => choose(menu.value)
+    }, ...Object.entries(BT.ramp.BASES).map(([id, name]) => el('option', { value: id }, name)));
+    menu.byMouse = false;
+    return menu;
+  };
 
   const count = (n, one, many) => n && `${n} ${n === 1 ? one : many}`;
   // -> 'Solved!', or 'Solved with 1 mistake and 2 hints!'
@@ -60,15 +77,17 @@
     const tag = el('div', { class: 'tag' });
     const controls = el('div', { class: 'controls' });
     root.append(el('div', { class: 'play', 'data-game': game },
-      el('div', { class: 'above' }, chip, caption, up, el('i', { class: 'gap' }), mine, time, sound),
+      el('div', { class: 'above' }, chip, caption, up, el('span', { class: 'clock' }, time, mine), sound),
       space,
       el('div', { class: 'beside' },
         game !== 'chess' ? el('dl', { class: 'times' }, ...Object.entries(TIMES).map(([name, text]) => el('div', { class: name }, el('dt', {}, ...text), own[name])), next)
           : el('div', { class: 'run' },
           el('div', { class: 'streak' }, icon(FLAME, { class: 'flame' }), total, el('span', { class: 'words' }, el('span', {}, 'in a row today'), best)),
-          el('div', { class: 'bar' }, bar), goal, lift, marks),
+          el('div', { class: 'bar' }, bar), goal),
         el('div', { class: 'says' }, status, tag),
-        controls)));
+        controls,
+        ...(game === 'chess' ? [lift, marks] : []))));
+    const frame = root.firstChild;
 
     function toggleSound() {
       ctx.settings.sound = ctx.sounds.enabled = !ctx.sounds.enabled;
@@ -97,12 +116,12 @@
     let drawn = null;
     function draw(run, { fresh = false, key, milestone = 0 } = {}) {
       drawn = run;
-      const [from, to] = BT.run.around(run.streak);
+      const [, to] = BT.run.around(run.streak);
       total.textContent = run.streak;
       best.textContent = run.best > run.streak ? `best ${run.best}` : run.streak > 1 ? 'your best' : '';
-      goal.textContent = `${to - run.streak} more to ${to}`;
-      bar.style.width = `${((run.streak - from) / (to - from)) * 100}%`;
-      root.firstChild.classList.toggle('hot', run.streak >= 3);
+      goal.textContent = run.streak ? `Goal: ${to} in a row` : `${to} in a row lights the flame`;
+      bar.style.width = `${(run.streak / to) * 100}%`;
+      frame.classList.toggle('hot', run.streak >= 3);
       chip.hidden = !run.streak;
       chip.replaceChildren(icon(FLAME, { class: 'flame' }), String(run.streak));
       chip.title = `${run.streak} in a row today${run.best > run.streak ? `, best ${run.best}` : ''}`;
@@ -130,7 +149,7 @@
       const { harder } = ctx.settings;
       const now = BT.ramp.step(game, base, form, harder);
       const [at, to] = [step, now.step].map((name) => STEPS[game].indexOf(name));
-      up.textContent = step === base ? '' : `now ${NAMES[step]}`;
+      up.replaceChildren(...(step === base ? [] : [el('span', { class: 'word' }, 'now '), NAMES[step]])); // the word goes where there is no room
       up.title = step === base ? '' : `You start at ${NAMES[base]}. ${BT.play.RULE}`;
       const left = now.next && `${now.left} more in a row for ${NAMES[now.next]}`;
       const text = to !== at ? `Next: ${NAMES[now.step]}` : left || 'The hardest there is';
@@ -174,12 +193,15 @@
         if (root.isConnected && step === result.step) {
           drawTimes(form, true);
           const text = drawNext(form);
-          if (text && status.textContent.startsWith('Solved')) status.textContent += ` ${text}`;
+          if (text && frame.classList.contains('solved')) status.append(' ', el('span', { class: 'soft then' }, text));
         }
         return form;
       },
       say(text, kind = '') {
-        status.textContent = text;
+        const solved = text.startsWith('Solved');
+        frame.classList.toggle('solved', solved);
+        frame.classList.toggle('aided', solved && text.includes(' with '));
+        if (solved) status.replaceChildren(...solvedLine(text)); else status.textContent = text;
         status.className = `status ${kind}`;
       },
       tag: (...parts) => tag.replaceChildren(...parts),

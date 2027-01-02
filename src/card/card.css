@@ -1,127 +1,186 @@
 html, body { height: 100%; margin: 0; }
-body {
-  display: flex; flex-direction: column; overscroll-behavior: contain;
-}
-button:disabled { opacity: .45; cursor: default; }
+body { display: flex; flex-direction: column; overscroll-behavior: contain; }
 
-#tabs { display: flex; gap: 2px; padding: 6px 8px 0; flex: none; }
-#tabs button { flex: 1; padding: 4px 2px; background: none; color: var(--soft); font-size: 12px; }
-#tabs button:hover { background: var(--button); }
+#tabs { display: flex; gap: 2px; padding: var(--s1) var(--s2) 0; flex: none; }
+#tabs button { flex: 1; padding: 0 2px; background: none; color: var(--soft); font-size: var(--small); transition: background .2s, color .2s; }
+#tabs button:hover { background: var(--panel); color: var(--text); }
 #tabs button[aria-selected=true] { background: var(--button); color: var(--text); font-weight: 600; }
 
 #space { flex: 1; min-height: 0; display: flex; position: relative; }
-#root { flex: 1; min-width: 0; transition: opacity .25s; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 12px; }
-#root[inert] { opacity: .25; }
+#root { flex: 1; min-width: 0; transition: opacity .25s; display: flex; flex-direction: column; gap: var(--s2); padding: 2px var(--s3) 10px; }
+#root[inert] { opacity: .18; }
 #paused { position: absolute; inset: 0; display: grid; place-items: center; }
-#paused div { padding: 16px 20px; border-radius: 14px; background: var(--bg); box-shadow: 0 6px 24px #0003; text-align: center; }
-#paused p { margin: 0 0 12px; font-size: 14px; }
+#paused > div { display: grid; justify-items: center; gap: var(--s1); padding: 20px var(--s5); border-radius: var(--r3); background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 12px 36px #0003; text-align: center; animation: rise .28s var(--ease); }
+#paused svg { width: 36px; height: 36px; margin-bottom: var(--s1); padding: 10px; border-radius: 50%; background: var(--ask-bg); color: var(--ask); fill: currentColor; }
+#paused b { font-size: var(--lead); }
+#paused button { margin-top: var(--s3); min-height: 36px; padding: 0 var(--s4); }
+@keyframes rise { from { opacity: 0; transform: translateY(6px) scale(.98); } }
 /* In the full view, or a very wide card, the activity stays in the middle. */
-@media (min-width: 760px) { #tabs { width: 660px; margin-inline: auto; padding-top: 14px; } #tabs button { padding: 7px 2px; font-size: 13px; } #root { padding: 18px 24px 24px; } }
-@media (prefers-reduced-motion: reduce) { #root, .piece { transition: none; } }
-@media (max-height: 380px) { #tabs { padding-top: 3px; } #tabs button { padding: 2px; } #root { padding: 4px 10px 8px; } }
+@media (min-width: 760px) { #tabs { width: 660px; margin-inline: auto; padding-top: var(--s4); } #tabs button { min-height: 36px; font-size: var(--body); } #root { padding: var(--s3) var(--s5) var(--s5); } }
+@media (max-height: 380px) { #tabs { padding-top: 3px; } #root { padding: 2px 10px 6px; } }
 
 /* A puzzle, see play.js. Everything lines up with the board, and the whole group
    stands in the middle. --rest is what the lines above and below take in height,
    --side the column next to the board when there is room for one. */
 #root { container: root / size; }
-#root > :not(.play, .video) { width: 100%; max-width: 720px; margin-inline: auto; }
+/* :where, so that one of them may set its own width. */
+:where(#root) > :not(.play, .video) { width: 100%; max-width: 600px; margin-inline: auto; }
 .play {
-  --rest: 100px; --most: 9999px; --board: min(100cqw, 100cqh - var(--rest), var(--most));
+  --rest: 98px; --most: 9999px; --board: min(100cqw, 100cqh - var(--rest), var(--most));
   margin: auto; display: grid; grid-template-columns: max(var(--board), min(100cqw, 250px)); gap: 6px;
 }
-.play .board-space { width: var(--board); height: var(--board); margin-inline: auto; flex: none; }
-.above { display: flex; align-items: center; gap: 8px; height: 22px; min-width: 0; color: var(--soft); }
+.play .board-space { width: var(--board); height: var(--board); margin-inline: auto; flex: none; position: relative; }
+/* A ring around the board says it at a glance. */
+.play.solved .board-space::after { content: ''; position: absolute; inset: -4px; border: 3px solid var(--good); border-radius: var(--r2); pointer-events: none; animation: rise .3s var(--ease); }
+.play.solved .level-board { outline: none; }
+/* High enough to press, so it needs no gap below. */
+.above { display: flex; align-items: center; gap: var(--s2); height: 32px; margin-bottom: -6px; min-width: 0; color: var(--soft); }
 .caption { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.icon { padding: 3px; margin-right: -3px; background: none; color: var(--soft); display: grid; border-radius: 6px; }
+.caption:has(.base) { flex: none; overflow: visible; }
+/* The time, and left of it the best one if there is room: otherwise that wraps out of sight. */
+.clock { flex: 1 1 0; min-width: 52px; height: 32px; line-height: 32px; overflow: hidden; display: flex; flex-flow: row-reverse wrap; gap: 0 4px; }
+/* Chess has no best time, so its clock takes what it needs and the ELO gets the rest. */
+.play[data-game=chess] .clock { flex: none; min-width: 0; margin-left: auto; }
+.icon { width: 32px; margin-right: -8px; padding: 0; background: none; color: var(--soft); display: grid; place-items: center; flex: none; }
 .icon svg { width: 16px; height: 16px; }
 /* The icons only: a board is an svg too, and would get lines around all it draws. */
 .play svg[aria-hidden] { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .play svg.flame { fill: currentColor; stroke: none; }
-.chip { display: inline-flex; align-items: center; gap: 2px; height: 20px; padding: 0 8px 0 5px; border-radius: 99px; background: var(--button); color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.chip { display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 9px 0 6px; border-radius: 99px; background: var(--button); color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
 .chip[hidden] { display: none; }
 .chip svg { width: 13px; height: 13px; }
-.flame { color: var(--soft); transition: color .3s; }
-.hot .flame { color: #f59e0b; }
+.flame { color: #8b929a; transition: color .3s; }
+.hot .flame { color: var(--flame); }
 .beside { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.says { display: flex; align-items: center; gap: 8px; min-height: 20px; }
+.says { display: flex; align-items: center; gap: var(--s2); min-height: 20px; }
 .says .status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag:empty { display: none; }
-.controls { display: flex; gap: 8px; align-items: center; min-height: 34px; }
-.controls > button { flex: 1; padding: 8px 4px; transition: transform .15s; }
+.controls { display: flex; gap: var(--s2); align-items: center; }
+.controls > button { flex: 1; min-height: 34px; padding: 0 var(--s1); transition: transform .15s; }
 .play button:active:not(:disabled) { transform: scale(.97); }
-.run, .times { display: none; }
-.mine { white-space: nowrap; margin-right: -4px; } .mine:not(:empty)::after { content: ' ·'; }
+.run, .times, .lift, .marks { display: none; }
+.mine { white-space: nowrap; } .mine:not(:empty)::after { content: ' ·'; }
 .marks { list-style: none; margin: 0; padding: 0; }
-.base { padding: 1px 4px 1px 7px; font-size: 12px; font-weight: 600; color: var(--text); }
-.gap { flex: 1; } .raised:empty { display: none; }
-.raised { flex: none; color: #d97706; font-weight: 700; }
-@media (prefers-color-scheme: dark) { .raised { color: #fbbf24; } }
+/* The difficulty looks like a word until it is pointed at. Chrome measures a menu by its
+   longest entry; this one by what it shows. */
+.base { field-sizing: content; margin-left: calc(-1 * var(--s2)); padding-left: var(--s2); background-color: transparent; font-weight: 600; color: var(--text); }
+.raised:empty { display: none; }
+.raised { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--warm); font-weight: 600; }
 
-.play[data-game=chess] { --rest: 88px; }
-.play[data-game=sudoku] { --rest: 112px; --most: 620px; }
-.play[data-game=sudoku] .beside { min-height: 76px; }
-.says:has(.status:empty):has(.tag:empty) { display: none; }
-.play:is([data-game=meander], [data-game=parcels]) { --rest: 106px; --most: 760px; }
+.status { min-height: 20px; flex: none; }
+.status.bad { font-weight: 600; }
+.status .then { display: inline-block; }
+.status b { color: var(--good); font-size: 14px; }
+.status .tick { width: 18px; height: 18px; margin-right: 6px; padding: 3px; border-radius: 50%; background: #1f7a3d; color: #fff; stroke-width: 2.6; vertical-align: -4px; }
+
+.play[data-game=sudoku] { --rest: 134px; --most: 620px; }
+.play[data-game=sudoku] .beside { min-height: 96px; }
+.play[data-game=sudoku] .says, .play[data-game=sudoku] .status { min-height: 18px; line-height: 18px; }
+.play[data-game=sudoku] .controls { flex-wrap: wrap; gap: 6px; } .play[data-game=sudoku] .controls > button { min-height: 32px; }
+.play:is([data-game=meander], [data-game=parcels]) { --rest: 114px; --most: 760px; }
 .play:is([data-game=meander], [data-game=parcels]) .says { min-height: 36px; }
 .play:is([data-game=meander], [data-game=parcels]) .status {
-  font-weight: 500; line-height: 1.35; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  line-height: 1.38; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+@container root not ((min-width: 540px) and (min-aspect-ratio: 11/10)) {
+  /* A solved sudoku needs no numbers, so its line has two rows, and the button below them its place. */
+  .play[data-game=sudoku].solved .says { min-height: 36px; align-items: start; }
+  .play[data-game=sudoku].solved .status { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  /* "Solved with 1 mistake and 2 hints!" and the ELO do not fit in one row, and the ELO changed before. */
+  .play[data-game=chess].aided .says { flex-wrap: wrap; height: 20px; overflow: hidden; } .play[data-game=chess].aided .status { flex: 1 0 auto; max-width: 100%; }
+}
+/* In the narrowest card the line comes before the ELO: "move the piece on a1" is no use without the a1. */
+@container root (max-width: 300px) { .above { gap: var(--s1); } .raised .word { display: none; } .play[data-game=chess] .says { flex-wrap: wrap; height: 20px; overflow: hidden; } .play[data-game=chess] .status { flex: 1 0 auto; max-width: 100%; } }
+/* A card made very low: a little less of everything around the board. */
+@media (max-height: 380px) {
+  .play { gap: 5px; --rest: 94px; } .above { margin-bottom: -5px; } .beside { gap: 5px; }
+  .controls > button { min-height: 32px; }
+  .play:is([data-game=meander], [data-game=parcels]) { --rest: 106px; }
+  .play:is([data-game=meander], [data-game=parcels]) .says { min-height: 32px; } .play:is([data-game=meander], [data-game=parcels]) .status { font-size: var(--small); line-height: 16px; }
+  /* Sudoku has one row more, so its rule is left out and what a hint says stands over the time. */
+  @container root not ((min-width: 540px) and (min-aspect-ratio: 11/10)) {
+    .play[data-game=sudoku] { --rest: 106px; position: relative; } .play[data-game=sudoku] .beside { min-height: 69px; }
+    .play[data-game=sudoku].solved :is(.says, .status) { min-height: 32px; line-height: 16px; font-size: var(--small); } .play[data-game=sudoku].solved .status b { font-size: inherit; } .play[data-game=sudoku].solved .tick { width: 14px; height: 14px; padding: 2px; vertical-align: -2px; }
+    .play[data-game=sudoku]:not(.solved) .says { position: absolute; top: 0; right: 24px; height: 32px; max-width: calc(100% - 76px); padding-left: var(--s2); background: var(--bg); font-size: var(--small); }
+    .play[data-game=sudoku]:not(.solved) .says:has(.soft) { display: none; }
+    .play[data-game=sudoku]:not(.solved):not(:has(.status.soft)) :is(.raised, .mine, .time) { visibility: hidden; }
+  }
 }
 
 /* Room for a column: the board on the left, the run and the buttons right of it. */
 @container root (min-width: 540px) and (min-aspect-ratio: 11/10) {
   .play, .play[data-game] {
-    --side: clamp(200px, 26cqw, 300px); --rest: 30px; --board: min(100cqw - var(--side) - 24px, 100cqh - var(--rest), var(--most));
-    grid-template-columns: var(--board) var(--side); column-gap: 24px; row-gap: 8px;
+    --side: clamp(200px, 26cqw, 300px); --rest: 36px; --board: min(100cqw - var(--side) - 28px, 100cqh - var(--rest), var(--most));
+    grid-template-columns: var(--board) var(--side); column-gap: 28px; row-gap: var(--s1);
   }
   .play .board-space { margin: 0; grid-area: 2 / 1; }
-  .above { grid-area: 1 / 1; } .chip, .mine, .play:not([data-game=chess]) .time { display: none; }
-  .beside { grid-column: 2; grid-row: 2; gap: 12px; max-height: var(--board); }
-  .run { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px 16px; border-radius: 14px; background: var(--panel); }
-  .times { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 14px 10px; margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--panel); }
+  .above { grid-area: 1 / 1; margin: 0; } .chip, .mine, .play:not([data-game=chess]) .time { display: none; } .play:not([data-game=chess]) .clock { min-width: 0; }
+  .beside { grid-column: 2; grid-row: 2; max-height: var(--board); }
+  .beside, .play[data-game] .beside { gap: var(--s4); }
+  .run { display: flex; flex-direction: column; flex: none; padding: var(--s4); border-radius: var(--r3); background: var(--panel); }
+  .times { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 14px 10px; margin: 0; padding: var(--s4); border-radius: var(--r3); background: var(--panel); }
   .times div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; }
-  .times dt { font-size: 12px; color: var(--soft); } .times dt::first-letter { text-transform: uppercase; } .times dd { margin: 0; white-space: nowrap; font-size: 20px; line-height: 1.15; font-weight: 700; font-variant-numeric: tabular-nums; transform-origin: 0 50%; }
-  .times .now { grid-column: 1 / -1; } .times .now dd { font-size: 40px; line-height: 1; font-weight: 750; }
+  .times dt { font-size: var(--small); color: var(--soft); } .times dt::first-letter { text-transform: uppercase; } .times dd { margin: 0; white-space: nowrap; font-size: var(--title); line-height: 1.15; font-weight: 650; font-variant-numeric: tabular-nums; transform-origin: 0 50%; }
+  .times .now { grid-column: 1 / -1; } .times .now dd { font-size: var(--huge); line-height: 1; font-weight: 700; }
   .times .new dd { color: var(--good); }
-  .times .next { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; font-size: 12px; }
-  .pips { display: flex; gap: 4px; } .pips i { width: 14px; height: 6px; border-radius: 99px; background: var(--line); transition: background .3s; } .pips .on { background: #f59e0b; }
+  .times .next { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start; gap: var(--s2); font-size: var(--small); }
+  .pips { display: flex; gap: var(--s1); } .pips i { width: 14px; height: 6px; border-radius: 99px; background: var(--line); transition: background .3s; } .pips .on { background: var(--flame); }
   .streak { display: flex; align-items: center; gap: 6px; }
-  .streak .flame { width: 34px; height: 34px; }
-  .count { font-size: 40px; line-height: 1; font-weight: 750; font-variant-numeric: tabular-nums; }
-  .words { display: grid; margin-left: 4px; line-height: 1.3; font-weight: 600; } .best { font-weight: 400; font-size: 12px; }
-  .bar { height: 6px; margin: 12px 0 5px; border-radius: 99px; background: var(--line); overflow: hidden; }
-  .bar i { display: block; height: 100%; border-radius: 99px; background: #f59e0b; transition: width .45s cubic-bezier(.2, .9, .3, 1); }
-  .goal, .lift { font-size: 12px; } .lift:not(:empty) { margin-top: 2px; }
-  .marks { flex: 1; min-height: 0; margin-top: 12px; overflow: hidden; display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 10px 4px; align-content: start; }
-  .says { flex-wrap: wrap; } .says .status, .play[data-game] .says .status { flex-basis: 100%; white-space: normal; font-size: 15px; min-height: 22px; line-height: 1.4; -webkit-line-clamp: 4; }
-  .play:is([data-game=meander], [data-game=parcels]) .says { min-height: 44px; }
-  .controls { gap: 10px; } .controls > button { padding-block: 12px; font-size: 14px; }
+  .streak .flame { width: 32px; height: 32px; margin-left: -4px; }
+  .count { font-size: var(--huge); line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .words { display: grid; margin-left: 6px; line-height: 1.35; font-weight: 600; } .best { font-weight: 400; font-size: var(--small); }
+  .bar { height: 6px; margin: 14px 0 var(--s2); border-radius: 99px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 99px; background: var(--flame); transition: width .35s var(--ease); }
+  .goal, .lift { font-size: var(--small); } .lift:not(:empty) { display: block; }
+  .says { flex-wrap: wrap; row-gap: 2px; } .says .status, .play[data-game] .says .status { flex-basis: 100%; white-space: normal; font-size: 14px; min-height: 20px; line-height: 20px; -webkit-line-clamp: 4; }
+  .status b { font-size: 16px; }
+  /* Room for the longest line that comes while playing, so that nothing below it ever moves. */
+  .play[data-game] .says { --rows: 3; min-height: calc(var(--rows) * 20px); align-content: start; }
+  .play[data-game=sudoku] .says { --rows: 2; } .play[data-game=chess] .says { min-height: calc(var(--rows) * 20px + 22px); }
+  /* How far the next step is stands in the panel already; here it is only read out. */
+  .status .then { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .controls, .play[data-game] .controls { gap: 10px; } .controls > button, .play[data-game] .controls > button { min-height: 44px; font-size: 14px; }
+  /* What changes in height comes last, so that the buttons stay where they are. */
+  .marks { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 10px var(--s1); align-content: start; }
 }
-/* A low window: the times in one line, so that the buttons keep their room. */
-@container root (min-width: 540px) and (min-aspect-ratio: 11/10) and (max-height: 520px) {
-  .times { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px 8px; padding: 8px 12px; }
-  .times .more { display: none; } .times .now { grid-column: auto; } .times dd, .times .now dd { font-size: 15px; line-height: 1.2; } .times dt { font-size: 10px; }
+@container root (min-width: 1080px) and (min-aspect-ratio: 11/10) { .play[data-game] .says { --rows: 2; } }
+/* A small board beside it: the times in one line, so that the buttons keep their room. */
+@container root (min-width: 540px) and (min-aspect-ratio: 11/10) and ((max-height: 520px) or (max-width: 760px)) {
+  .beside, .play[data-game] .beside { gap: 10px; }
+  .run { padding: 10px var(--s3); } .count { font-size: 26px; } .streak .flame { width: 24px; height: 24px; } .bar { margin: var(--s2) 0 6px; }
+  .times { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px 8px; padding: 10px var(--s3); }
+  .times .more { display: none; } .times .now { grid-column: auto; } .times dd, .times .now dd { font-size: 15px; line-height: 1.2; }
+  .controls > button, .play[data-game] .controls > button { min-height: 36px; }
+}
+@container root (min-width: 540px) and (min-aspect-ratio: 11/10) and (max-height: 370px) { .play[data-game=sudoku] .next { display: none; } .play[data-game=sudoku] .status .then { position: static; width: auto; height: auto; clip-path: none; } }
+/* Too low for the times and two rows of numbers: they go above the board again. */
+@container root (min-width: 540px) and (min-aspect-ratio: 11/10) and (max-height: 310px) { .play[data-game=sudoku] .times { display: none; } .play[data-game=sudoku] :is(.time, .mine) { display: inline; } .play[data-game=sudoku] .clock { min-width: 52px; } .play[data-game=sudoku] .above { gap: var(--s1); } .play[data-game=sudoku] .raised .word { display: none; } }
+@container root (min-width: 540px) and (min-aspect-ratio: 11/10) and (max-height: 270px) {
+  .play .next, .play .lift:not(:empty) { display: none; }
+  .play[data-game] .status .then { position: static; width: auto; height: auto; clip-path: none; }
 }
 .marks li { display: grid; justify-items: center; align-content: start; gap: 2px; font-size: 11px; line-height: 1.25; white-space: nowrap; color: var(--soft); font-variant-numeric: tabular-nums; }
 .marks li svg { width: 22px; height: 22px; padding: 4px; border-radius: 7px; color: #fff; background: #2f8f50; stroke-width: 2.4; }
 .marks small { font-size: inherit; }
 .marks .helped svg { background: #b7791f; } .marks .miss svg { background: #c0342b; }
-#updated { margin: 0; padding: 6px 12px; background: #fff0cf; color: #7d4b00; font-size: 12px; text-align: center; }
+#updated { margin: 0; padding: 6px var(--s3); background: var(--ask-bg); color: var(--ask); font-size: var(--small); text-align: center; }
 
-.row { display: flex; align-items: center; gap: 8px; flex: none; }
+.row { display: flex; align-items: center; gap: var(--s2); flex: none; }
 .spread { justify-content: space-between; }
-.status { min-height: 20px; font-weight: 600; flex: none; }
-.empty { margin: auto; text-align: center; max-width: 260px; }
-.empty p { margin: 0 0 12px; }
+.empty { margin: auto; padding: var(--s4); text-align: center; max-width: 300px; }
+.empty p { margin: 0 0 var(--s3); text-wrap: balance; }
+.empty .done { color: var(--good); font-size: 17px; font-weight: 600; margin-bottom: var(--s1); }
+.empty button { min-height: 36px; padding: 0 var(--s4); }
 
 .board-space { display: grid; place-items: center; container-type: size; }
 .board {
   position: relative; width: min(100cqw, 100cqh); aspect-ratio: 1; display: grid;
-  grid-template: repeat(8, 1fr) / repeat(8, 1fr); border-radius: 4px; overflow: hidden;
+  grid-template: repeat(8, 1fr) / repeat(8, 1fr); border-radius: 6px; overflow: hidden;
   user-select: none; touch-action: none; --light: #f0d9b5; --dark: #b58863;
 }
-.square { position: relative; background: var(--light); color: var(--dark); outline-offset: -3px; }
-.square.dark { background: var(--dark); color: var(--light); }
+.square { position: relative; background: var(--light); color: #7a5230; outline-offset: -3px; }
+.square.dark { background: var(--dark); color: #fff; }
 .square.last { box-shadow: inset 0 0 0 100px #cdd26a80; }
 .square.picked { box-shadow: inset 0 0 0 100px #14551e80; }
 .square.hint { box-shadow: inset 0 0 0 4px #2f7de1; }
@@ -146,46 +205,71 @@ button:disabled { opacity: .45; cursor: default; }
 .promotion button:hover { background: #fff; }
 .promotion kbd { position: absolute; bottom: 1px; right: 4px; font: 600 10px system-ui; }
 
-.rating { color: var(--text); font-weight: 600; white-space: nowrap; transition: color .25s; }
-.video-text { min-width: 0; font-weight: 600; } .video-text .soft { font-weight: 400; font-size: 12px; }
+.rating { color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; transition: color .25s; }
+.rating.good { color: var(--good); font-weight: 600; }
+.video-text { min-width: 0; font-weight: 600; } .video-text .soft { font-weight: 400; font-size: var(--small); }
 .video-text + button { flex: none; }
 .topic { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A flashcard. In a small card it takes all there is; in the full view it has the size of a
+   card on a table. The letters follow how much there is to read: see length() in cards/activity.js. */
 .flashcard {
   flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; justify-content: safe center;
-  border: 1px solid var(--line);
-  border-radius: 8px; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere;
+  border-radius: var(--r2); background: var(--panel); padding: var(--s4); white-space: pre-wrap; overflow-wrap: anywhere; text-align: center;
 }
-.front { text-align: center; font-size: 17px; font-weight: 600; }
-.back { text-align: center; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; }
+.front, .back { --size: 15px; font-size: var(--size); line-height: 1.45; text-wrap: pretty; }
+.front { font-weight: 600; }
+.front.short { --size: 20px; line-height: 1.3; } .front.medium { --size: 17px; line-height: 1.35; }
+.back.short { --size: 17px; }
+.back { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); animation: rise .28s var(--ease); }
+.back.long { text-align: start; }
 .back[hidden] { display: none; }
-code { font: 12.5px ui-monospace, Consolas, monospace; background: var(--button); border-radius: 4px; padding: 1px 4px; }
-.card-links .link { font-size: 12px; text-decoration: none; }
+code { font: .93em ui-monospace, Consolas, monospace; background: var(--button); border-radius: 4px; padding: 1px 4px; }
+.about { min-height: 24px; }
+.card-links { margin-bottom: -6px; }
+.card-links .link { font-size: var(--small); text-decoration: none; }
 .card-links .link:hover { background: none; text-decoration: underline; }
-.actions button { flex: 1; padding: 9px 0; }
+.actions button { flex: 1; min-height: 40px; }
+@media (max-height: 380px) { .front.short { --size: 17px; } .flashcard { padding: var(--s3); } .actions button { min-height: 32px; } .about { min-height: 20px; } #root:has(.flashcard) { gap: 5px; } }
+@container root (min-width: 540px) {
+  .flashcard { flex: 0 1 auto; min-height: min(380px, 52cqh); padding: var(--s5) 40px; border-radius: var(--r3); }
+  .empty { margin-bottom: 0; } .empty + .card-links { justify-content: center; gap: var(--s4); }
+  .about { margin-top: auto; } .card-links { margin-bottom: auto; }
+  .front.short { --size: 30px; } .front.medium { --size: 22px; } .front.long { --size: 18px; }
+  .back { --size: 16px; margin-top: 20px; padding-top: 20px; } .back.short { --size: 22px; } .back.medium { --size: 18px; }
+  .actions { justify-content: center; margin-top: var(--s2); } .actions button { flex: 0 1 200px; min-height: 44px; font-size: 14px; }
+}
 
-.sudoku { width: 100cqw; aspect-ratio: 1; display: grid; grid-template: repeat(var(--n), minmax(0, 1fr)) / repeat(var(--n), minmax(0, 1fr)); border: 2px solid var(--text); border-radius: 8px; overflow: hidden; }
-.sudoku button { border-radius: 0; border: 0 solid var(--line); border-width: 0 1px 1px 0; background: none; font-size: calc(46cqw / var(--n)); line-height: 1; padding: 0; color: #2f7de1; outline-offset: -3px; }
+.sudoku { width: 100cqw; aspect-ratio: 1; display: grid; grid-template: repeat(var(--n), minmax(0, 1fr)) / repeat(var(--n), minmax(0, 1fr)); border: 2px solid var(--text); border-radius: var(--r1); overflow: hidden; }
+.sudoku button { min-height: 0; border-radius: 0; border: 0 solid var(--line); border-width: 0 1px 1px 0; background: none; font-size: calc(46cqw / var(--n)); line-height: 1; padding: 0; color: color-mix(in srgb, var(--focus) 82%, var(--text)); outline-offset: -3px; }
 .sudoku button:active { transform: none !important; }
 .sudoku [data-edge~=right] { border-right: 2px solid var(--text); }
 .sudoku [data-edge~=bottom] { border-bottom: 2px solid var(--text); }
-.sudoku .given { color: var(--text); font-weight: 700; background: var(--button); }
-.sudoku .same { background: #2f7de129; }
-.sudoku .at { box-shadow: inset 0 0 0 3px #2f7de1; }
-.sudoku .clash { color: var(--bad); }
-/* The numbers: a row and Clear under it, or next to the board two by two. */
-.pad { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.pad[data-size="6"] { grid-template-columns: repeat(6, 1fr); }
-.pad button { padding: 0; height: 40px; border-radius: 10px; font-size: 20px; font-weight: 600; transition: transform .15s, opacity .2s; }
+.sudoku .given { color: var(--text); font-weight: 650; background: var(--button); }
+.sudoku .same { background: color-mix(in srgb, var(--focus) 16%, var(--bg)); }
+.sudoku .at { box-shadow: inset 0 0 0 3px var(--focus); }
+.sudoku .clash, .sudoku .wrong { color: var(--bad); }
+.sudoku .wrong { text-decoration: line-through; text-decoration-thickness: .08em; background: color-mix(in srgb, var(--bad) 14%, var(--bg)); }
+/* The numbers: one row with Erase at its end, or next to the board in two rows. */
+.pad { flex: 1 0 100%; display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 6px; }
+.pad[data-size="6"] { grid-template-columns: repeat(6, 1fr) auto; }
+.pad button { padding: 0; min-height: 0; height: 34px; border-radius: 10px; font-size: 18px; font-weight: 600; transition: transform .15s, opacity .2s; }
 .pad .used { opacity: .35; }
-.pad .clear { grid-column: 1 / -1; height: 30px; font-size: 13px; font-weight: 500; }
+.pad .clear { padding: 0 var(--s3); font-size: var(--body); font-weight: 400; }
+@media (max-height: 380px) { .pad button { height: 32px; } }
 @container root (min-width: 540px) and (min-aspect-ratio: 11/10) {
   .pad, .pad[data-size] { grid-template-columns: 1fr 1fr; gap: 10px; }
-  .pad button { height: clamp(40px, 11cqh, 84px); font-size: 30px; border-radius: 14px; }
-  .pad[data-size="6"] button { height: clamp(34px, 9cqh, 68px); }
-  .pad .clear, .pad[data-size="6"] .clear { height: clamp(34px, 7cqh, 52px); font-size: 15px; }
+  .pad[data-size="6"] { grid-template-columns: repeat(3, 1fr); }
+  .pad button { height: clamp(36px, 8.5cqh, 68px); font-size: 26px; border-radius: var(--r2); }
+  .pad[data-size="6"] button { height: clamp(32px, 7.5cqh, 56px); }
+  .pad .clear, .pad[data-size="6"] .clear { grid-column: 1 / -1; height: clamp(32px, 6cqh, 44px); font-size: 14px; }
+}
+@container root (min-width: 540px) and (min-aspect-ratio: 11/10) and ((max-height: 520px) or (max-width: 760px)) {
+  .pad[data-size] { grid-template-columns: repeat(4, 1fr); gap: 6px; } .pad[data-size="6"] { grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .pad button, .pad[data-size="6"] button { height: 36px; font-size: 18px; }
 }
 
 /* A video: the largest that fits, its name right under it. */
-.video { margin: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: min(100cqw, (100cqh - 58px) * 16 / 9); }
+.video { margin: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); width: min(100cqw, (100cqh - 58px) * 16 / 9); }
 .video-space { aspect-ratio: 16 / 9; }
 .video-hole { width: 100%; height: 100%; border-radius: 10px; background: #000; }

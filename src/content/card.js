@@ -10,28 +10,29 @@
   const ASK_MS = 5000; // Esc asks first; without an answer the card stays
   const SPRING = 'linear(0, 0.116, 0.34, 0.562, 0.738, 0.861, 0.938, 0.981, 1.002, 1.01, 1.011, 1.009, 1.007, 1.004, 1.003, 1.001, 1)';
 
+  // The colours with a name that page.css has too are the same as there: see test/look.test.js.
   const CSS = `
     :host {
       all: initial; position: fixed; z-index: 2147483647; display: flex; flex-direction: column;
       box-sizing: border-box; overflow: hidden; border-radius: 14px; border: 1px solid #0000001f;
-      background: #fff; color: #1f2328; box-shadow: 0 10px 36px #00000038;
+      background: var(--bg); color: var(--text); box-shadow: 0 1px 3px #0000001f, 0 12px 40px #00000033;
       font: 13px/1.35 system-ui, sans-serif;
-      --line: #0000001a; --hover: #00000012; --soft: #656d76;
+      --bg: #fff; --text: #1f2328; --soft: #5c646d; --line: #0000001a; --focus: #1f6bd0; --over: #00000012; --over-more: #0000001f;
       --ready-bg: #e6f4ea; --ready: #1a6b35; --ask-bg: #fff0cf; --ask: #7d4b00; --close-bg: #eef0f3;
     }
     :host(.full) { border: 0; border-radius: 0; box-shadow: none; }
     header {
-      position: relative; display: flex; align-items: center; gap: 4px; height: 46px; padding: 0 8px 0 12px; flex: none;
+      position: relative; display: flex; align-items: center; gap: 2px; height: 46px; padding: 0 7px 0 14px; flex: none;
       cursor: grab; user-select: none; touch-action: none; border-bottom: 1px solid var(--line);
     }
     header:active { cursor: grabbing; }
-    :host(.full) header { height: 56px; padding: 0 16px; cursor: default; }
+    :host(.full) header { height: 56px; padding: 0 14px 0 20px; cursor: default; }
     /* One tint per stage, cross-faded. */
     .tint { position: absolute; inset: 0; opacity: 0; transition: opacity .25s; }
     .tint.ready { background: var(--ready-bg); } .tint.ask { background: var(--ask-bg); } .tint.confirm { background: var(--close-bg); }
     header[data-tone=ready] .tint.ready, header[data-tone=ask] .tint.ask, header[data-tone=close] .tint.confirm { opacity: 1; }
     header > :not(.tint) { position: relative; }
-    .mark { width: 22px; height: 22px; margin-right: 6px; flex: none; border-radius: 50%; display: none; place-items: center;
+    .mark { width: 24px; height: 24px; margin-right: 8px; flex: none; border-radius: 50%; display: none; place-items: center;
       color: #fff; font-weight: 700; font-size: 13px; line-height: 1; }
     header[data-tone=ready] .mark { display: grid; background: var(--ready); }
     header[data-tone=ask] .mark { display: grid; background: var(--ask); }
@@ -41,14 +42,14 @@
     .note { font-size: 12px; color: var(--soft); }
     .note:empty { display: none; }
     header[data-tone=ready] .text > * { color: var(--ready); } header[data-tone=ask] .text > * { color: var(--ask); }
-    button { min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: 8px; background: none; color: inherit;
+    button { min-width: 32px; height: 32px; padding: 0 6px; border: 0; border-radius: 8px; background: none; color: inherit;
       font: 13px/1 system-ui, sans-serif; cursor: pointer; flex: none; display: grid; place-items: center; }
-    button:hover { background: var(--hover); }
-    button:focus-visible { outline: 2px solid #2f7de1; outline-offset: 1px; }
+    button:hover { background: var(--over); }
+    button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
     button[hidden] { display: none; }
     button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-    button.pill, header:is([data-tone=ready], [data-tone=close]) button.close { padding: 0 11px; border-radius: 99px; font-weight: 600; background: var(--hover); }
-    button.pill:hover, header:is([data-tone=ready], [data-tone=close]) button.close:hover { background: var(--line); }
+    button.pill, header:is([data-tone=ready], [data-tone=close]) button.close { padding: 0 13px; margin-left: 4px; border-radius: 99px; font-weight: 600; background: var(--over); }
+    button.pill:hover, header:is([data-tone=ready], [data-tone=close]) button.close:hover { background: var(--over-more); }
     button.close .word { display: none; }
     header:is([data-tone=ready], [data-tone=close]) button.close .word { display: inline; }
     header:is([data-tone=ready], [data-tone=close]) button.close svg { display: none; }
@@ -71,10 +72,10 @@
     .bl::after { left: 4px; bottom: 4px; border: solid; border-width: 0 0 2px 2px; }
     .br::after { right: 4px; bottom: 4px; border: solid; border-width: 0 2px 2px 0; }
     @media (prefers-color-scheme: dark) {
-      :host { background: #202225; color: #e8e8ea; border-color: #ffffff2b;
-        --line: #ffffff1f; --hover: #ffffff17; --soft: #a0a4ab;
+      :host { border-color: #ffffff2b;
+        --bg: #202225; --text: #e8e8ea; --soft: #aeb2b9; --line: #ffffff1f; --focus: #8ab4ff; --over: #ffffff17; --over-more: #ffffff29;
         --ready-bg: #1d3a27; --ready: #7fd69a; --ask-bg: #46340f; --ask: #ffd27a; --close-bg: #2c2f34; }
-      .mark { color: #202225; }
+      .mark { color: var(--bg); }
     }
     @media (prefers-reduced-motion: reduce) { .tint, .grip::after { transition: none; } }`;
 

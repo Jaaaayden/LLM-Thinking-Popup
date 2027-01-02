@@ -10,17 +10,20 @@
   const TOP = 72; // buttons that start above this line are the chat's header
 
   const CSS = `
-    :host { all: initial; position: fixed; z-index: 2147483647; font: 13px/1 system-ui, sans-serif; }
+    :host {
+      all: initial; position: fixed; z-index: 2147483647; font: 13px/1 system-ui, sans-serif;
+      --bg: #fff; --text: #1f2328; --soft: #5c646d; --focus: #1f6bd0; --edge: #0000001f; --over: #f0f1f4;
+    }
     button {
-      display: flex; align-items: center; gap: 8px; height: ${HEIGHT}px; padding: 0 13px; border: 1px solid #0000001f; border-radius: 99px;
-      background: #fffffff2; color: #1f2328; box-shadow: 0 4px 16px #00000026; font: inherit; cursor: pointer; white-space: nowrap;
+      display: flex; align-items: center; gap: 8px; height: ${HEIGHT}px; padding: 0 13px; border: 1px solid var(--edge); border-radius: 99px;
+      background: var(--bg); color: var(--text); box-shadow: 0 4px 16px #00000026; font: inherit; cursor: pointer; white-space: nowrap;
       transition: transform .18s cubic-bezier(.3, 1.35, .5, 1);
     }
-    button:hover { background: #f4f5f6; } button:active { transform: scale(.96); }
-    button:focus-visible { outline: 2px solid #2f7de1; outline-offset: 2px; }
-    span { color: #656d76; } b { font-weight: 650; }
+    button:hover { background: var(--over); } button:active { transform: scale(.96); }
+    button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    span { color: var(--soft); } b { font-weight: 650; }
     @media (prefers-color-scheme: dark) {
-      button { background: #2b2e32f2; color: #e8e8ea; border-color: #ffffff2b; } button:hover { background: #383c41; } span { color: #a0a4ab; }
+      :host { --bg: #202225; --text: #e8e8ea; --soft: #aeb2b9; --focus: #8ab4ff; --edge: #ffffff2b; --over: #303338; }
     }
     @media (prefers-reduced-motion: reduce) { button { transition: none; } }`;
 

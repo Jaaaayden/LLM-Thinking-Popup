@@ -114,7 +114,7 @@
     const n = videos.filter((v) => topics.includes(v[1])).length + (topics.includes('mine') ? links() : 0);
     state('video', n ? `${n} videos` : 'Every topic');
     $('videoCount').textContent = n ? `${n} videos, last checked ${new Date(`${checked}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
-      : 'Nothing picked, so every topic plays.';
+      : 'None picked, so every topic plays.';
   }
   drawVideos();
   $('videos').addEventListener('input', drawVideos);

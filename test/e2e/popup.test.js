@@ -1,6 +1,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const { start } = require('./browser');
+const contrast = require('./contrast');
 
 let t;
 before(async () => { t = await start(); });
@@ -131,6 +132,52 @@ test('Activities: each one has its settings, whichever is shown while waiting', 
   assert.deepStrictEqual(await open(), ['cards']);
   await p.locator('[data-setting=activity]').selectOption('off');
   assert.deepStrictEqual(await open(), []);
+  await p.close();
+});
+
+test('no label wraps, and everything that is on or off is the same switch', async () => {
+  await t.inExtension(() => chrome.storage.sync.clear());
+  const p = await popup();
+  await p.setViewportSize({ width: 340, height: 600 });
+  const look = () => p.evaluate(() => [...document.querySelectorAll('.field, .sites label, summary, legend')].flatMap((row) => [...row.querySelectorAll('*'), row]
+    .flatMap((e) => [...e.childNodes]).filter((n) => n.nodeType === 3 && n.data.trim() && !n.parentNode.closest('select, .help, #level'))
+    .filter((n) => { const r = document.createRange(); r.selectNodeContents(n); return new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size > 1; }).map((n) => n.data.trim())));
+  assert.deepStrictEqual(await look(), []);
+  await p.getByRole('tab', { name: 'Activities' }).click();
+  for (const id of ['cards', 'sudoku', 'meander', 'parcels', 'video', 'feed', 'chess']) {
+    await p.locator(`[data-activity=${id}] summary`).click();
+    assert.deepStrictEqual(await look(), [], id);
+  }
+  assert.strictEqual(await p.locator('input[type=checkbox]:not(.switch[role=switch])').count(), 0);
+  await p.close();
+});
+
+test('the popup fits: General in one look, and the first question with its button', async () => {
+  await t.inExtension(async () => { await chrome.storage.sync.clear(); await chrome.storage.local.remove(['agreed']); });
+  const p = await popup();
+  await p.setViewportSize({ width: 340, height: 600 }); // Chrome gives a popup no more than that
+  const bottom = (selector) => p.locator(selector).evaluate((e) => Math.round(e.getBoundingClientRect().bottom));
+  assert.ok(await bottom('#agree') < 300, `${await bottom('#agree')}`);
+  await p.click('#agree');
+  await p.locator('#consent').waitFor({ state: 'hidden' });
+  const height = await p.evaluate(() => document.body.scrollHeight);
+  assert.ok(height <= 530, `${height}`);
+  await p.close();
+});
+
+test('every text in the popup can be read, in both themes', async () => {
+  await t.inExtension(async () => { await chrome.storage.sync.clear(); await chrome.storage.sync.set({ activity: 'chess', feedMix: 'always' }); });
+  const p = await popup();
+  for (const tab of ['General', 'Activities', 'Stats']) {
+    await p.getByRole('tab', { name: tab }).click();
+    for (const row of tab === 'Activities' ? ['cards', 'sudoku', 'video', 'feed', 'chess'] : ['']) {
+      if (row) await p.locator(`[data-activity=${row}] summary`).click();
+      await p.mouse.move(2, 2);
+      const { count, low } = await contrast(p);
+      assert.ok(count > 8, `${tab}: ${count}`);
+      assert.deepStrictEqual(low, [], `${tab} ${row}`);
+    }
+  }
   await p.close();
 });
 

@@ -355,7 +355,7 @@
   BT.levelGame({
     id: 'parcels',
     label: 'Parcels',
-    help: () => 'One parcel per clue: 6 is six cells, ? any size. The frame is its shape, dashed means any',
+    help: () => 'One parcel per clue, e.g. 6 is six cells. ? is any size, a dashed frame any shape',
     start: () => [],
     begun: (_level, drawn) => drawn.length > 0,
     solved: parcels.solved,
