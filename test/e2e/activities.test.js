@@ -88,6 +88,69 @@ test('sudoku: solve it with keys after coming back to it', async () => {
   assert.strictEqual(await t.stored('run'), undefined); // the streak is for chess
 });
 
+// As saved by 1.8.1: no hints, and nothing kept.
+const OLD = { given: [0, 2, 3, 4, 3, 0, 1, 2, 2, 1, 0, 3, 4, 3, 2, 0], grid: [0, 2, 3, 4, 3, 0, 1, 2, 2, 1, 0, 3, 4, 3, 2, 0], step: 'easy', base: 'easy', slips: 0, elapsed: 4000 };
+async function openSudoku(chat, state = OLD) {
+  await t.settings({ activity: 'sudoku', onReady: 'stay' });
+  await t.seed(`chatgpt/${chat}`, { sudoku: state });
+  await page.close();
+  page = await t.openChat(`https://chatgpt.com/c/${chat}`);
+  await send();
+  const card = await t.card(page);
+  await card.locator('.sudoku button').first().waitFor();
+  return card;
+}
+
+test('sudoku: hints cross out what is wrong, then fill a cell, and count', async () => {
+  const card = await openSudoku('hints');
+  const cell = (i) => card.locator('.sudoku button').nth(i);
+  await card.getByRole('button', { name: '4', exact: true }).click(); // wrong in the first cell, and it clashes
+  await cell(5).click();
+  await card.getByRole('button', { name: 'Hint' }).click();
+  await card.getByText('The crossed out 4 is wrong').waitFor();
+  assert.deepStrictEqual(await card.locator('.sudoku .wrong').evaluateAll((l) => l.map((e) => e.ariaLabel)), ['row 1, column 1: 4, wrong']);
+  await page.keyboard.press('h'); // the same again costs nothing
+  assert.strictEqual((await t.saved('sudoku')).hints, 1);
+  await card.getByRole('button', { name: 'Erase' }).click();
+  await page.keyboard.press('h');
+  await card.getByText('Only 1 fits here').waitFor();
+  assert.strictEqual(await cell(0).textContent(), '1');
+  for (const [i, n] of [[5, '4'], [10, '4'], [15, '1']]) { await cell(i).click(); await page.keyboard.press(n); }
+  await card.getByText('Solved with 1 mistake and 2 hints! 3 more in a row for Easy +', { exact: true }).waitFor();
+  assert.strictEqual((await t.stored('form')).sudoku.helps, 1);
+  assert.strictEqual(await card.locator('.raised:visible').count(), 0);
+  await page.keyboard.press('Enter');
+  await card.getByRole('button', { name: 'Skip' }).waitFor();
+});
+
+test('sudoku: skip costs nothing, and the difficulty menu is the setting and loses no grid', async () => {
+  const card = await openSudoku('menu');
+  const numbers = () => card.locator('.sudoku button').allTextContents();
+  const old = await numbers();
+  await card.getByRole('button', { name: 'Skip' }).click();
+  await page.waitForTimeout(200);
+  const begun = await numbers();
+  assert.notDeepStrictEqual(begun, old);
+  assert.strictEqual(await t.stored('form'), undefined);
+  assert.strictEqual(await t.stored('statsV2'), undefined);
+
+  await page.keyboard.press('h');
+  const mine = await numbers();
+  await card.getByLabel('Difficulty').selectOption('hard');
+  await card.getByText('1 to 6, once each').waitFor();
+  assert.strictEqual(await t.inExtension(async () => (await chrome.storage.sync.get(['baseSudoku'])).baseSudoku), 'hard');
+  await page.keyboard.press('h'); // the keys go to the grid again, not to the menu
+  await card.locator('.status', { hasText: /^(Only|This one is) \d/ }).waitFor();
+  assert.strictEqual(await card.getByLabel('Difficulty').inputValue(), 'hard');
+  await t.shut(page);
+  await page.waitForTimeout(300);
+  await t.pill(page).click();
+  const again = await t.card(page);
+  await again.getByLabel('Difficulty').selectOption('easy');
+  await again.getByText('1 to 4, once each').waitFor();
+  assert.deepStrictEqual(await again.locator('.sudoku button').allTextContents(), mine);
+});
+
 test('video: plays my links in turn, even where the site forbids frames', async () => {
   await t.settings({ activity: 'video' });
   await t.store({ videoLinks: 'https://youtu.be/aaaaaaaaaaa\nhttps://www.youtube.com/playlist?list=PLabcdefghijklmnop' });
