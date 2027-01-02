@@ -104,7 +104,7 @@
     function rest() {
       resting = true;
       root.replaceChildren(el('div', { class: 'empty' }, el('p', { class: 'status good' }, 'Card done.'),
-        el('button', { onclick: () => { ctx.started(); next(); } }, 'Next card')), links());
+        el('button', { class: 'primary', onclick: () => { ctx.started(); next(); } }, 'Next card')), links());
     }
 
     const onStored = (changes) => { if (Object.keys(changes).some((key) => key === BT.decks.KEY || key.startsWith('deck:'))) load(); };

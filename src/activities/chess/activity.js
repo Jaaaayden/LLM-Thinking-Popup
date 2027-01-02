@@ -180,12 +180,13 @@
       say(text, 'good');
       saved.then(async ([, , form]) => {
         await showLift();
-        const { last } = form || {};
-        if (!gone && puzzle.solved && ctx.settings.harder && last && last !== 'usual') say(`${text} ${last === 'quick' ? 'Quick: a harder one next' : 'An easier one next'}`, 'good');
+        if (!gone && puzzle.solved && ctx.settings.harder && form?.last === 'quick') say(text.replace('Solved!', `Solved quickly! Next +${BT.ramp.chess(0, form).pace} ELO.`), 'good');
       });
       skip.disabled = hint.disabled = true;
       // The next one comes by itself. With the answer ready, stop here instead of pulling the user on.
-      if (ctx.answerReady) view.controls(next); else later(() => saved.then(() => load()), NEXT_MS);
+      // It may also get ready while the solved one is on show.
+      if (ctx.answerReady) view.controls(next);
+      else later(() => saved.then(() => { if (ctx.answerReady) view.controls(next); else load(); }), NEXT_MS);
       ctx.finished();
     }
 
@@ -209,6 +210,10 @@
     return {
       onKey: (e) => {
         touch();
+        if (e.key === 'Enter' && next.isConnected && !e.target.closest?.('button')) {
+          next.click();
+          return true;
+        }
         return board?.onKey(e) || false;
       },
       onPause() { onHide(); tick(); }, // the time shown lags up to a second

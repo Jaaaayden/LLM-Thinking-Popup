@@ -33,6 +33,7 @@
   //   -> { rect, all }   all: everything passed, when that is more
   function stroke(level, base, path) {
     const { size } = level;
+    if (base && same(between(size, path[0], path.at(-1)), base)) return { rect: base, all: base }; // drawn once more
     const xs = path.map((cell) => cell % size);
     const ys = path.map((cell) => Math.floor(cell / size));
     const [left, top, w, h] = base || [xs[0], ys[0], 1, 1];

@@ -74,8 +74,11 @@ test('ramp: three in a row go a step up, quick ones count twice, and help lowers
   assert.deepStrictEqual(at(clean, clean, slow), [1, 0]); // three in a row
   assert.deepStrictEqual(at(clean, quick), [1, 0]); // a quick one counts twice
   assert.deepStrictEqual(at(clean, clean, helped), [0, 0]); // the count starts again
-  assert.deepStrictEqual(at(clean, clean, clean, helped), [0, 0]); // nothing to lose but the step
-  assert.deepStrictEqual(at(clean, clean, clean, clean, helped, helped), [0, 0]);
+  assert.deepStrictEqual(at(clean, clean, clean, helped), [1, 0]); // one with help does not cost the step
+  assert.deepStrictEqual(at(clean, clean, clean, clean, helped, helped), [0, 0]); // two in a row do
+  assert.deepStrictEqual(at(clean, clean, clean, helped, clean, helped), [1, 0]);
+  assert.deepStrictEqual(at(helped), [0, 0]); // not at the start either
+  assert.deepStrictEqual(at(helped, helped), [-1, 0]);
 });
 
 test('ramp: never beyond the last step, or more than one below the start', () => {
@@ -100,7 +103,16 @@ test('ramp: the next day starts near the base again', () => {
   const evening = { lift: 2.5, at: 1e12, usual: { easy: 10000 } }; // as saved until 1.7
   const soon = ramp.after(evening, { how: 'helped', ms: 10000, step: 'easy' }, 1e12 + HOUR).up;
   const later = ramp.after(evening, { how: 'helped', ms: 10000, step: 'easy' }, 1e12 + 20 * HOUR).up;
-  assert.deepStrictEqual([soon, later], [1, 0]);
+  assert.deepStrictEqual([soon, later], [2, 1]);
+});
+
+test('ramp: what is shown after a rest is what the next one counts from', async () => {
+  const at = Date.now() - 13 * HOUR;
+  await chrome.storage.local.set({ form: { sudoku: { ...ramp.empty(), up: 1, points: 2, at } } });
+  const shown = await ramp.load('sudoku');
+  assert.deepStrictEqual([shown.up, shown.points], [0, 0]);
+  const next = await ramp.record('sudoku', { how: 'clean', ms: 20000, step: 'easy' });
+  assert.deepStrictEqual([next.up, next.points], [0, 1]);
 });
 
 test('ramp: in chess a streak is worth points from the third on', () => {
@@ -114,6 +126,9 @@ test('ramp: in chess quick ones make the next harder and slow ones easier', () =
   assert.deepStrictEqual([go(first, [true, 4000]).pace, go(first, [true, 4000]).last], [1, 'quick']);
   assert.deepStrictEqual([go(first, [true, 30000]).pace, go(first, [true, 30000]).last], [-1, 'slow']);
   assert.strictEqual(go(first, [true, 4000], [false, 1000]).pace, 0); // a mistake takes it away
+  // After several of one kind, the other kind counts at once.
+  assert.strictEqual(ramp.chessAfter({ pace: -3, usual: 10000 }, true, 2000).pace, 1);
+  assert.strictEqual(ramp.chessAfter({ pace: 3, usual: 10000 }, true, 90000).pace, -1);
   assert.strictEqual(go(first, ...Array(9).fill(0).map((_, i) => [true, 4000 * 0.6 ** i])).pace, 3);
   assert.deepStrictEqual(ramp.chess(5, { pace: 2 }), { row: 60, pace: 80, all: 140 });
   assert.strictEqual(ramp.chess(0, { pace: -3 }).all, -120);

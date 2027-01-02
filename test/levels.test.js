@@ -235,7 +235,20 @@ test('a pause in the middle of a stroke ends the stroke', async () => {
   activity.unmount();
 });
 
-test('parcels: drag either way, tap to take away, tap two corners', async () => {
+test('parcels: with the keys, a new one right beside one of any size is a new one', async () => {
+  made = [{ size: 2, clues: [{ cell: 0, area: 0, shape: '' }, { cell: 3, area: 2, shape: '' }, { cell: 2, area: 1, shape: '' }],
+    parcels: [[0, 0, 1, 1], [1, 0, 1, 2], [0, 1, 1, 1]] }];
+  const activity = await mount('parcels');
+  activity.press('ArrowLeft', 'ArrowUp', 'Enter', 'Enter');
+  assert.deepStrictEqual(drawn(), [[0, 0, 1, 1]]);
+  activity.press('ArrowRight', 'Enter', 'ArrowDown', 'Enter');
+  assert.deepStrictEqual(drawn(), [[0, 0, 1, 1], [1, 0, 1, 2]]);
+  activity.press('ArrowLeft', 'Enter', 'Enter');
+  assert.match(root.querySelector('.status').textContent, /^Solved/);
+  activity.unmount();
+});
+
+test('parcels: drag either way, tap twice to take away, tap two corners', async () => {
   made = [{ size: 3, clues: [{ cell: 0, area: 4, shape: '' }, { cell: 2, area: 3, shape: 'tall' }, { cell: 6, area: 0, shape: '' }],
     parcels: [[0, 0, 2, 2], [2, 0, 1, 3], [0, 2, 2, 1]] }];
   const activity = await mount('parcels');
@@ -244,7 +257,11 @@ test('parcels: drag either way, tap to take away, tap two corners', async () => 
   const says = () => root.querySelector('.status').textContent;
   drag([1.5, 1.5], [0.5, 0.5]);
   assert.deepStrictEqual(drawn(), [[0, 0, 2, 2]]);
-  drag([1.5, 1.5], [1.5, 1.5]); // a tap
+  drag([0.5, 0.5], [1.5, 1.5]); // the same once more
+  assert.deepStrictEqual(drawn(), [[0, 0, 2, 2]]);
+  drag([1.5, 1.5], [1.5, 1.5]); // a tap picks it, also the one just drawn
+  assert.deepStrictEqual(drawn(), [[0, 0, 2, 2]]);
+  drag([1.5, 1.5], [1.5, 1.5]);
   assert.deepStrictEqual(drawn(), []);
   drag([0.5, 0.5], [1.5, 0.5]);
   assert.strictEqual(says(), 'The clue says 4. Drag on, or tap it to clear');

@@ -1,9 +1,10 @@
 // How hard the next puzzle is. The user picks where to start; from there one
 // rule holds for every game: NEED clean ones in a row go a step up, and quick
-// ones count twice. A mistake or hint starts the count again, the next one after
-// that goes a step down. The functions down to `chess` are pure.
-//   form = { up, points, at, usual: { [step]: ms }, best: { [step]: ms }, day, today }
+// ones count twice. A mistake or hint starts the count again, and two such in a
+// row go a step down. The functions down to `chess` are pure.
+//   form = { up, points, helps, at, usual: { [step]: ms }, best: { [step]: ms }, day, today }
 //   one per game. up: steps from the start; points: of NEED, towards the next;
+//   helps: how many in a row needed help;
 //   today: how many were solved on that day. Chess has { pace, usual: ms } instead.
 (function (BT) {
   const KEY = 'form'; // { [game]: form }
@@ -21,10 +22,11 @@
   const SLOW = 1.6;
   const REST = 12 * 36e5; // after half a day it starts near the start again
 
-  const empty = () => ({ up: 0, points: 0, at: 0, usual: {}, best: {}, day: null, today: 0 });
+  const empty = () => ({ up: 0, points: 0, helps: 0, at: 0, usual: {}, best: {}, day: null, today: 0 });
   // Until 1.7 there was one number, `lift`, with the part of a step behind the point.
   const known = ({ lift, ...form }) => ({ ...empty(), ...(lift === undefined ? {} : { up: Math.floor(lift + 1e-9) }), ...form });
   const onDay = (form, day) => (form.day === day ? form : { ...form, day, today: 0 });
+  const rested = (form, now) => (now - form.at > REST ? { ...form, up: Math.trunc(form.up / 2), points: 0, helps: 0 } : form);
   const within = (n, low, high) => Math.min(high, Math.max(low, n));
   const paceOf = (ms, usual) => (!usual ? 'usual' : ms < usual * QUICK ? 'quick' : ms > usual * SLOW ? 'slow' : 'usual');
   const mean = (usual, ms) => Math.round(usual ? usual * 0.7 + ms * 0.3 : ms);
@@ -40,21 +42,25 @@
 
   // The form after one puzzle. how: see run.js. first, last: there is no easier, or no harder step.
   function after(before, { how, ms, step: at, first = false, last = false }, now, day = null) {
-    const form = known(before);
+    const form = rested(known(before), now);
     const usual = form.usual[at];
-    let { up, points } = form;
-    if (now - form.at > REST) [up, points] = [Math.trunc(up / 2), 0];
+    let { up, points, helps } = form;
     if (how === 'clean') {
+      helps = 0;
       points += paceOf(ms, usual) === 'quick' ? 2 : 1;
       if (last) points = Math.min(points, NEED - 1);
       else if (points >= NEED) [up, points] = [up + 1, 0];
-    } else if (points && how !== 'miss') points = 0;
-    else [up, points] = [first ? up : Math.max(LEAST, up - 1), 0];
+    } else {
+      points = 0;
+      helps++;
+      if (how === 'miss' || helps >= 2) [up, helps] = [first ? up : Math.max(LEAST, up - 1), 0];
+    }
     const best = how === 'clean' && ms && !(form.best[at] <= ms) ? { ...form.best, [at]: ms } : form.best;
     return {
       ...onDay(form, day),
       up,
       points,
+      helps,
       best,
       today: onDay(form, day).today + (how === 'miss' ? 0 : 1),
       at: now,
@@ -73,12 +79,13 @@
   function chessAfter({ pace = 0, usual = 0 } = {}, clean, ms) {
     if (!clean) return { pace: Math.min(0, pace), usual, last: 'usual' };
     const last = paceOf(ms, usual);
-    const next = { quick: pace + 1, slow: pace - 1, usual: pace - Math.sign(pace) }[last];
+    // It has the sign of the last one, so what the card says about that one is true.
+    const next = { quick: Math.max(0, pace) + 1, slow: Math.min(0, pace) - 1, usual: pace - Math.sign(pace) }[last];
     return { pace: within(next, -3, 3), usual: mean(usual, ms), last };
   }
 
   const day = () => BT.stats.dayKey(new Date());
-  const load = async (game) => onDay(known((await chrome.storage.local.get([KEY]))[KEY]?.[game] || {}), day());
+  const load = async (game) => onDay(rested(known((await chrome.storage.local.get([KEY]))[KEY]?.[game] || {}), Date.now()), day());
   let queue = Promise.resolve();
   function change(game, make) {
     queue = queue.catch(() => {}).then(async () => {
@@ -97,7 +104,7 @@
   const recordChess = (clean, ms) => change('chess', (form) => chessAfter(form, clean, ms));
   const loadChess = async () => (await chrome.storage.local.get([KEY]))[KEY]?.chess || {};
   // Another start: from there again.
-  const reset = (game) => change(game, (form) => form && { ...known(form), up: 0, points: 0 });
+  const reset = (game) => change(game, (form) => form && { ...known(form), up: 0, points: 0, helps: 0 });
 
   BT.ramp = { KEY, STEPS, BASES, NAMES, NEED, empty, step, after, chess, chessAfter, load, record, recordChess, loadChess, reset };
 })(globalThis.BrainTease = globalThis.BrainTease || {});

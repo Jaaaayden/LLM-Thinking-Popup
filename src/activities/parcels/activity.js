@@ -182,11 +182,12 @@
       this.last = null;
       this.picked = false;
     }
-    // What a tap here makes of the last parcel, or null. It works like a drag from that parcel to here.
+    // What a tap here makes of the last parcel, or null. It works like a drag from that parcel to here. With the
+    // keys only for one that was picked: there the next parcel often begins right beside the last.
     stretched(cell) {
       const { level, drawn } = this.api;
       const was = this.last && drawn.find((rect) => parcels.same(rect, this.last)); // it may be undone since
-      if (!was || (!this.picked && !parcels.beside(this.size, was, cell))) return null;
+      if (!was || (!this.picked && (this.keys || !parcels.beside(this.size, was, cell)))) return null;
       const rect = this.trim(parcels.stroke(level, was, [cell]).rect, was[1] * this.size + was[0], was);
       return parcels.check(level, rect) === 'fits' && !parcels.same(rect, was) ? { rect, was } : null;
     }
@@ -213,7 +214,7 @@
         if (mine) return this.settle(this.trim(parcels.stroke(level, draft, [cell]).rect, cell), { taken });
       }
       const there = parcels.at(level, drawn, cell);
-      if (there && !(this.last && parcels.same(there, this.last))) {
+      if (there && !(this.picked && parcels.same(there, this.last))) {
         this.last = there;
         this.picked = true;
         this.extra.replaceChildren();

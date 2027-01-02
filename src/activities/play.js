@@ -51,7 +51,7 @@
     const pips = el('span', { class: 'pips', 'aria-hidden': 'true' }, ...Array.from({ length: BT.ramp.NEED }, () => el('i')));
     const ahead = el('span', { class: 'soft' });
     const next = el('div', { class: 'next', title: BT.play.RULE, hidden: true }, pips, ahead);
-    const lift = el('span', { class: 'soft lift', title: 'Added to the rating of the next puzzle' });
+    const lift = el('span', { class: 'soft lift', title: 'ELO added to the puzzles you usually get' });
     const mine = el('span', { class: 'mine' });
     const own = Object.fromEntries(['now', 'best', 'usual', 'today'].map((name) => [name, el('dd')]));
     const more = (text) => el('span', { class: 'more' }, text); // left out where there is little room
@@ -118,6 +118,7 @@
       if (milestone) for (const node of [chip, root.querySelector('.run')]) node.animate([{}, { boxShadow: '0 0 0 4px #f59e0b66, 0 0 28px #f59e0b80', offset: .3 }, {}], { duration: 900, easing: 'ease-out' });
     }
     if (game === 'chess') BT.run.load().then((run) => { if (!drawn) draw(run); });
+    ctx.sounds.changed = showSound; // switched somewhere else, see card.js
     showSound();
 
     // The user's times at this step. fresh: they have just changed.
@@ -158,7 +159,7 @@
       lift({ row, pace }) {
         const signed = (n) => `${n > 0 ? '+' : '−'}${Math.abs(n)}`;
         const parts = [row && `${signed(row)} for the streak`, pace && `${signed(pace)} for ${pace > 0 ? 'speed' : 'taking longer'}`].filter(Boolean);
-        lift.textContent = parts.length ? `Next ELO: ${parts.join(', ')}` : '';
+        lift.textContent = parts.length ? `Next: your usual ${parts.join(', ')}` : '';
       },
       async level(at, from) {
         step = at;
@@ -190,5 +191,5 @@
       }
     };
   };
-  BT.play.RULE = '3 in a row without a mistake or hint go a step up, and quick ones count twice. Two that need help go a step down.';
+  BT.play.RULE = '3 in a row without a mistake or hint go a step up, and quick ones count twice. Two in a row with help go a step down.';
 })(globalThis.BrainTease = globalThis.BrainTease || {});

@@ -187,12 +187,12 @@ test('speed and a streak move the next puzzle, and it says so', async () => {
   await t.settings({ view: 'full', onReady: 'stay' });
   await send();
   const card = await t.card(page);
-  await card.getByText('Next ELO: +20 for the streak', { exact: true }).waitFor();
+  await card.getByText('Next: your usual +20 for the streak', { exact: true }).waitFor();
   await endReply();
   await t.says(page, 'Answer ready|Stays open');
   await t.click(card, 'a1', 'a8');
-  await card.getByText('Solved! Quick: a harder one next').waitFor();
-  await card.getByText('Next ELO: +40 for the streak, +40 for speed').waitFor();
+  await card.getByText('Solved quickly! Next +40 ELO.').waitFor();
+  await card.getByText('Next: your usual +40 for the streak, +40 for speed').waitFor();
   assert.strictEqual((await t.stored('form')).chess.pace, 1);
 });
 
@@ -232,6 +232,39 @@ test('nothing begun: the card closes soon after the answer', async () => {
   await endReply();
   await t.says(page, 'Answer ready|Closing');
   await t.closed(page, 3500);
+});
+
+test('solved by clicks, and the next one left alone: the card closes', async () => {
+  await send();
+  const card = await t.card(page);
+  await t.click(card, 'a1', 'a8');
+  await card.getByText(/^Solved/).waitFor();
+  await card.getByText(/find the best move/).waitFor();
+  await endReply();
+  await t.says(page, 'Answer ready|Closing');
+  await t.closed(page, 3500);
+});
+
+test('an answer that comes while "Solved" is on show brings no new puzzle; Enter does', async () => {
+  await t.settings({ onReady: 'stay' });
+  await send();
+  const card = await t.card(page);
+  await t.click(card, 'a1', 'a8');
+  await card.getByText(/^Solved/).waitFor();
+  await endReply();
+  await card.getByText('Next puzzle').waitFor();
+  await page.waitForTimeout(1500);
+  assert.strictEqual(await card.getByText(/^Solved/).count(), 1);
+  await card.locator('.board').press('Enter');
+  await card.getByText(/find the best move/).waitFor();
+});
+
+test('sound switched off in another tab is off in an open card at once', async () => {
+  await send();
+  const card = await t.card(page);
+  await card.getByRole('button', { name: 'Sound on' }).waitFor();
+  await t.settings({ sound: false });
+  await card.getByRole('button', { name: 'Sound off' }).waitFor();
 });
 
 test('Close now keeps the puzzle for the next wait, and one more puzzle is allowed', async () => {

@@ -190,6 +190,7 @@
       ctx.started?.();
       store.boards[store.step] = null;
       await rated;
+      form = await BT.ramp.load(game.id); // the popup may have set another start
       if (!gone) show(wanted().step);
     }
     async function choose(next) {

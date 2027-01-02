@@ -16,8 +16,8 @@
     const play = BT.play(root, ctx, GAME);
     const board = el('div', { class: 'sudoku', role: 'grid' });
     play.space.append(board);
-    const next = el('button', { class: 'primary', onclick: () => { ctx.started(); fresh(); } }, 'New grid');
-    const clear = el('button', { class: 'clear', onclick: () => put(0), title: 'Backspace' }, 'Clear');
+    const next = el('button', { class: 'primary', onclick: () => { ctx.started(); fresh(); } }, 'Next sudoku');
+    const clear = el('button', { class: 'clear', onclick: () => put(0), title: 'Backspace' }, 'Erase');
     const pad = el('div', { class: 'pad' });
 
     async function fresh() {
@@ -69,7 +69,7 @@
         cell.ariaLabel = `row ${Math.floor(i / size) + 1}, column ${(i % size) + 1}: ${grid[i] || 'empty'}`;
       });
       // A number that is on the board often enough is done with.
-      [...pad.children].forEach((b, i) => b.classList.toggle('used', i < size && grid.filter((n) => n === i + 1).length >= size));
+      [...pad.children].forEach((b, i) => b.classList.toggle('used', i < size && grid.filter((n, j) => n === i + 1 && !bad.includes(j)).length >= size));
       play.time(clock.read());
     }
     function pick(i) {
@@ -77,7 +77,7 @@
       draw();
     }
     function put(n) {
-      if (done || given[at]) return;
+      if (done || given[at] || grid[at] === n) return; // the same again, e.g. a double click, is no second mistake
       grid[at] = n;
       if (n) {
         const clash = BT.sudoku.clashes(grid).includes(at);
@@ -100,7 +100,7 @@
       play.say(BT.solvedText({ mistakes: slips }), 'good');
       play.controls(next);
       BT.ripple(cells, size, at);
-      play.solved({ how: slips > 1 ? 'helped' : 'clean', ms, step });
+      play.solved({ how: slips ? 'helped' : 'clean', ms, step });
       ctx.finished();
     }
 
