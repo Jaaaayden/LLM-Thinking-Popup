@@ -13,7 +13,7 @@
   </header>
   <section id="consent" hidden>
     <b>Before BrainTease starts</b>
-    <div class="field"><button id="agree">Agree and start</button><a id="policy" target="_blank" rel="noreferrer">Privacy</a></div>
+    <div class="field"><button id="agree" class="primary">Agree and start</button><a id="policy" target="_blank" rel="noreferrer">Privacy</a></div>
   </section>
   <p id="openNote" class="bad" hidden></p>
   <nav role="tablist" aria-label="Settings">
@@ -34,49 +34,50 @@
         <label><input type="radio" name="delay" value="10" data-setting="startDelay"><span>10 s</span></label>
         <label><input type="radio" name="delay" value="20" data-setting="startDelay"><span>20 s</span></label>
       </div>
-      <p id="delayHint" class="soft"></p>
+      <p id="delayHint" class="help"></p>
     </fieldset>
-    <label class="field" data-not-for="feed">When the answer is ready
+    <label class="field" data-not-for="feed">Answer ready
       <select data-setting="onReady">
         <option value="close">Close after this one</option>
         <option value="stay">Stay open</option>
       </select>
     </label>
-    <label class="field" data-not-for="feed">Show it as
+    <label class="field" data-not-for="feed">Show as
       <select data-setting="view">
         <option value="small">Small card</option>
         <option value="full">Full screen</option>
       </select>
     </label>
-    <div id="sites" class="sites" role="group" aria-label="Sites"></div>
   </section>
+  <p class="title" id="sitesTitle">Use it on</p>
+  <section id="sites" class="sites" role="group" aria-labelledby="sitesTitle"></section>
 
   <section>
-    <div class="field"><span>Not showing up? </span><button id="check">Check this site</button></div>
+    <div class="field"><span>Not showing up?</span><button id="check">Check this site</button></div>
     <div id="result" hidden></div>
   </section>
   </div>
 
   <div role="tabpanel" id="activities" aria-labelledby="tab-activities" hidden>
   <section>
-    <label class="field">While waiting, show
+    <label class="field"><span>While waiting, show</span>
       <select data-setting="activity">
-        <option value="chess">Chess, find the best move</option>
-        <option value="cards">Cards, your own flashcards</option>
-        <option value="sudoku">Sudoku, 4×4 or 6×6</option>
-        <option value="meander">Meander, a path puzzle</option>
-        <option value="parcels">Parcels, a map puzzle</option>
+        <option value="chess">Chess</option>
+        <option value="cards">Cards</option>
+        <option value="sudoku">Sudoku</option>
+        <option value="meander">Meander</option>
+        <option value="parcels">Parcels</option>
         <option value="video">Video</option>
         <option value="feed">Feed window</option>
         <option value="off">Nothing</option>
       </select>
     </label>
-    <label class="field"><span><b>Harder when it goes well</b><br><span class="soft">3 in a row without help: a step harder, in chess a higher ELO. Quick ones count more</span></span>
+    <label class="field"><span>Harder when it goes well<br><span class="help">3 in a row without help, e.g. Easy to Easy&nbsp;+</span></span>
       <input type="checkbox" class="switch" role="switch" data-setting="harder"></label>
   </section>
   <section class="rows">
     <details name="activity" data-activity="chess">
-      <summary><b>Chess</b><span class="state"></span></summary>
+      <summary><b>Chess</b> <span class="soft">find the best move</span><span class="state"></span></summary>
       <div class="inside">
         <label class="field">Puzzles
           <select id="puzzleLevel" data-setting="puzzleDifficulty">
@@ -90,11 +91,11 @@
         </label>
         <div id="level" class="field"></div>
         <div id="account"></div>
-        <label class="field">Daily puzzle from Lichess <input type="checkbox" class="switch" role="switch" data-setting="daily"></label>
+        <label class="field">Daily puzzle from Lichess<input type="checkbox" class="switch" role="switch" data-setting="daily"></label>
       </div>
     </details>
     <details name="activity" data-activity="cards">
-      <summary><b>Cards</b><span class="state"></span></summary>
+      <summary><b>Cards</b> <span class="soft">your flashcards</span><span class="state"></span></summary>
       <div class="inside">
         <div class="field"><span id="cardCount" class="soft"></span> <button id="notes">Decks and import</button></div>
       </div>
@@ -109,7 +110,7 @@
             <label><input type="radio" name="baseSudoku" value="hard" data-setting="baseSudoku"><span>Hard</span></label>
           </div>
         </div>
-        <p class="soft now" data-game="sudoku"></p>
+        <p class="help now" data-game="sudoku"></p>
       </div>
     </details>
     <details name="activity" data-activity="meander">
@@ -122,7 +123,7 @@
             <label><input type="radio" name="baseMeander" value="hard" data-setting="baseMeander"><span>Hard</span></label>
           </div>
         </div>
-        <p class="soft now" data-game="meander"></p>
+        <p class="help now" data-game="meander"></p>
       </div>
     </details>
     <details name="activity" data-activity="parcels">
@@ -135,17 +136,17 @@
             <label><input type="radio" name="baseParcels" value="hard" data-setting="baseParcels"><span>Hard</span></label>
           </div>
         </div>
-        <p class="soft now" data-game="parcels"></p>
+        <p class="help now" data-game="parcels"></p>
       </div>
     </details>
     <details name="activity" data-activity="video">
-      <summary><b>Videos</b><span class="state"></span></summary>
+      <summary><b>Video</b><span class="state"></span></summary>
       <div class="inside">
         <div id="videoTopics" class="chips" role="group" aria-label="Video topics"></div>
-        <p id="videoCount" class="soft"></p>
+        <p id="videoCount" class="help"></p>
         <textarea id="videos" rows="3" spellcheck="false" aria-label="YouTube links, one per line"
           placeholder="One link per line, e.g. youtube.com/playlist?list=..."></textarea>
-        <p id="videoNote" class="soft"></p>
+        <p id="videoNote" class="help"></p>
       </div>
     </details>
     <details name="activity" data-activity="feed">
@@ -157,7 +158,7 @@
             <option value="instagram">Instagram Reels</option>
           </select>
         </label>
-        <label class="field">Open a topic instead of my feed
+        <label class="field">Topic instead of my feed
           <select data-setting="feedMix">
             <option value="never">Never</option>
             <option value="sometimes">1 time in 3</option>
@@ -167,15 +168,15 @@
         <div id="feedTopics">
           <div class="chips" role="group" aria-label="Feed topics"></div>
           <input type="text" id="feedOwn" aria-label="More topics" placeholder="More, e.g. jazz, street photography">
-          <p class="soft">Topics left out are never opened.</p>
+          <p class="help">Topics left out are never opened.</p>
         </div>
-        <label class="field">When the answer is ready
+        <label class="field">Answer ready
           <select data-setting="feedOnReady">
             <option value="minimize">Minimise it</option>
             <option value="leave">Leave it open</option>
           </select>
         </label>
-        <p class="soft">Opens the real site in a small window, signed in as you.</p>
+        <p class="help">The real site in a small window, signed in as you.</p>
       </div>
     </details>
   </section>
@@ -184,17 +185,19 @@
   <div role="tabpanel" id="stats" aria-labelledby="tab-stats" hidden>
   <section>
     <dl class="big">
-      <div><dd id="run"></dd><dt>chess puzzles in a row today</dt></div>
-      <div><dd id="bestRun"></dd><dt>best run</dt></div>
+      <div><dd id="run"></dd><dt>chess in a row today</dt></div>
+      <div><dd id="bestRun"></dd><dt>best in a row</dt></div>
     </dl>
+  </section>
+  <section>
     <dl>
       <div><dd id="streak"></dd><dt>day streak</dt></div>
       <div><dd id="solved"></dd><dt>puzzles solved</dt></div>
       <div><dd id="average"></dd><dt>average</dt></div>
       <div><dd id="best"></dd><dt>best sitting</dt></div>
     </dl>
-    <button id="reset" class="link">Reset stats</button>
   </section>
+  <button id="reset" class="link">Reset stats</button>
   </div>
 
   <script src="../src/shared/dom.js"></script>

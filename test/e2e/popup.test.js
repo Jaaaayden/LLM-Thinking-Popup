@@ -134,6 +134,23 @@ test('Activities: each one has its settings, whichever is shown while waiting', 
   await p.close();
 });
 
+test('no label wraps, and everything that is on or off is the same switch', async () => {
+  await t.inExtension(() => chrome.storage.sync.clear());
+  const p = await popup();
+  await p.setViewportSize({ width: 340, height: 600 });
+  const look = () => p.evaluate(() => [...document.querySelectorAll('.field, .sites label, summary, legend')].flatMap((row) => [...row.querySelectorAll('*'), row]
+    .flatMap((e) => [...e.childNodes]).filter((n) => n.nodeType === 3 && n.data.trim() && !n.parentNode.closest('select, .help, #level'))
+    .filter((n) => { const r = document.createRange(); r.selectNodeContents(n); return new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size > 1; }).map((n) => n.data.trim())));
+  assert.deepStrictEqual(await look(), []);
+  await p.getByRole('tab', { name: 'Activities' }).click();
+  for (const id of ['cards', 'sudoku', 'meander', 'parcels', 'video', 'feed', 'chess']) {
+    await p.locator(`[data-activity=${id}] summary`).click();
+    assert.deepStrictEqual(await look(), [], id);
+  }
+  assert.strictEqual(await p.locator('input[type=checkbox]:not(.switch[role=switch])').count(), 0);
+  await p.close();
+});
+
 test('Activities: the base for each game, and what the streak makes of it', async () => {
   await t.inExtension(async () => {
     await chrome.storage.sync.clear();
