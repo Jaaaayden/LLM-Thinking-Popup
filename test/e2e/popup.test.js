@@ -142,7 +142,7 @@ test('Activities: the base for each game, and what the streak makes of it', asyn
   });
   const p = await popup(null, 'Activities');
   assert.strictEqual(await p.locator('#general').isVisible(), false);
-  await p.getByText('Now at Easy +, from your last ones').waitFor();
+  await p.getByText('Now at Easy +, 3 more in a row for Medium').waitFor();
   await p.getByLabel('Harder when it goes well').uncheck();
   await p.getByText('Now at Easy +').waitFor({ state: 'hidden' });
   await p.getByLabel('Harder when it goes well').check();
@@ -151,7 +151,7 @@ test('Activities: the base for each game, and what the streak makes of it', asyn
   const chat = await t.openChat('https://claude.ai/new');
   await t.send(chat);
   const card = await t.card(chat);
-  await card.getByText('Rows, columns, blocks: 1 to 6').waitFor();
+  await card.getByText('1 to 6, once each').waitFor();
   assert.strictEqual((await t.saved('sudoku')).step, 'hard');
   assert.strictEqual(await card.locator('.raised:visible').count(), 0);
   // It opens where it was closed.

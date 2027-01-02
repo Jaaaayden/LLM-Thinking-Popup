@@ -67,34 +67,71 @@ test('run: two quick results are both kept', async () => {
 const HOUR = 36e5;
 const play = (results, form = ramp.empty()) => results.reduce((f, [how, ms], i) => ramp.after(f, { how, ms, step: 'easy' }, 1e12 + i * 60000), form);
 
-test('ramp: quick ones raise it faster than slow ones, and mistakes lower it', () => {
-  const usual = [['clean', 20000], ['clean', 20000]];
-  const quick = play([...usual, ['clean', 9000]]).lift;
-  const slow = play([...usual, ['clean', 60000]]).lift;
-  assert.ok(quick > slow && slow > play(usual).lift);
-  assert.ok(play([...usual, ['helped', 20000]]).lift < play(usual).lift);
-  assert.ok(play([...usual, ['miss', 20000]]).lift < play([...usual, ['helped', 20000]]).lift);
+test('ramp: three in a row go a step up, quick ones count twice, and help lowers it', () => {
+  const at = (...results) => { const { up, points } = play(results); return [up, points]; };
+  const [clean, quick, slow, helped] = [['clean', 20000], ['clean', 9000], ['clean', 90000], ['helped', 20000]];
+  assert.deepStrictEqual(at(clean, clean), [0, 2]);
+  assert.deepStrictEqual(at(clean, clean, slow), [1, 0]); // three in a row
+  assert.deepStrictEqual(at(clean, quick), [1, 0]); // a quick one counts twice
+  assert.deepStrictEqual(at(clean, clean, helped), [0, 0]); // the count starts again
+  assert.deepStrictEqual(at(clean, clean, clean, helped), [1, 0]); // one with help does not cost the step
+  assert.deepStrictEqual(at(clean, clean, clean, clean, helped, helped), [0, 0]); // two in a row do
+  assert.deepStrictEqual(at(clean, clean, clean, helped, clean, helped), [1, 0]);
+  assert.deepStrictEqual(at(helped), [0, 0]); // not at the start either
+  assert.deepStrictEqual(at(helped, helped), [-1, 0]);
 });
 
-test('ramp: never beyond the last step, three above the base or one below it', () => {
-  const high = play(Array(30).fill(['clean', 1000]));
+test('ramp: never beyond the last step, or more than one below the start', () => {
+  const high = { ...ramp.empty(), up: 3 };
   const low = play(Array(30).fill(['miss', 90000]));
-  assert.deepStrictEqual(ramp.step('sudoku', 'easy', high), { step: 'medium2', raised: 3 });
-  assert.deepStrictEqual(ramp.step('sudoku', 'hard', high), { step: 'hard2', raised: 1 });
-  assert.deepStrictEqual(ramp.step('sudoku', 'easy', low), { step: 'easy', raised: 0 });
-  assert.deepStrictEqual(ramp.step('sudoku', 'medium', low), { step: 'easy2', raised: -1 });
-  assert.deepStrictEqual(ramp.step('parcels', 'medium', high, false), { step: 'medium', raised: 0 });
+  assert.strictEqual(low.up, -1);
+  // At the ends there is nothing to save up.
+  const top = ramp.after({ up: 2, points: 2, at: 1e12 }, { how: 'clean', ms: 1000, step: 'hard', last: true }, 1e12);
+  const foot = ramp.after({ up: 0, points: 0, at: 1e12 }, { how: 'helped', ms: 1000, step: 'easy', first: true }, 1e12);
+  assert.deepStrictEqual([top.up, top.points, foot.up], [2, 2, 0]);
+  const on = (...args) => { const { step, raised } = ramp.step(...args); return { step, raised }; };
+  assert.deepStrictEqual(on('sudoku', 'easy', high), { step: 'medium2', raised: 3 });
+  assert.deepStrictEqual(on('sudoku', 'hard', high), { step: 'hard2', raised: 1 });
+  assert.deepStrictEqual(on('sudoku', 'easy', low), { step: 'easy', raised: 0 });
+  assert.deepStrictEqual(on('sudoku', 'medium', low), { step: 'easy2', raised: -1 });
+  assert.deepStrictEqual(on('parcels', 'medium', high, false), { step: 'medium', raised: 0 });
+  assert.deepStrictEqual(ramp.step('sudoku', 'easy', { up: 1, points: 2 }), { step: 'easy2', raised: 1, next: 'medium', left: 1 });
+  assert.strictEqual(ramp.step('parcels', 'hard', high).next, null);
 });
 
 test('ramp: the next day starts near the base again', () => {
-  const evening = { lift: 2.5, at: 1e12, usual: { easy: 10000 } };
-  const soon = ramp.after(evening, { how: 'helped', ms: 10000, step: 'easy' }, 1e12 + HOUR).lift;
-  const later = ramp.after(evening, { how: 'helped', ms: 10000, step: 'easy' }, 1e12 + 20 * HOUR).lift;
-  assert.ok(later < soon - 1);
+  const evening = { lift: 2.5, at: 1e12, usual: { easy: 10000 } }; // as saved until 1.7
+  const soon = ramp.after(evening, { how: 'helped', ms: 10000, step: 'easy' }, 1e12 + HOUR).up;
+  const later = ramp.after(evening, { how: 'helped', ms: 10000, step: 'easy' }, 1e12 + 20 * HOUR).up;
+  assert.deepStrictEqual([soon, later], [2, 1]);
+});
+
+test('ramp: what is shown after a rest is what the next one counts from', async () => {
+  const at = Date.now() - 13 * HOUR;
+  await chrome.storage.local.set({ form: { sudoku: { ...ramp.empty(), up: 1, points: 2, at } } });
+  const shown = await ramp.load('sudoku');
+  assert.deepStrictEqual([shown.up, shown.points], [0, 0]);
+  const next = await ramp.record('sudoku', { how: 'clean', ms: 20000, step: 'easy' });
+  assert.deepStrictEqual([next.up, next.points], [0, 1]);
 });
 
 test('ramp: in chess a streak is worth points from the third on', () => {
-  assert.deepStrictEqual([0, 2, 3, 5, 12, 90].map(ramp.chess), [0, 0, 20, 60, 200, 200]);
+  assert.deepStrictEqual([0, 2, 3, 5, 12, 90].map((n) => ramp.chess(n).all), [0, 0, 20, 60, 200, 200]);
+});
+
+test('ramp: in chess quick ones make the next harder and slow ones easier', () => {
+  const go = (...list) => list.reduce((form, [clean, ms]) => ramp.chessAfter(form, clean, ms), {});
+  const first = [true, 10000];
+  assert.strictEqual(go(first).pace, 0); // nothing to compare with yet
+  assert.deepStrictEqual([go(first, [true, 4000]).pace, go(first, [true, 4000]).last], [1, 'quick']);
+  assert.deepStrictEqual([go(first, [true, 30000]).pace, go(first, [true, 30000]).last], [-1, 'slow']);
+  assert.strictEqual(go(first, [true, 4000], [false, 1000]).pace, 0); // a mistake takes it away
+  // After several of one kind, the other kind counts at once.
+  assert.strictEqual(ramp.chessAfter({ pace: -3, usual: 10000 }, true, 2000).pace, 1);
+  assert.strictEqual(ramp.chessAfter({ pace: 3, usual: 10000 }, true, 90000).pace, -1);
+  assert.strictEqual(go(first, ...Array(9).fill(0).map((_, i) => [true, 4000 * 0.6 ** i])).pace, 3);
+  assert.deepStrictEqual(ramp.chess(5, { pace: 2 }), { row: 60, pace: 80, all: 140 });
+  assert.strictEqual(ramp.chess(0, { pace: -3 }).all, -120);
 });
 
 test('sudoku: every step has one solution, and the harder ones give less', () => {

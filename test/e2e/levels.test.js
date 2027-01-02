@@ -91,6 +91,27 @@ test('meander: drag, drag back, undo, and solve with one long stroke', async () 
   assert.deepStrictEqual((await saved('meander')).drawn, medium.level.path.slice(0, 9));
 });
 
+test('meander: every cell is heard while the pointer moves, and going back too', async () => {
+  await open('meander');
+  const { level: { size, path } } = await saved('meander');
+  await card.evaluate(() => {
+    window.heard = [];
+    const { start } = BrainTease.Sounds.prototype;
+    BrainTease.Sounds.prototype.start = function (name, note) { heard.push([name, note, this.audio.state]); return start.call(this, name, note); };
+  });
+  const heard = () => card.evaluate(() => heard);
+  await page.mouse.move(...await middle(size, path[0]));
+  await page.mouse.down();
+  for (const cell of path.slice(1, 9)) await page.mouse.move(...await middle(size, cell), { steps: 4 });
+  const drawing = await heard(); // the button is still down
+  assert.strictEqual(drawing.length, 8);
+  assert.ok(drawing.every(([name, , state]) => /^meander\/(cell|number)$/.test(name) && state === 'running'), JSON.stringify(drawing));
+  assert.ok(drawing.at(-1)[1] > drawing[0][1]); // the notes climb
+  await page.mouse.move(...await middle(size, path[7]), { steps: 4 });
+  await page.mouse.up();
+  assert.strictEqual((await heard()).at(-1)[0], 'meander/back');
+});
+
 test('nothing moves by itself when the user asked for less motion', async () => {
   await open('meander');
   const { level: { size, path } } = await saved('meander');
@@ -171,7 +192,10 @@ test('parcels: drag, take away, refuse, and solve', async () => {
   const { size, parcels } = level;
   await drag(size, corners(size, parcels[0]));
   assert.deepStrictEqual((await saved('parcels')).drawn, [parcels[0]]);
-  await page.mouse.click(...await middle(size, corners(size, parcels[0])[0]));
+  const tap = async () => page.mouse.click(...await middle(size, corners(size, parcels[0])[0]));
+  await tap(); // picks it
+  assert.deepStrictEqual((await saved('parcels')).drawn, [parcels[0]]);
+  await tap();
   assert.deepStrictEqual((await saved('parcels')).drawn, []);
   await drag(size, [0, size * size - 1]);
   assert.strictEqual(await card.locator('.status').textContent(), 'More than one clue in it. Drag on, or tap it to clear');
@@ -182,9 +206,9 @@ test('parcels: drag, take away, refuse, and solve', async () => {
   assert.deepStrictEqual((await saved('parcels')).drawn, [parcels[0]]);
 
   // From the other corner, and by two taps.
-  await drag(size, corners(size, parcels[1]).reverse());
   for (const cell of corners(size, parcels[2])) await page.mouse.click(...await middle(size, cell));
-  assert.deepStrictEqual((await saved('parcels')).drawn, parcels.slice(0, 3));
+  await drag(size, corners(size, parcels[1]).reverse());
+  assert.deepStrictEqual((await saved('parcels')).drawn, [parcels[0], parcels[2], parcels[1]]);
   for (const rect of parcels.slice(3)) await drag(size, corners(size, rect));
   await card.getByText(/^Solved/).waitFor();
   assert.strictEqual((await t.stored('statsV2')).solved, 1);

@@ -17,6 +17,8 @@
       this.draft = null; // a parcel that does not fit yet: the next drag goes on with it
       this.taken = false; // the draft was a parcel before: one Undo brings that back
       this.corner = null; // the first corner, when drawing by taps or keys
+      this.last = null; // the parcel drawn or tapped last: a tap beside it stretches it
+      this.picked = false; // it was tapped: a tap anywhere stretches it, one on it takes it away
       this.cursor = clues[0].cell;
       this.keys = false; // the cursor shows once a key is used
       this.fields = this.colours();
@@ -92,9 +94,17 @@
     // What is being drawn: { rect, all, live }. live: it follows the pointer or the keys.
     plans() {
       const { drag, draft, corner, keys, cursor, size } = this;
-      if (drag?.moved) return { ...parcels.stroke(this.api.level, drag.base, drag.path), live: true };
-      if (corner !== null) return { rect: parcels.between(size, corner, keys ? cursor : corner), live: true };
+      if (drag?.moved) return { ...this.stroke(), live: true };
+      if (corner !== null) return { rect: this.trim(parcels.between(size, corner, keys ? cursor : corner), corner), live: true };
       return draft && { rect: draft };
+    }
+
+    // Without the parts that run over other parcels, where that makes it fit.
+    trim(rect, from, was = null) { return parcels.trim(this.api.level, this.api.drawn.filter((other) => other !== was), rect, from); }
+    stroke() {
+      const { base, path, was } = this.drag;
+      const { rect, all } = parcels.stroke(this.api.level, base, path);
+      return { rect: this.trim(rect, path[0], was), all };
     }
 
     // Solid when it fits, dashed when it does not. When the pointer has come back
@@ -103,6 +113,7 @@
     preview() {
       this.plan?.remove();
       this.plan = null;
+      for (const [key, node] of this.nodes) node.classList.toggle('picked', this.picked && key === this.last?.join());
       this.spot.style.opacity = this.keys ? 1 : 0;
       this.spot.style.transform = `translate(${(this.cursor % this.size) * 100}px, ${Math.floor(this.cursor / this.size) * 100}px)`;
       this.root.setAttribute('aria-label', this.describe());
@@ -140,6 +151,7 @@
       const { level, drawn, change, say, sounds } = this.api;
       this.corner = this.drag = this.draft = null;
       this.taken = false;
+      this.forget();
       if (was && parcels.same(was, rect)) {
         say('');
         return this.preview();
@@ -150,13 +162,15 @@
         this.draft = rect;
         this.taken = taken || !!was;
         if (was) change(rest); else this.api.redraw();
+        sounds.play('parcels/loose');
         const why = this.why(parcels.check(level, rect), rect);
         return say(`${why[0].toUpperCase()}${why.slice(1)}. Drag on, or tap it to clear`);
       }
       const cells = level.size ** 2 - next.reduce((sum, [, , w, h]) => sum + w * h, 0);
       say(`${cells} ${cells === 1 ? 'cell' : 'cells'} left`);
-      sounds.play('moveSelf');
+      this.last = rect;
       change(next, taken);
+      if (!this.over) sounds.play('parcels/place');
     }
     // Does a stroke or a tap here go on with the draft? Not from another parcel.
     ofDraft(cell) {
@@ -164,14 +178,27 @@
       const { draft, size } = this;
       return !!draft && (parcels.holds(draft, size, cell) || (!parcels.at(level, drawn, cell) && parcels.joins(level, draft, cell)));
     }
-    // Clears a draft, takes a parcel away, or marks a corner and finishes at the
+    forget() {
+      this.last = null;
+      this.picked = false;
+    }
+    // What a tap here makes of the last parcel, or null. It works like a drag from that parcel to here. With the
+    // keys only for one that was picked: there the next parcel often begins right beside the last.
+    stretched(cell) {
+      const { level, drawn } = this.api;
+      const was = this.last && drawn.find((rect) => parcels.same(rect, this.last)); // it may be undone since
+      if (!was || (!this.picked && (this.keys || !parcels.beside(this.size, was, cell)))) return null;
+      const rect = this.trim(parcels.stroke(level, was, [cell]).rect, was[1] * this.size + was[0], was);
+      return parcels.check(level, rect) === 'fits' && !parcels.same(rect, was) ? { rect, was } : null;
+    }
+    // Clears a draft, picks a parcel to stretch or takes it away, or marks a corner and finishes at the
     // other one. Right beside a draft it adds to it.
     tap(cell) {
       const { level, drawn, change, say } = this.api;
       const { size, corner, draft, taken } = this;
       if (corner !== null) {
         const one = parcels.between(size, cell, cell);
-        if (cell !== corner || parcels.check(level, one) === 'fits') return this.settle(parcels.between(size, corner, cell));
+        if (cell !== corner || parcels.check(level, one) === 'fits') return this.settle(this.trim(parcels.between(size, corner, cell), corner));
         this.corner = null;
         say('');
         return this.preview();
@@ -184,13 +211,26 @@
           say('Cleared');
           return this.api.redraw();
         }
-        if (mine) return this.settle(parcels.stroke(level, draft, [cell]).rect, { taken });
+        if (mine) return this.settle(this.trim(parcels.stroke(level, draft, [cell]).rect, cell), { taken });
       }
       const there = parcels.at(level, drawn, cell);
+      if (there && !(this.picked && parcels.same(there, this.last))) {
+        this.last = there;
+        this.picked = true;
+        this.extra.replaceChildren();
+        this.api.redraw();
+        this.api.sounds.play('parcels/grow');
+        return say(this.keys ? 'Enter on a cell stretches it to there, on it again takes it away' : 'Tap a cell to stretch it to there, or tap it again to take it away');
+      }
       if (there) {
+        this.forget();
         say('Parcel taken away');
+        this.api.sounds.play('parcels/away');
         return change(parcels.remove(drawn, there));
       }
+      const grown = this.stretched(cell);
+      if (grown) return this.settle(grown.rect, { was: grown.was });
+      this.forget();
       this.corner = cell;
       this.extra.replaceChildren();
       this.api.redraw();
@@ -231,22 +271,30 @@
         Object.assign(drag, { moved: true, ...from, before: { draft: this.draft, taken: this.taken } });
         this.corner = this.draft = null;
         this.taken = false;
+        this.forget();
       }
       drag.path.push(to);
+      const area = this.area;
       this.preview();
+      if (this.area !== area) this.api.sounds.play('parcels/grow', Math.min(12, this.area - 1));
+    }
+    // Of what is being drawn, in cells.
+    get area() {
+      const { rect } = this.plans() || {};
+      return rect ? rect[2] * rect[3] : 0;
     }
     up() {
       const { drag } = this;
       if (!drag) return;
       this.cursor = drag.path.at(-1);
-      if (drag.moved) return this.settle(parcels.stroke(this.api.level, drag.base, drag.path).rect, drag);
+      if (drag.moved) return this.settle(this.stroke().rect, drag);
       this.drag = null;
       this.tap(this.cursor);
     }
 
     onKey(key) {
       if (key === 'Backspace' && this.taken) return false; // Undo: it brings the parcel back
-      if ((key === 'Backspace' || key === 'Escape') && (this.corner !== null || this.draft)) {
+      if ((key === 'Backspace' || key === 'Escape') && (this.corner !== null || this.draft || (this.picked && key === 'Escape'))) {
         this.cancel();
         this.api.redraw();
         this.api.say('');
@@ -296,6 +344,7 @@
       const only = this.unfinished && !this.taken;
       this.taken = false;
       this.drag = this.corner = this.draft = null;
+      this.forget();
       this.preview();
       return only;
     }

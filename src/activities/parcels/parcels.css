@@ -3,6 +3,7 @@
 .parcels .parcel { animation: parcels-in .24s cubic-bezier(.3, 1.35, .5, 1); }
 @keyframes parcels-in { from { transform: scale(.86); opacity: 0; } }
 .parcels .parcel rect:first-child { fill: var(--field); stroke: var(--edge); stroke-width: 6; }
+.parcels .picked rect:first-child { stroke: var(--ring); stroke-width: 9; }
 .parcels .furrows { opacity: .3; }
 .parcels pattern path { stroke: #2b2b20; stroke-width: 2.4; stroke-linecap: round; fill: none; }
 .parcels .look-0 { --field: #a9cf8e; --edge: #41702a; }

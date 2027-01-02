@@ -10,7 +10,7 @@
     $('consent').hidden = false;
   }
   $('policy').href = BT.consent.POLICY;
-  const STEP_NAMES = { easy: 'Easy', easy2: 'Easy +', medium: 'Medium', medium2: 'Medium +', hard: 'Hard', hard2: 'Hard +' };
+  const { NAMES } = BT.ramp;
 
   // Every control with data-setting reads and writes that setting.
   function set(name, value) {
@@ -75,9 +75,9 @@
     for (const at of document.querySelectorAll('.now')) {
       const { game } = at.dataset;
       const base = settings[`base${game[0].toUpperCase()}${game.slice(1)}`];
-      const { step, raised } = BT.ramp.step(game, base, await BT.ramp.load(game), settings.harder);
-      at.textContent = raised ? `Now at ${STEP_NAMES[step]}, from your last ones` : '';
-      state(game, STEP_NAMES[step]);
+      const { step, raised, next, left } = BT.ramp.step(game, base, await BT.ramp.load(game), settings.harder);
+      at.textContent = [raised && `Now at ${NAMES[step]}`, settings.harder && next && `${left} more in a row for ${NAMES[next]}`].filter(Boolean).join(', ');
+      state(game, NAMES[step]);
     }
   }
 

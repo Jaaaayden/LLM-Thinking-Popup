@@ -8,7 +8,6 @@
   const root = document.getElementById('root');
   const tabs = document.getElementById('tabs');
   const settings = await BT.settings.load();
-  BT.settings.onChange((next) => Object.assign(settings, next)); // for the next puzzle
   const from = new URLSearchParams(location.hash.slice(1));
   let chat = from.get('chat') || 'any';
 
@@ -71,6 +70,13 @@
     }
   };
 
+  BT.settings.onChange((next) => { // for the next puzzle, but sound at once
+    Object.assign(settings, next);
+    if (ctx.sounds.enabled === settings.sound) return;
+    ctx.sounds.enabled = settings.sound;
+    ctx.sounds.changed?.();
+  });
+
   // chosen: picked by hand, so it counts as begun.
   async function open(id, chosen = false) {
     const activity = BT.activities.find((a) => a.id === id) || BT.activities[0];
@@ -132,7 +138,8 @@
     }
     if (e.key === 'Escape' && !e.repeat) send({ type: 'close' });
   });
-  root.addEventListener('pointerdown', () => ctx.touched());
+  // Before the board hears of it: the press that solves a puzzle does not begin the next one.
+  root.addEventListener('pointerdown', () => { ctx.touched(); ctx.sounds.wake(); }, true);
   let noticed = 0;
   addEventListener('pointermove', (e) => {
     if (e.timeStamp - noticed < 400) return;

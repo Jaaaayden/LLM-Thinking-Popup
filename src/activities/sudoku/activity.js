@@ -4,7 +4,6 @@
 
   function mount(root, ctx, saved) {
     let { given, grid, step = 'easy2' } = saved || {};
-    let raised = saved?.raised || 0;
     let base = saved?.base; // the setting it was made for
     let slips = 0; // numbers that clashed: they count for the difficulty, not for a streak
     let clock;
@@ -17,8 +16,8 @@
     const play = BT.play(root, ctx, GAME);
     const board = el('div', { class: 'sudoku', role: 'grid' });
     play.space.append(board);
-    const next = el('button', { class: 'primary', onclick: () => { ctx.started(); fresh(); } }, 'New grid');
-    const clear = el('button', { class: 'clear', onclick: () => put(0), title: 'Backspace' }, 'Clear');
+    const next = el('button', { class: 'primary', onclick: () => { ctx.started(); fresh(); } }, 'Next sudoku');
+    const clear = el('button', { class: 'clear', onclick: () => put(0), title: 'Backspace' }, 'Erase');
     const pad = el('div', { class: 'pad' });
 
     async function fresh() {
@@ -27,7 +26,6 @@
       const now = BT.ramp.step(GAME, base, await BT.ramp.load(GAME), settings.harder);
       if (gone) return;
       ({ step } = now);
-      ({ raised } = now);
       given = BT.sudoku.make(step);
       grid = [...given];
       begin(0, 0);
@@ -52,16 +50,15 @@
         });
       });
       board.replaceChildren(...cells);
-      play.caption(`Rows, columns, blocks: 1 to ${size}`);
-      play.raise(raised);
-      play.level(step);
+      play.caption(el('span', { title: 'Every row, column and block holds each number once' }, `1 to ${size}, once each`));
+      play.level(step, base || step);
       play.say('');
       pad.dataset.size = size;
       pad.replaceChildren(...Array.from({ length: size }, (_, i) => el('button', { onclick: () => put(i + 1) }, String(i + 1))), clear);
       play.controls(pad);
       draw();
     }
-    const save = () => { if (given) ctx.save(done ? null : { given, grid, step, raised, base, slips, elapsed: clock.read() }); };
+    const save = () => { if (given) ctx.save(done ? null : { given, grid, step, base, slips, elapsed: clock.read() }); };
 
     function draw() {
       const bad = BT.sudoku.clashes(grid);
@@ -72,7 +69,7 @@
         cell.ariaLabel = `row ${Math.floor(i / size) + 1}, column ${(i % size) + 1}: ${grid[i] || 'empty'}`;
       });
       // A number that is on the board often enough is done with.
-      [...pad.children].forEach((b, i) => b.classList.toggle('used', i < size && grid.filter((n) => n === i + 1).length >= size));
+      [...pad.children].forEach((b, i) => b.classList.toggle('used', i < size && grid.filter((n, j) => n === i + 1 && !bad.includes(j)).length >= size));
       play.time(clock.read());
     }
     function pick(i) {
@@ -80,26 +77,30 @@
       draw();
     }
     function put(n) {
-      if (done || given[at]) return;
+      if (done || given[at] || grid[at] === n) return; // the same again, e.g. a double click, is no second mistake
       grid[at] = n;
       if (n) {
         const clash = BT.sudoku.clashes(grid).includes(at);
         if (clash) slips++;
-        ctx.sounds.play(clash ? 'illegal' : 'moveSelf');
-      }
+        if (clash) ctx.sounds.play('sudoku/wrong');
+        else if (!BT.sudoku.solved(grid)) ctx.sounds.play('sudoku/number', BT.Sounds.scale(n - 1)); // each number its own note
+      } else ctx.sounds.play('sudoku/clear');
       done = BT.sudoku.solved(grid);
       draw();
+      if (n && !done && BT.sudoku.clashes(grid).includes(at) && !BT.calm()) {
+        cells[at].animate(['0', '-7%', '7%', '-4%', '0'].map((x) => ({ transform: `translateX(${x})` })), { duration: 260, easing: 'ease-out' });
+      }
       save();
       if (done) finish();
     }
     function finish() {
       const ms = clock.read();
       clock.pause();
-      ctx.sounds.play('success');
+      ctx.sounds.play('sudoku/solved');
       play.say(BT.solvedText({ mistakes: slips }), 'good');
       play.controls(next);
       BT.ripple(cells, size, at);
-      play.solved({ how: slips > 1 ? 'helped' : 'clean', ms, step });
+      play.solved({ how: slips ? 'helped' : 'clean', ms, step });
       ctx.finished();
     }
 

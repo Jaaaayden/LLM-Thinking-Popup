@@ -80,10 +80,11 @@ test('sudoku: solve it with keys after coming back to it', async () => {
   await card.locator('.sudoku button').nth(15).click();
   await page.keyboard.press('2');
   assert.strictEqual(await card.locator('.clash').count(), 3); // twice in the row, twice in the column
+  await page.keyboard.press('2'); // the same once more is no second mistake
   await page.keyboard.press('1');
-  await card.getByText(/^Solved/).waitFor();
-  await card.getByText('New grid').click();
-  await card.getByText('Rows, columns, blocks: 1 to 4').waitFor();
+  await card.getByText(/^Solved with 1 mistake!/).waitFor();
+  await card.getByText('Next sudoku').click();
+  await card.getByText('1 to 4, once each').waitFor();
   assert.strictEqual(await t.stored('run'), undefined); // the streak is for chess
 });
 

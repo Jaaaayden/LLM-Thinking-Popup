@@ -24,7 +24,7 @@ Object.assign(globalThis, {
   }
 });
 globalThis.ResizeObserver = class { observe() {} disconnect() {} };
-const BT = require('./helpers/load')('src/shared/active-clock.js', 'src/shared/dom.js', 'src/shared/stats.js', 'src/shared/run.js', 'src/shared/ramp.js', 'src/activities/registry.js', 'src/activities/play.js',
+const BT = require('./helpers/load')('src/card/sounds.js', 'src/shared/active-clock.js', 'src/shared/dom.js', 'src/shared/stats.js', 'src/shared/run.js', 'src/shared/ramp.js', 'src/activities/registry.js', 'src/activities/play.js',
   ...['levels/random', 'levels/frame', 'meander/puzzle', 'meander/draw', 'meander/activity', 'parcels/puzzle', 'parcels/draw', 'parcels/activity']
     .map((file) => `src/activities/${file}.js`));
 Date.now = () => now;
@@ -148,22 +148,29 @@ test('quick clean solves raise the step, a hint lets it down, and the base stays
   ctx.settings.harder = true;
   const activity = await mount('meander');
   const steps = [store.step];
+  const said = [];
   for (let i = 0; i < 5; i++) {
     now += 5000;
     if (i === 4) activity.press('h');
     activity.press(...keysFor(store.boards[store.step].level).slice(store.boards[store.step].drawn.length - 1));
     await settle();
+    said.push(root.querySelector('.status').textContent);
     activity.press('Enter');
     await settle(); await settle();
     steps.push(store.step);
   }
-  assert.deepStrictEqual(steps, ['easy', 'easy', 'easy2', 'easy2', 'medium', 'easy2']);
+  // Three in a row for the first step up; the hint only starts the count again.
+  assert.deepStrictEqual(steps, ['easy', 'easy', 'easy', 'easy2', 'easy2', 'easy2']);
+  assert.match(said[0], /^Solved! 2 more in a row for Easy \+$/);
+  assert.match(said[2], /^Solved! Next: Easy \+$/);
+  assert.match(said[4], /^Solved with 1 hint! 3 more in a row for Medium$/);
   assert.strictEqual(root.querySelector('select').value, 'easy');
-  assert.strictEqual(root.querySelector('.raised').textContent, '+1');
+  assert.strictEqual(root.querySelector('.raised').textContent, 'now Easy +');
+  assert.strictEqual(root.querySelectorAll('.pips .on').length, 0);
   assert.strictEqual(stats.run, undefined); // the streak is for chess
   const { best, usual, today } = stats.form.meander;
-  assert.deepStrictEqual([best.easy, best.medium, today], [5000, undefined, 5]); // with a hint is no best
-  assert.ok(usual.medium);
+  assert.deepStrictEqual([best.easy, best.easy2 > 0, today], [5000, true, 5]); // with a hint is no best
+  assert.ok(usual.easy2);
   ctx.settings.harder = false;
 });
 
@@ -228,7 +235,20 @@ test('a pause in the middle of a stroke ends the stroke', async () => {
   activity.unmount();
 });
 
-test('parcels: drag either way, tap to take away, tap two corners', async () => {
+test('parcels: with the keys, a new one right beside one of any size is a new one', async () => {
+  made = [{ size: 2, clues: [{ cell: 0, area: 0, shape: '' }, { cell: 3, area: 2, shape: '' }, { cell: 2, area: 1, shape: '' }],
+    parcels: [[0, 0, 1, 1], [1, 0, 1, 2], [0, 1, 1, 1]] }];
+  const activity = await mount('parcels');
+  activity.press('ArrowLeft', 'ArrowUp', 'Enter', 'Enter');
+  assert.deepStrictEqual(drawn(), [[0, 0, 1, 1]]);
+  activity.press('ArrowRight', 'Enter', 'ArrowDown', 'Enter');
+  assert.deepStrictEqual(drawn(), [[0, 0, 1, 1], [1, 0, 1, 2]]);
+  activity.press('ArrowLeft', 'Enter', 'Enter');
+  assert.match(root.querySelector('.status').textContent, /^Solved/);
+  activity.unmount();
+});
+
+test('parcels: drag either way, tap twice to take away, tap two corners', async () => {
   made = [{ size: 3, clues: [{ cell: 0, area: 4, shape: '' }, { cell: 2, area: 3, shape: 'tall' }, { cell: 6, area: 0, shape: '' }],
     parcels: [[0, 0, 2, 2], [2, 0, 1, 3], [0, 2, 2, 1]] }];
   const activity = await mount('parcels');
@@ -237,7 +257,11 @@ test('parcels: drag either way, tap to take away, tap two corners', async () => 
   const says = () => root.querySelector('.status').textContent;
   drag([1.5, 1.5], [0.5, 0.5]);
   assert.deepStrictEqual(drawn(), [[0, 0, 2, 2]]);
-  drag([1.5, 1.5], [1.5, 1.5]); // a tap
+  drag([0.5, 0.5], [1.5, 1.5]); // the same once more
+  assert.deepStrictEqual(drawn(), [[0, 0, 2, 2]]);
+  drag([1.5, 1.5], [1.5, 1.5]); // a tap picks it, also the one just drawn
+  assert.deepStrictEqual(drawn(), [[0, 0, 2, 2]]);
+  drag([1.5, 1.5], [1.5, 1.5]);
   assert.deepStrictEqual(drawn(), []);
   drag([0.5, 0.5], [1.5, 0.5]);
   assert.strictEqual(says(), 'The clue says 4. Drag on, or tap it to clear');
@@ -282,14 +306,14 @@ test('parcels: from the middle to both sides, in one stroke or in two', async ()
   assert.deepStrictEqual([drawn(), !!plan()], [[[0, 1, 3, 1], [0, 0, 3, 1]], false]);
 
   // A tap clears a draft, and so do Undo, Clear and Esc, without touching the rest.
-  for (const drop of [() => stroke([0.5, 2.5]), () => undo.click(), () => activity.press('Escape')]) {
-    stroke([0.5, 2.5], [1.5, 1.5]); // two clues in it
-    assert.match(says(), /^More than one clue in it\. Drag on/);
+  for (const drop of [() => stroke([1.5, 2.5]), () => undo.click(), () => activity.press('Escape')]) {
+    stroke([1.5, 2.5], [2.5, 2.5]);
+    assert.match(says(), /^No clue in it\. Drag on/);
     assert.strictEqual(undo.disabled, false);
     drop();
     assert.deepStrictEqual([drawn(), plan()], [[[0, 1, 3, 1], [0, 0, 3, 1]], null]);
   }
-  stroke([0.5, 2.5], [1.5, 1.5]);
+  stroke([1.5, 2.5], [2.5, 2.5]);
   clear.click();
   assert.deepStrictEqual([drawn(), plan()], [[], null]);
   activity.unmount();
@@ -367,11 +391,51 @@ test('parcels: a parcel beside a draft is still a parcel: a tap takes it away, a
   const { stroke, plan } = await rows(level);
   const both = () => { stroke([2.5, 0.5], [1.5, 0.5]); stroke([0.5, 0.5], [0.5, 1.5]); assert.ok(plan()); };
   both();
+  stroke([1.5, 0.5]); // the first tap picks it
+  assert.deepStrictEqual(drawn(), [[1, 0, 2, 1]]);
   stroke([1.5, 0.5]);
   assert.deepStrictEqual(drawn(), []);
   both();
   stroke([1.5, 0.5], [1.5, 1.5]);
   assert.deepStrictEqual(drawn(), [[1, 0, 2, 2]]);
+});
+
+test('parcels: a tap goes on with the parcel tapped before, as a drag from it does', async () => {
+  // A column with "?" at its foot, a row of 3 next to it, and the rest.
+  const level = { size: 3, clues: [{ cell: 3, area: 0, shape: '' }, { cell: 1, area: 2, shape: '' }, { cell: 8, area: 0, shape: '' }], parcels: [[0, 0, 1, 3], [1, 0, 2, 1], [1, 1, 2, 2]] };
+  const { activity, stroke, undo, says } = await rows(level);
+  stroke([0.5, 0.5]);
+  stroke([0.5, 1.5]); // two taps, and it fits already
+  assert.deepStrictEqual(drawn(), [[0, 0, 1, 2]]);
+  stroke([0.5, 2.5]); // the tap right under it
+  assert.deepStrictEqual(drawn(), [[0, 0, 1, 3]]);
+  undo();
+  assert.deepStrictEqual(drawn(), [[0, 0, 1, 2]]);
+  stroke([1.5, 0.5], [2.5, 0.5]); // another one in between
+  assert.strictEqual(root.querySelector('.picked'), null);
+  stroke([0.5, 0.5]);
+  assert.match(says(), /^Tap a cell to stretch it/);
+  assert.ok(root.querySelector('.picked'));
+  activity.press('Escape'); // lets go of it
+  assert.strictEqual(root.querySelector('.picked'), null);
+  stroke([0.5, 0.5]);
+  stroke([0.5, 2.5]);
+  assert.deepStrictEqual(drawn(), [[1, 0, 2, 1], [0, 0, 1, 3]]);
+  stroke([2.5, 2.5]); // it cannot go there: a new one begins
+  assert.deepStrictEqual(drawn().length, 2);
+  stroke([1.5, 1.5]);
+  assert.match(says(), /^Solved/);
+});
+
+test('parcels: a stroke over parcels that are there keeps to what is free, if that fits', async () => {
+  // The left column is free, with one clue; the other two are filled.
+  const level = { size: 3, clues: [{ cell: 3, area: 0, shape: '' }, { cell: 1, area: 0, shape: '' }, { cell: 5, area: 0, shape: '' }], parcels: [[0, 0, 1, 3], [1, 0, 1, 3], [2, 0, 1, 3]] };
+  const { p, stroke, plan } = await rows(level);
+  stroke([1.5, 0.5], [1.5, 2.5]);
+  p.down([0.5, 0.5]); p.move([1.5, 2.5]);
+  assert.ok(plan().classList.contains('fits')); // seen before letting go
+  p.up();
+  assert.deepStrictEqual(drawn(), [[1, 0, 1, 3], [0, 0, 1, 3]]);
 });
 
 test('parcels: a draft that was cleared does not come back with the next visit', async () => {

@@ -7,7 +7,7 @@
 //   play.say(text, kind) the line that also says "Solved": '', 'good' or 'bad'
 //   play.controls(...)   the buttons; play.tag(node) goes next to the text
 //   play.result({ how, ... })         chess only, see run.js. Returns the run
-//   play.level(step)                  the others: whose times to show
+//   play.level(step, base)            the others: whose times to show, and how far it is to the next step
 //   play.solved({ how, ms, step })    and this one's result, see ramp.js. Returns the form
 (function (BT) {
   const { el, seconds } = BT;
@@ -47,7 +47,11 @@
     const bar = el('i');
     const goal = el('span', { class: 'soft goal' });
     const marks = el('ol', { class: 'marks', 'aria-label': 'Puzzles today' });
-    const up = el('span', { class: 'raised', title: BT.play.RAISED });
+    const up = el('span', { class: 'raised' });
+    const pips = el('span', { class: 'pips', 'aria-hidden': 'true' }, ...Array.from({ length: BT.ramp.NEED }, () => el('i')));
+    const ahead = el('span', { class: 'soft' });
+    const next = el('div', { class: 'next', title: BT.play.RULE, hidden: true }, pips, ahead);
+    const lift = el('span', { class: 'soft lift', title: 'ELO added to the puzzles you usually get' });
     const mine = el('span', { class: 'mine' });
     const own = Object.fromEntries(['now', 'best', 'usual', 'today'].map((name) => [name, el('dd')]));
     const more = (text) => el('span', { class: 'more' }, text); // left out where there is little room
@@ -59,10 +63,10 @@
       el('div', { class: 'above' }, chip, caption, up, el('i', { class: 'gap' }), mine, time, sound),
       space,
       el('div', { class: 'beside' },
-        game !== 'chess' ? el('dl', { class: 'times' }, ...Object.entries(TIMES).map(([name, text]) => el('div', { class: name }, el('dt', {}, ...text), own[name])))
+        game !== 'chess' ? el('dl', { class: 'times' }, ...Object.entries(TIMES).map(([name, text]) => el('div', { class: name }, el('dt', {}, ...text), own[name])), next)
           : el('div', { class: 'run' },
           el('div', { class: 'streak' }, icon(FLAME, { class: 'flame' }), total, el('span', { class: 'words' }, el('span', {}, 'in a row today'), best)),
-          el('div', { class: 'bar' }, bar), goal, marks),
+          el('div', { class: 'bar' }, bar), goal, lift, marks),
         el('div', { class: 'says' }, status, tag),
         controls)));
 
@@ -114,10 +118,28 @@
       if (milestone) for (const node of [chip, root.querySelector('.run')]) node.animate([{}, { boxShadow: '0 0 0 4px #f59e0b66, 0 0 28px #f59e0b80', offset: .3 }, {}], { duration: 900, easing: 'ease-out' });
     }
     if (game === 'chess') BT.run.load().then((run) => { if (!drawn) draw(run); });
+    ctx.sounds.changed = showSound; // switched somewhere else, see card.js
     showSound();
 
     // The user's times at this step. fresh: they have just changed.
     let step = null;
+    let base = null;
+    // How far it is to the next step. -> the same as a sentence, for right after a puzzle
+    function drawNext(form) {
+      const { NAMES, NEED, STEPS } = BT.ramp;
+      const { harder } = ctx.settings;
+      const now = BT.ramp.step(game, base, form, harder);
+      const [at, to] = [step, now.step].map((name) => STEPS[game].indexOf(name));
+      up.textContent = step === base ? '' : `now ${NAMES[step]}`;
+      up.title = step === base ? '' : `You start at ${NAMES[base]}. ${BT.play.RULE}`;
+      const left = now.next && `${now.left} more in a row for ${NAMES[now.next]}`;
+      const text = to !== at ? `Next: ${NAMES[now.step]}` : left || 'The hardest there is';
+      const full = to > at ? NEED : to < at ? 0 : NEED - now.left;
+      [...pips.children].forEach((pip, i) => pip.classList.toggle('on', i < full));
+      ahead.textContent = text;
+      next.hidden = !harder;
+      return harder && (now.next || to !== at) ? text : '';
+    }
     function drawTimes(form, fresh = false) {
       const ms = (list) => (list?.[step] ? seconds(list[step]) : '–');
       const better = fresh && own.best.textContent !== ms(form.best);
@@ -132,17 +154,28 @@
     return {
       space,
       caption: (...parts) => caption.replaceChildren(...parts),
-      // Steps above the user's setting.
-      raise(n) { up.textContent = n > 0 ? `+${n}` : ''; },
       time(ms) { time.textContent = own.now.textContent = seconds(ms); },
-      async level(at) {
+      // Chess: what the next puzzle gets on top, see ramp.js.
+      lift({ row, pace }) {
+        const signed = (n) => `${n > 0 ? '+' : '−'}${Math.abs(n)}`;
+        const parts = [row && `${signed(row)} for the streak`, pace && `${signed(pace)} for ${pace > 0 ? 'speed' : 'taking longer'}`].filter(Boolean);
+        lift.textContent = parts.length ? `Next: your usual ${parts.join(', ')}` : '';
+      },
+      async level(at, from) {
         step = at;
+        base = from;
         const form = await BT.ramp.load(game);
-        if (step === at) drawTimes(form);
+        if (step !== at) return;
+        drawTimes(form);
+        drawNext(form);
       },
       async solved(result) {
         const form = await BT.ramp.record(game, result);
-        if (root.isConnected && step === result.step) drawTimes(form, true);
+        if (root.isConnected && step === result.step) {
+          drawTimes(form, true);
+          const text = drawNext(form);
+          if (text && status.textContent.startsWith('Solved')) status.textContent += ` ${text}`;
+        }
         return form;
       },
       say(text, kind = '') {
@@ -158,5 +191,5 @@
       }
     };
   };
-  BT.play.RAISED = 'Harder than your setting, because you are on a roll';
+  BT.play.RULE = '3 in a row without a mistake or hint go a step up, and quick ones count twice. Two in a row with help go a step down.';
 })(globalThis.BrainTease = globalThis.BrainTease || {});

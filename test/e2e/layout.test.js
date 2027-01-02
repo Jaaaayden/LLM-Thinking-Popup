@@ -53,20 +53,20 @@ for (const [width, height, least] of [[360, 520, 270], [430, 480, 230], [280, 36
   });
 }
 
-// Long times and "+1" beside the board, in windows from large to low.
+// Long times and "now Medium +" beside the board, in windows from large to low.
 for (const activity of ['sudoku', 'parcels']) {
   test(`${activity}: long times fit, small and full, down to a low window`, async () => {
     const minutes = { medium: 754000, medium2: 754000, hard: 754000 };
     await t.settings({ activity, baseSudoku: 'medium', baseParcels: 'medium' });
-    await t.store({ form: { [activity]: { lift: 1, at: Date.now(), usual: minutes, best: minutes, day: null, today: 12 } }, cardPlace: { edgeX: 'right', x: 16, edgeY: 'bottom', y: 60, width: 360, height: 520 } });
+    await t.store({ form: { [activity]: { up: 1, points: 2, at: Date.now(), usual: minutes, best: minutes, day: null, today: 12 } }, cardPlace: { edgeX: 'right', x: 16, edgeY: 'bottom', y: 60, width: 360, height: 520 } });
     if (activity === 'sudoku') {
-      await t.seed('chatgpt/times', { sudoku: { given: GRID, grid: GRID.map((n, i) => n || (i === 0 ? 2 : 0)), step: 'medium2', raised: 1, base: 'medium', elapsed: 754000 } });
+      await t.seed('chatgpt/times', { sudoku: { given: GRID, grid: GRID.map((n, i) => n || (i === 0 ? 2 : 0)), step: 'medium2', base: 'medium', elapsed: 754000 } });
     }
     const page = await t.openChat('https://chatgpt.com/c/times');
     await t.send(page);
     const card = await t.card(page);
     await card.locator(BOARD).waitFor();
-    await card.locator('.raised', { hasText: '+1' }).waitFor();
+    await card.locator('.raised', { hasText: /^now (Medium \+|Hard)$/ }).waitFor();
     const look = async (what) => {
       await page.waitForTimeout(450);
       const seen = await card.evaluate(() => {

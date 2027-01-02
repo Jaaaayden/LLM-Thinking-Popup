@@ -86,9 +86,7 @@
       store.step = step;
       store.base = ctx.settings[setting];
       base.value = ctx.settings[setting];
-      play.level(step);
-      const { step: now, raised: up } = wanted();
-      play.raise(now === step ? up : 0);
+      play.level(step, store.base);
       if (!store.boards[step]) {
         if (!pool.ahead[step]) {
           close();
@@ -180,7 +178,7 @@
       save();
       solves++;
       BT.stats.update((s) => BT.stats.addSolve(s, ms, solves));
-      ctx.sounds.play('success');
+      ctx.sounds.play(`${game.id}/solved`);
       say(BT.solvedText({ hints }), 'good');
       play.controls(next);
       view.celebrate();
@@ -192,6 +190,7 @@
       ctx.started?.();
       store.boards[store.step] = null;
       await rated;
+      form = await BT.ramp.load(game.id); // the popup may have set another start
       if (!gone) show(wanted().step);
     }
     async function choose(next) {
@@ -199,7 +198,7 @@
       ctx.started?.();
       ctx.settings[setting] = next;
       BT.settings.save({ [setting]: next });
-      form = { ...form, lift: 0 };
+      form = { ...form, up: 0, points: 0 };
       await BT.ramp.reset(game.id);
       if (!gone) show(next);
     }

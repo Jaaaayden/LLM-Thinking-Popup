@@ -83,13 +83,15 @@ button:disabled { opacity: .45; cursor: default; }
   .times dt { font-size: 12px; color: var(--soft); } .times dt::first-letter { text-transform: uppercase; } .times dd { margin: 0; white-space: nowrap; font-size: 20px; line-height: 1.15; font-weight: 700; font-variant-numeric: tabular-nums; transform-origin: 0 50%; }
   .times .now { grid-column: 1 / -1; } .times .now dd { font-size: 40px; line-height: 1; font-weight: 750; }
   .times .new dd { color: var(--good); }
+  .times .next { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; font-size: 12px; }
+  .pips { display: flex; gap: 4px; } .pips i { width: 14px; height: 6px; border-radius: 99px; background: var(--line); transition: background .3s; } .pips .on { background: #f59e0b; }
   .streak { display: flex; align-items: center; gap: 6px; }
   .streak .flame { width: 34px; height: 34px; }
   .count { font-size: 40px; line-height: 1; font-weight: 750; font-variant-numeric: tabular-nums; }
   .words { display: grid; margin-left: 4px; line-height: 1.3; font-weight: 600; } .best { font-weight: 400; font-size: 12px; }
   .bar { height: 6px; margin: 12px 0 5px; border-radius: 99px; background: var(--line); overflow: hidden; }
   .bar i { display: block; height: 100%; border-radius: 99px; background: #f59e0b; transition: width .45s cubic-bezier(.2, .9, .3, 1); }
-  .goal { font-size: 12px; }
+  .goal, .lift { font-size: 12px; } .lift:not(:empty) { margin-top: 2px; }
   .marks { flex: 1; min-height: 0; margin-top: 12px; overflow: hidden; display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 10px 4px; align-content: start; }
   .says { flex-wrap: wrap; } .says .status, .play[data-game] .says .status { flex-basis: 100%; white-space: normal; font-size: 15px; min-height: 22px; line-height: 1.4; -webkit-line-clamp: 4; }
   .play:is([data-game=meander], [data-game=parcels]) .says { min-height: 44px; }
@@ -154,7 +156,7 @@ button:disabled { opacity: .45; cursor: default; }
   border-radius: 8px; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .front { text-align: center; font-size: 17px; font-weight: 600; }
-.back { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; }
+.back { text-align: center; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; }
 .back[hidden] { display: none; }
 code { font: 12.5px ui-monospace, Consolas, monospace; background: var(--button); border-radius: 4px; padding: 1px 4px; }
 .card-links .link { font-size: 12px; text-decoration: none; }

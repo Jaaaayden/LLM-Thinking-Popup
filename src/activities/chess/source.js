@@ -24,7 +24,7 @@
   async function bundled(difficulty, harder) {
     const rows = await loadBundle();
     return changeHistory(async (before) => {
-      const lift = harder ? BT.ramp.chess((await BT.run.load()).streak) : 0;
+      const lift = harder ? BT.ramp.chess((await BT.run.load()).streak, await BT.ramp.loadChess()).all : 0;
       const want = { target: BT.level.target(await BT.level.load()) + lift, band: difficulty, lift };
       const { row, again } = BT.choose.choose(rows, before, want, Date.now());
       const [id, fen, moves, rating, theme] = row;
