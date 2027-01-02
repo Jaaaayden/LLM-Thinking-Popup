@@ -1,13 +1,13 @@
 html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; overscroll-behavior: contain; }
 
-#tabs { display: flex; gap: 2px; padding: 6px var(--s2) 0; flex: none; }
+#tabs { display: flex; gap: 2px; padding: var(--s1) var(--s2) 0; flex: none; }
 #tabs button { flex: 1; padding: 0 2px; background: none; color: var(--soft); font-size: var(--small); transition: background .2s, color .2s; }
 #tabs button:hover { background: var(--panel); color: var(--text); }
 #tabs button[aria-selected=true] { background: var(--button); color: var(--text); font-weight: 600; }
 
 #space { flex: 1; min-height: 0; display: flex; position: relative; }
-#root { flex: 1; min-width: 0; transition: opacity .25s; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s1) var(--s3) var(--s3); }
+#root { flex: 1; min-width: 0; transition: opacity .25s; display: flex; flex-direction: column; gap: var(--s2); padding: 2px var(--s3) 10px; }
 #root[inert] { opacity: .18; }
 #paused { position: absolute; inset: 0; display: grid; place-items: center; }
 #paused > div { display: grid; justify-items: center; gap: var(--s1); padding: 20px var(--s5); border-radius: var(--r3); background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 12px 36px #0003; text-align: center; animation: rise .28s var(--ease); }
@@ -17,7 +17,7 @@ body { display: flex; flex-direction: column; overscroll-behavior: contain; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px) scale(.98); } }
 /* In the full view, or a very wide card, the activity stays in the middle. */
 @media (min-width: 760px) { #tabs { width: 660px; margin-inline: auto; padding-top: var(--s4); } #tabs button { min-height: 36px; font-size: var(--body); } #root { padding: var(--s3) var(--s5) var(--s5); } }
-@media (max-height: 380px) { #tabs { padding-top: 3px; } #root { padding: 2px 10px var(--s2); } }
+@media (max-height: 380px) { #tabs { padding-top: 3px; } #root { padding: 2px 10px 6px; } }
 
 /* A puzzle, see play.js. Everything lines up with the board, and the whole group
    stands in the middle. --rest is what the lines above and below take in height,
@@ -26,15 +26,15 @@ body { display: flex; flex-direction: column; overscroll-behavior: contain; }
 /* :where, so that one of them may set its own width. */
 :where(#root) > :not(.play, .video) { width: 100%; max-width: 600px; margin-inline: auto; }
 .play {
-  --rest: 104px; --most: 9999px; --board: min(100cqw, 100cqh - var(--rest), var(--most));
-  margin: auto; display: grid; grid-template-columns: max(var(--board), min(100cqw, 250px)); gap: var(--s2);
+  --rest: 98px; --most: 9999px; --board: min(100cqw, 100cqh - var(--rest), var(--most));
+  margin: auto; display: grid; grid-template-columns: max(var(--board), min(100cqw, 250px)); gap: 6px;
 }
 .play .board-space { width: var(--board); height: var(--board); margin-inline: auto; flex: none; position: relative; }
 /* A ring around the board says it at a glance. */
 .play.solved .board-space::after { content: ''; position: absolute; inset: -4px; border: 3px solid var(--good); border-radius: var(--r2); pointer-events: none; animation: rise .3s var(--ease); }
 .play.solved .level-board { outline: none; }
 /* High enough to press, so it needs no gap below. */
-.above { display: flex; align-items: center; gap: var(--s2); height: 32px; margin-bottom: calc(-1 * var(--s2)); min-width: 0; color: var(--soft); }
+.above { display: flex; align-items: center; gap: var(--s2); height: 32px; margin-bottom: -6px; min-width: 0; color: var(--soft); }
 .caption { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .icon { width: 32px; margin-right: -8px; padding: 0; background: none; color: var(--soft); display: grid; place-items: center; flex: none; }
@@ -47,18 +47,18 @@ body { display: flex; flex-direction: column; overscroll-behavior: contain; }
 .chip svg { width: 13px; height: 13px; }
 .flame { color: #8b929a; transition: color .3s; }
 .hot .flame { color: var(--flame); }
-.beside { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.beside { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .says { display: flex; align-items: center; gap: var(--s2); min-height: 20px; }
 .says .status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag:empty { display: none; }
 .controls { display: flex; gap: var(--s2); align-items: center; }
-.controls > button { flex: 1; min-height: 36px; padding: 0 var(--s1); transition: transform .15s; }
+.controls > button { flex: 1; min-height: 34px; padding: 0 var(--s1); transition: transform .15s; }
 .play button:active:not(:disabled) { transform: scale(.97); }
 .run, .times, .lift, .marks { display: none; }
 .mine { white-space: nowrap; margin-right: -4px; } .mine:not(:empty)::after { content: ' ·'; }
 .marks { list-style: none; margin: 0; padding: 0; }
-/* The difficulty looks like a word until it is pointed at. */
-/* Chrome measures a menu by its longest entry; this one by what it shows. */
+/* The difficulty looks like a word until it is pointed at. Chrome measures a menu by its
+   longest entry; this one by what it shows. */
 .base { field-sizing: content; margin-left: calc(-1 * var(--s2)); padding-left: var(--s2); background-color: transparent; font-weight: 600; color: var(--text); }
 .gap { flex: 1; } .raised:empty { display: none; }
 .raised { flex: none; color: var(--warm); font-weight: 600; }
@@ -68,11 +68,11 @@ body { display: flex; flex-direction: column; overscroll-behavior: contain; }
 .status b { color: var(--good); font-size: 14px; }
 .status .tick { width: 18px; height: 18px; margin-right: 6px; padding: 3px; border-radius: 50%; background: #1f7a3d; color: #fff; stroke-width: 2.6; vertical-align: -4px; }
 
-.play[data-game=sudoku] { --rest: 146px; --most: 620px; }
-.play[data-game=sudoku] .beside { min-height: 106px; gap: 6px; }
-.play[data-game=sudoku] .controls { flex-wrap: wrap; gap: 6px; }
-.says:has(.status:empty):has(.tag:empty) { display: none; }
-.play:is([data-game=meander], [data-game=parcels]) { --rest: 120px; --most: 760px; }
+.play[data-game=sudoku] { --rest: 134px; --most: 620px; }
+.play[data-game=sudoku] .beside { min-height: 96px; }
+.play[data-game=sudoku] .says, .play[data-game=sudoku] .status { min-height: 18px; line-height: 18px; }
+.play[data-game=sudoku] .controls { flex-wrap: wrap; gap: 6px; } .play[data-game=sudoku] .controls > button { min-height: 32px; }
+.play:is([data-game=meander], [data-game=parcels]) { --rest: 114px; --most: 760px; }
 .play:is([data-game=meander], [data-game=parcels]) .says { min-height: 36px; }
 .play:is([data-game=meander], [data-game=parcels]) .status {
   line-height: 1.38; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
@@ -83,8 +83,15 @@ body { display: flex; flex-direction: column; overscroll-behavior: contain; }
 @media (max-height: 380px) {
   .play { gap: 5px; --rest: 94px; } .above { margin-bottom: -5px; } .beside { gap: 5px; }
   .controls > button { min-height: 32px; }
-  .play[data-game=sudoku] { --rest: 131px; } .play[data-game=sudoku] .beside { min-height: 94px; }
-  .play:is([data-game=meander], [data-game=parcels]) { --rest: 110px; }
+  .play:is([data-game=meander], [data-game=parcels]) { --rest: 106px; }
+  .play:is([data-game=meander], [data-game=parcels]) .says { min-height: 32px; } .play:is([data-game=meander], [data-game=parcels]) .status { font-size: var(--small); line-height: 16px; }
+  /* Sudoku has one row more, so its rule is left out and what a hint says stands over the time. */
+  @container root not ((min-width: 540px) and (min-aspect-ratio: 11/10)) {
+    .play[data-game=sudoku] { --rest: 106px; position: relative; } .play[data-game=sudoku] .beside { min-height: 69px; }
+    .play[data-game=sudoku]:not(.solved) .says { position: absolute; top: 0; right: 24px; height: 32px; max-width: calc(100% - 76px); padding-left: var(--s2); background: var(--bg); font-size: var(--small); }
+    .play[data-game=sudoku]:not(.solved) .says:has(.soft) { display: none; }
+    .play[data-game=sudoku]:not(.solved):not(:has(.status.soft)) :is(.raised, .mine, .time) { visibility: hidden; }
+  }
 }
 
 /* Room for a column: the board on the left, the run and the buttons right of it. */
@@ -112,25 +119,30 @@ body { display: flex; flex-direction: column; overscroll-behavior: contain; }
   .bar { height: 6px; margin: 14px 0 var(--s2); border-radius: 99px; background: var(--line); overflow: hidden; }
   .bar i { display: block; height: 100%; border-radius: 99px; background: var(--flame); transition: width .35s var(--ease); }
   .goal, .lift { font-size: var(--small); } .lift:not(:empty) { display: block; }
-  .says { flex-wrap: wrap; row-gap: 2px; } .says .status, .play[data-game] .says .status { flex-basis: 100%; white-space: normal; font-size: var(--lead); min-height: 22px; line-height: 1.4; -webkit-line-clamp: 4; }
-  .status b { font-size: 17px; } .status .tick { width: 20px; height: 20px; }
-  .play[data-game] .says { min-height: 44px; align-content: start; }
-  .controls, .play[data-game] .controls { gap: 10px; } .controls > button { min-height: 44px; font-size: 14px; }
+  .says { flex-wrap: wrap; row-gap: 2px; } .says .status, .play[data-game] .says .status { flex-basis: 100%; white-space: normal; font-size: 14px; min-height: 20px; line-height: 20px; -webkit-line-clamp: 4; }
+  .status b { font-size: 16px; }
+  /* Room for the longest line that comes while playing, so that nothing below it ever moves. */
+  .play[data-game] .says { --rows: 3; min-height: calc(var(--rows) * 20px); align-content: start; }
+  .play[data-game=sudoku] .says { --rows: 2; } .play[data-game=chess] .says { min-height: calc(var(--rows) * 20px + 22px); }
+  /* How far the next step is stands in the panel already; here it is only read out. */
+  .status .then { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .controls, .play[data-game] .controls { gap: 10px; } .controls > button, .play[data-game] .controls > button { min-height: 44px; font-size: 14px; }
   /* What changes in height comes last, so that the buttons stay where they are. */
   .marks { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 10px var(--s1); align-content: start; }
 }
+@container root (min-width: 1080px) and (min-aspect-ratio: 11/10) { .play[data-game] .says { --rows: 2; } }
 /* A small board beside it: the times in one line, so that the buttons keep their room. */
 @container root (min-width: 540px) and (min-aspect-ratio: 11/10) and ((max-height: 520px) or (max-width: 760px)) {
   .beside, .play[data-game] .beside { gap: 10px; }
   .run { padding: 10px var(--s3); } .count { font-size: 26px; } .streak .flame { width: 24px; height: 24px; } .bar { margin: var(--s2) 0 6px; }
   .times { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px 8px; padding: 10px var(--s3); }
   .times .more { display: none; } .times .now { grid-column: auto; } .times dd, .times .now dd { font-size: 15px; line-height: 1.2; }
-  .controls > button { min-height: 36px; }
-  .play[data-game=sudoku] .says { min-height: 22px; }
+  .controls > button, .play[data-game] .controls > button { min-height: 36px; }
 }
-@container root (min-width: 540px) and (min-aspect-ratio: 11/10) and (max-height: 340px) { .play[data-game=sudoku] .next { display: none; } }
+@container root (min-width: 540px) and (min-aspect-ratio: 11/10) and (max-height: 370px) { .play[data-game=sudoku] .next { display: none; } .play[data-game=sudoku] .status .then { position: static; clip-path: none; } }
 @container root (min-width: 540px) and (min-aspect-ratio: 11/10) and (max-height: 270px) {
   .play .next, .play .lift:not(:empty), .play[data-game=sudoku] .times { display: none; } .play[data-game=sudoku] .time { display: inline; }
+  .play[data-game] .status .then { position: static; clip-path: none; }
 }
 .marks li { display: grid; justify-items: center; align-content: start; gap: 2px; font-size: 11px; line-height: 1.25; white-space: nowrap; color: var(--soft); font-variant-numeric: tabular-nums; }
 .marks li svg { width: 22px; height: 22px; padding: 4px; border-radius: 7px; color: #fff; background: #2f8f50; stroke-width: 2.4; }
@@ -198,7 +210,7 @@ body { display: flex; flex-direction: column; overscroll-behavior: contain; }
 .back[hidden] { display: none; }
 code { font: .93em ui-monospace, Consolas, monospace; background: var(--button); border-radius: 4px; padding: 1px 4px; }
 .about { min-height: 24px; }
-.card-links { margin-bottom: calc(-1 * var(--s2)); }
+.card-links { margin-bottom: -6px; }
 .card-links .link { font-size: var(--small); text-decoration: none; }
 .card-links .link:hover { background: none; text-decoration: underline; }
 .actions button { flex: 1; min-height: 40px; }
@@ -213,7 +225,7 @@ code { font: .93em ui-monospace, Consolas, monospace; background: var(--button);
 }
 
 .sudoku { width: 100cqw; aspect-ratio: 1; display: grid; grid-template: repeat(var(--n), minmax(0, 1fr)) / repeat(var(--n), minmax(0, 1fr)); border: 2px solid var(--text); border-radius: var(--r1); overflow: hidden; }
-.sudoku button { min-height: 0; border-radius: 0; border: 0 solid var(--line); border-width: 0 1px 1px 0; background: none; font-size: calc(46cqw / var(--n)); line-height: 1; padding: 0; color: var(--focus); outline-offset: -3px; }
+.sudoku button { min-height: 0; border-radius: 0; border: 0 solid var(--line); border-width: 0 1px 1px 0; background: none; font-size: calc(46cqw / var(--n)); line-height: 1; padding: 0; color: color-mix(in srgb, var(--focus) 82%, var(--text)); outline-offset: -3px; }
 .sudoku button:active { transform: none !important; }
 .sudoku [data-edge~=right] { border-right: 2px solid var(--text); }
 .sudoku [data-edge~=bottom] { border-bottom: 2px solid var(--text); }
@@ -225,7 +237,7 @@ code { font: .93em ui-monospace, Consolas, monospace; background: var(--button);
 /* The numbers: one row with Erase at its end, or next to the board in two rows. */
 .pad { flex: 1 0 100%; display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 6px; }
 .pad[data-size="6"] { grid-template-columns: repeat(6, 1fr) auto; }
-.pad button { padding: 0; min-height: 0; height: 38px; border-radius: 10px; font-size: 18px; font-weight: 600; transition: transform .15s, opacity .2s; }
+.pad button { padding: 0; min-height: 0; height: 34px; border-radius: 10px; font-size: 18px; font-weight: 600; transition: transform .15s, opacity .2s; }
 .pad .used { opacity: .35; }
 .pad .clear { padding: 0 var(--s3); font-size: var(--body); font-weight: 400; }
 @media (max-height: 380px) { .pad button { height: 32px; } }

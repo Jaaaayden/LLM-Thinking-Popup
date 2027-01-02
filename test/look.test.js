@@ -47,7 +47,8 @@ function contrast(top, bottom) {
   return (high + 0.05) / (low + 0.05);
 }
 
-test('text can be read on everything it stands on, in both themes', () => {
+// The colours by themselves. What they make on the real screens: contrast.js in test/e2e.
+test('the text colours are far enough from the grounds they are meant for', () => {
   assert.ok(Math.abs(contrast('#000', '#fff') - 21) < 0.01 && Math.abs(contrast('#767676', '#ffffff') - 4.54) < 0.01);
   const grounds = ['--ground', '--bg', '--panel', '--button'];
   const pairs = [

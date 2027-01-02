@@ -182,7 +182,7 @@
         if (root.isConnected && step === result.step) {
           drawTimes(form, true);
           const text = drawNext(form);
-          if (text && frame.classList.contains('solved')) status.lastChild.textContent += ` ${text}`;
+          if (text && frame.classList.contains('solved')) status.append(el('span', { class: 'soft then' }, ` ${text}`));
         }
         return form;
       },
